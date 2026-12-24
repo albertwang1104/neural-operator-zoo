@@ -35,8 +35,9 @@ npm run dev
 npx tsc --noEmit
 npm test
 
-# 5. 建置 GitHub Pages 正式靜態產物（輸出至 dist/）
+# 5. 建置 GitHub Pages 正式靜態產物（輸出至 dist/）並於本地預覽
 VITE_BASE_PATH=/neural-operator-zoo/ npm run build
+VITE_BASE_PATH=/neural-operator-zoo/ npm run preview   # dist/ 預設以 /neural-operator-zoo/ 作為 base path
 ```
 
 ---
@@ -61,21 +62,24 @@ VITE_BASE_PATH=/neural-operator-zoo/ npm run build
 ### Step 2：補齊深度閱讀筆記與架構 Diff 標註
 
 開啟生成的 `data/papers/<paper_id>.yaml`，完成下列欄位：
-- `oneLineTakeaway`、`problemSolved`、`keyInnovation`、`limitations`
-- `mathFormulation`（LaTeX 公式與符號說明，支援行內 `$...$` 與獨立方程式）
+- `summary`、`problemBackground`、`theoryGuarantees`、`benchmarks`、`limitations`、`extensions`、`matrixAttributes`（以及選填 `pdeDemoIds`）
+- `mathFormulation`：
+  - `mathFormulation.equation`：填寫**原始顯示層級 LaTeX**（**不可**加上 `$` 或 `$$` 分隔符，加上 `$...$` 會導致 `npm run build:corpus` 的 KaTeX 嚴格驗證失敗）。
+  - `mathFormulation.explanation`（及其他敘述文字欄位）：支援以行內 `$...$` 嵌入數學符號與公式。
 - `architectureDiff`：
-  - 若為 DeepONet 變體（`baseDiagram: deeponet`）：標記 `modifiedBlocks`（從 `input` / `branch` / `trunk` / `fusion` / `loss` / `geometry` 挑選），並填寫對應的 `blockAnnotations`、`vanillaFormula` 與 `variantFormula`。
+  - 若為 DeepONet 變體（`baseDiagram: deeponet`）：標記 `modifiedBlocks`（從 `input` / `branch` / `trunk` / `fusion` / `loss` / `geometry` 挑選），並填寫對應的 `blockAnnotations`、`vanillaFormula` 與 `variantFormula`（同樣為原始 LaTeX，不加 `$` / `$$`）。
   - 若為非 DeepONet 算子（`fno` / `gno` / `cno` / `transformer` / `foundation`）：設定 `family` 與 `baseDiagram`，並補齊 `deeponetContrast`。
 
 ### Step 3：於譜系邊表新增演化關聯
 
-在 `data/edges.yaml` 新增上游／下游演化關係（支援 `extends`、`replaces_trunk`、`adds_physics`、`overcomes_nwidth`、`generalizes`、`hybrids_with`、`contrasts_with`、`foundation_evolution`）：
+在 `data/edges.yaml` 的頂層 `edges:` 清單中新增上游／下游演化關係（支援 `extends`、`replaces_trunk`、`adds_physics`、`overcomes_nwidth`、`generalizes`、`hybrids_with`、`contrasts_with`、`foundation_evolution`）：
 
 ```yaml
-- source: lu2021deeponet
-  target: your2026newpaper
-  relation: overcomes_nwidth
-  label: "簡短說明此論文如何推進上游方法"
+edges:
+  - source: lu2021deeponet
+    target: your2026newpaper
+    relation: overcomes_nwidth
+    label: "簡短說明此論文如何推進上游方法"
 ```
 
 ### Step 4：驗證編譯與測試
@@ -84,7 +88,7 @@ VITE_BASE_PATH=/neural-operator-zoo/ npm run build
 npm run build:corpus && npm test
 ```
 
-若 YAML 欄位缺失、LaTeX 無法被 KaTeX 解析、或 `edges.yaml` 出現不存在的節點 ID／循環依賴，編譯腳本會立即回報精確行號與錯誤訊息。
+若 YAML 欄位缺失、LaTeX 無法被 KaTeX 解析、或 `edges.yaml` 出現不存在的節點 ID／循環依賴，`build-corpus.ts` 會立即回報對應的論文 ID、欄位路徑與錯誤訊息（YAML 語法錯誤亦會附帶行號）。
 
 ---
 
@@ -101,7 +105,7 @@ npm run build:corpus && npm test
 ### 軌二：免建置瀏覽器即時拖放預覽（Instant Drag-and-Drop in Studio B）
 適合實驗開發過程中快速檢視本機模型預測結果、無須修改程式碼或重新建置：
 1. 前往 `#/studio` → 切換至 **Studio B（PDE 數值基準實驗室）**。
-2. 於「載入自訂 PDE 資料集」拖放區直接拖入本機 `.json` 檔案（區內亦提供一鍵下載 `pde-dataset.schema.json` 參考）。
+2. 於「載入本地 PDE JSON 實測結果」拖放區直接拖入本機 `.json` 檔案（區內亦提供一鍵下載 `pde-dataset.schema.json` 參考）。
 3. 前端透過 Zod（`PdeDatasetSchema`）於瀏覽器端即時校驗；通過後立即渲染 1D 曲線與基底截斷、1D 時空切片滑桿，或 2D 真值／預測／絕對誤差 4 面板熱圖與同步十字準線。資料僅留存於瀏覽器記憶體中，不會上傳任何外部伺服器。
 
 ---
@@ -129,7 +133,7 @@ python3 -m venv .venv
 
 | PDE 基準題目 | 維度 / 網格 | 模型 | 參數量 | 測試集平均相對 $L^2$ 誤差 | 核心觀察 |
 | --- | --- | --- | ---: | ---: | --- |
-| **1D Antiderivative** (`antiderivative_1d`) | `1d` (`64` 點，$P=16$) | Vanilla DeepONet | 14,689 | **17.24%** (`0.1725`) | 聯合訓練 MLP Trunk 易出現基底共線性與收斂緩慢 |
+| **1D Antiderivative** (`antiderivative_1d`) | `1d` (`64` 點，$P=16$) | Vanilla DeepONet | 14,689 | **17.25%** (`0.1725`) | 聯合訓練 MLP Trunk 易出現基底共線性與收斂緩慢 |
 | | | POD-DeepONet | 9,360 | **2.08%** (`0.0208`) | 正交 POD 基底大幅降維並消除基底冗餘 |
 | | | Two-Step QR-DeepONet | 14,689 | **2.00%** (`0.0200`) | 兩階段 QR 正交化達到與 POD 相當的極低誤差 |
 | **1D Linear Advection** (`advection_1d`) | `1d` (`64` 點，$P=16$) | Vanilla DeepONet | 14,689 | **54.66%** (`0.5466`) | 固定線性基底受限於緩慢衰減的 Kolmogorov $n$-width（出現 Gibbs 振盪） |
