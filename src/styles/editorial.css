@@ -221,3 +221,25 @@
   box-shadow: var(--shadow-card);
 }
 
+/* Architecture Diff Studio animated signal path */
+@keyframes studioSignalDash {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.studio-signal-flow {
+  stroke-dasharray: 6 6;
+  animation: studioSignalDash 1.35s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-signal-flow {
+    animation: none;
+  }
+}
+
+
