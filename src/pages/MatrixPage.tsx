@@ -220,8 +220,10 @@ export function MatrixPage() {
   const [filterUqSupport, setFilterUqSupport] = useState(false);
   const [filterNativeGeometry, setFilterNativeGeometry] = useState(false);
 
-  const [sortKey, setSortKey] = useState<MatrixColumnId>('method');
-  const [sortDir, setSortDir] = useState<SortDirection>('asc');
+  const [sort, setSort] = useState<{
+    key: MatrixColumnId;
+    dir: SortDirection;
+  }>({ key: 'method', dir: 'asc' });
 
   const [hiddenColumns, setHiddenColumns] = useState<Set<MatrixColumnId>>(
     () => new Set(),
@@ -231,7 +233,9 @@ export function MatrixPage() {
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
 
-  const [copiedMarkdown, setCopiedMarkdown] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>(
+    'idle',
+  );
   const copyTimerRef = useRef<number | null>(null);
   const columnMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -298,10 +302,9 @@ export function MatrixPage() {
   }, []);
 
   const handleSort = useCallback((colId: MatrixColumnId) => {
-    setSortKey((prevKey) => {
-      if (prevKey === colId) {
-        setSortDir((prevDir) => (prevDir === 'asc' ? 'desc' : 'asc'));
-        return prevKey;
+    setSort((prev) => {
+      if (prev.key === colId) {
+        return { key: prev.key, dir: prev.dir === 'asc' ? 'desc' : 'asc' };
       }
       // Default boolean / ranked columns to descending (best / Yes first), text/method to asc
       const defaultDesc =
@@ -310,8 +313,7 @@ export function MatrixPage() {
         colId === 'uqSupport' ||
         colId === 'discretizationInvariant' ||
         colId === 'complexGeometry';
-      setSortDir(defaultDesc ? 'desc' : 'asc');
-      return colId;
+      return { key: colId, dir: defaultDesc ? 'desc' : 'asc' };
     });
   }, []);
 
@@ -372,7 +374,7 @@ export function MatrixPage() {
     });
 
     return [...filtered].sort((a, b) =>
-      comparePapers(a, b, sortKey, sortDir, trackById),
+      comparePapers(a, b, sort.key, sort.dir, trackById),
     );
   }, [
     corpus.papers,
@@ -382,8 +384,8 @@ export function MatrixPage() {
     filterMultiInput,
     filterUqSupport,
     filterNativeGeometry,
-    sortKey,
-    sortDir,
+    sort.key,
+    sort.dir,
     trackById,
   ]);
 
@@ -423,13 +425,13 @@ export function MatrixPage() {
 
   const handleCopyMarkdown = useCallback(async () => {
     const md = exportPapersToMarkdown(filteredAndSortedPapers, trackById);
-    await copyTextWithFallback(md);
-    setCopiedMarkdown(true);
+    const ok = await copyTextWithFallback(md);
+    setCopyStatus(ok ? 'copied' : 'failed');
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
     }
     copyTimerRef.current = window.setTimeout(() => {
-      setCopiedMarkdown(false);
+      setCopyStatus('idle');
       copyTimerRef.current = null;
     }, 2500);
   }, [filteredAndSortedPapers, trackById]);
@@ -475,13 +477,21 @@ export function MatrixPage() {
               onClick={handleCopyMarkdown}
               className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
             >
-              {copiedMarkdown ? (
+              {copyStatus === 'copied' ? (
                 <>
                   <Check
                     className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
                     aria-hidden="true"
                   />
                   <span aria-live="polite">已複製 Markdown</span>
+                </>
+              ) : copyStatus === 'failed' ? (
+                <>
+                  <X
+                    className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400"
+                    aria-hidden="true"
+                  />
+                  <span aria-live="polite">複製失敗，請改用匯出</span>
                 </>
               ) : (
                 <>
@@ -695,9 +705,9 @@ export function MatrixPage() {
               <tr className="bg-subtle/40 text-xs font-semibold text-ink-secondary">
                 <th className="w-16 text-center">對比</th>
                 {visibleColumns.map((col) => {
-                  const isSorted = sortKey === col.id;
+                  const isSorted = sort.key === col.id;
                   const ariaSort = isSorted
-                    ? sortDir === 'asc'
+                    ? sort.dir === 'asc'
                       ? 'ascending'
                       : 'descending'
                     : 'none';
@@ -712,7 +722,7 @@ export function MatrixPage() {
                       >
                         <span>{col.label}</span>
                         {isSorted ? (
-                          sortDir === 'asc' ? (
+                          sort.dir === 'asc' ? (
                             <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                           ) : (
                             <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />

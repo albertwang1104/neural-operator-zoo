@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cleanup,
@@ -24,34 +25,38 @@ const corpus = corpusData as unknown as Corpus;
 
 function renderPaperDetail(initialPath: string) {
   return render(
-    <ThemeProvider>
-      <CorpusProvider initialCorpus={corpus}>
-        <MemoryRouter initialEntries={[initialPath]}>
-          <Routes>
-            <Route path="/paper/:id" element={<PaperDetailPage />} />
-            <Route path="/" element={<div data-testid="overview-stub">Overview</div>} />
-            <Route path="/matrix" element={<div data-testid="matrix-stub">Matrix</div>} />
-            <Route path="/studio" element={<div data-testid="studio-stub">Studio</div>} />
-          </Routes>
-        </MemoryRouter>
-      </CorpusProvider>
-    </ThemeProvider>,
+    <StrictMode>
+      <ThemeProvider>
+        <CorpusProvider initialCorpus={corpus}>
+          <MemoryRouter initialEntries={[initialPath]}>
+            <Routes>
+              <Route path="/paper/:id" element={<PaperDetailPage />} />
+              <Route path="/" element={<div data-testid="overview-stub">Overview</div>} />
+              <Route path="/matrix" element={<div data-testid="matrix-stub">Matrix</div>} />
+              <Route path="/studio" element={<div data-testid="studio-stub">Studio</div>} />
+            </Routes>
+          </MemoryRouter>
+        </CorpusProvider>
+      </ThemeProvider>
+    </StrictMode>,
   );
 }
 
 function renderMatrix() {
   return render(
-    <ThemeProvider>
-      <CorpusProvider initialCorpus={corpus}>
-        <MemoryRouter initialEntries={['/matrix']}>
-          <Routes>
-            <Route path="/matrix" element={<MatrixPage />} />
-            <Route path="/paper/:id" element={<div data-testid="detail-stub">Detail</div>} />
-            <Route path="/studio" element={<div data-testid="studio-stub">Studio</div>} />
-          </Routes>
-        </MemoryRouter>
-      </CorpusProvider>
-    </ThemeProvider>,
+    <StrictMode>
+      <ThemeProvider>
+        <CorpusProvider initialCorpus={corpus}>
+          <MemoryRouter initialEntries={['/matrix']}>
+            <Routes>
+              <Route path="/matrix" element={<MatrixPage />} />
+              <Route path="/paper/:id" element={<div data-testid="detail-stub">Detail</div>} />
+              <Route path="/studio" element={<div data-testid="studio-stub">Studio</div>} />
+            </Routes>
+          </MemoryRouter>
+        </CorpusProvider>
+      </ThemeProvider>
+    </StrictMode>,
   );
 }
 
@@ -210,6 +215,43 @@ describe('PaperDetailPage', () => {
     expect(projectLink).toHaveAttribute('target', '_blank');
   });
 
+  it('renders inline LaTeX in blockAnnotations titles via KaTeX rather than literal $...$', () => {
+    const { container } = renderPaperDetail('/paper/jin2022mionet');
+    const headings = Array.from(container.querySelectorAll('h4'));
+    const branchHeading = headings.find((h) =>
+      h.textContent?.includes('路獨立平行 Branch Nets'),
+    );
+    expect(branchHeading).toBeDefined();
+    expect(branchHeading!.querySelector('.katex')).not.toBeNull();
+    expect(branchHeading!.textContent).not.toContain('$n$');
+  });
+
+  it('does not show BibTeX copied confirmation and opens raw BibTeX drawer when clipboard copy fails', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: vi.fn().mockRejectedValue(new Error('Permission denied')),
+      },
+    });
+    const execCommandMock = vi.fn().mockReturnValue(false);
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: execCommandMock,
+    });
+
+    const { container } = renderPaperDetail('/paper/lu2021deeponet');
+    expect(container.querySelector('pre')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /複製 BibTeX/ }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/複製失敗，請手動複製/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/已複製 BibTeX/)).not.toBeInTheDocument();
+    // Raw BibTeX drawer auto-opens so user can manually select & copy
+    expect(container.querySelector('pre')).not.toBeNull();
+  });
+
   it('renders a helpful not-found recovery card with back-to-overview link for unknown paper id', () => {
     renderPaperDetail('/paper/nonexistent');
 
@@ -312,21 +354,38 @@ describe('MatrixPage & exportUtils', () => {
       corpus.papers.length,
     );
 
-    // Sort by year descending via column header button
-    const yearSortBtn = screen.getByRole('button', { name: /方法與年份/ });
-    // Default is year ascending (1995 first); clicking switches to descending
+    // Sort by year descending then back to ascending under StrictMode
+    const methodHeader = within(table).getByRole('columnheader', {
+      name: /方法與年份/,
+    });
+    expect(methodHeader).toHaveAttribute('aria-sort', 'ascending');
+
+    const yearSortBtn = within(methodHeader).getByRole('button', {
+      name: /方法與年份/,
+    });
+    // 1st click: ascending -> descending
     fireEvent.click(yearSortBtn);
-    const rowsAfterSort = within(table).getAllByRole('row').slice(1);
-    const extractedYears = rowsAfterSort.map((row) => {
+    expect(methodHeader).toHaveAttribute('aria-sort', 'descending');
+
+    const rowsAfterDesc = within(table).getAllByRole('row').slice(1);
+    const descYears = rowsAfterDesc.map((row) => {
       const match = row.textContent?.match(/\b(19\d{2}|20\d{2})\b/);
       return match ? Number(match[1]) : 0;
     });
-    expect(extractedYears[0]).toBeGreaterThanOrEqual(
-      extractedYears[extractedYears.length - 1],
-    );
-    for (let i = 1; i < extractedYears.length; i += 1) {
-      expect(extractedYears[i - 1]).toBeGreaterThanOrEqual(extractedYears[i]);
+    expect(descYears[0]).toBeGreaterThan(descYears[descYears.length - 1]);
+    for (let i = 1; i < descYears.length; i += 1) {
+      expect(descYears[i - 1]).toBeGreaterThanOrEqual(descYears[i]);
     }
+
+    // 2nd click: descending -> ascending
+    fireEvent.click(yearSortBtn);
+    expect(methodHeader).toHaveAttribute('aria-sort', 'ascending');
+    const rowsAfterAsc = within(table).getAllByRole('row').slice(1);
+    const ascYears = rowsAfterAsc.map((row) => {
+      const match = row.textContent?.match(/\b(19\d{2}|20\d{2})\b/);
+      return match ? Number(match[1]) : 0;
+    });
+    expect(ascYears[0]).toBeLessThan(ascYears[ascYears.length - 1]);
 
     // Toggle column visibility: hide UQ column
     const colToggleBtn = screen.getByRole('button', { name: /顯示欄位/ });
@@ -385,7 +444,7 @@ describe('MatrixPage & exportUtils', () => {
     fireEvent.click(pinButtons[4]);
     expect(within(pinBar).getByText(/已釘選 4 \/ 4 篇/)).toBeInTheDocument();
 
-    // Copy Markdown export button
+    // Copy Markdown export button (success)
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -394,5 +453,27 @@ describe('MatrixPage & exportUtils', () => {
     fireEvent.click(screen.getByRole('button', { name: /複製 Markdown/ }));
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(writeText.mock.calls[0][0]).toContain('| 方法與年份 |');
+  });
+
+  it('does not show Markdown copied confirmation when clipboard copy fails', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: vi.fn().mockRejectedValue(new Error('Clipboard unavailable')),
+      },
+    });
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: vi.fn().mockReturnValue(false),
+    });
+
+    renderMatrix();
+
+    fireEvent.click(screen.getByRole('button', { name: /複製 Markdown/ }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/複製失敗，請改用匯出/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/已複製 Markdown/)).not.toBeInTheDocument();
   });
 });

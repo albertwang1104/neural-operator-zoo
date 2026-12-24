@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -179,12 +180,14 @@ export function PaperDetailPage({
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
-  const [copiedBibtex, setCopiedBibtex] = useState(false);
+  const [bibtexCopyStatus, setBibtexCopyStatus] = useState<
+    'idle' | 'copied' | 'failed'
+  >('idle');
   const [showBibtex, setShowBibtex] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setCopiedBibtex(false);
+    setBibtexCopyStatus('idle');
     setShowBibtex(false);
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
@@ -204,13 +207,16 @@ export function PaperDetailPage({
 
   const handleCopyBibtex = useCallback(async () => {
     if (!paper) return;
-    await copyTextWithFallback(paper.bibtex);
-    setCopiedBibtex(true);
+    const ok = await copyTextWithFallback(paper.bibtex);
+    setBibtexCopyStatus(ok ? 'copied' : 'failed');
+    if (!ok) {
+      setShowBibtex(true);
+    }
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
     }
     copyTimerRef.current = window.setTimeout(() => {
-      setCopiedBibtex(false);
+      setBibtexCopyStatus('idle');
       copyTimerRef.current = null;
     }, 2500);
   }, [paper]);
@@ -392,13 +398,21 @@ export function PaperDetailPage({
               onClick={handleCopyBibtex}
               className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
             >
-              {copiedBibtex ? (
+              {bibtexCopyStatus === 'copied' ? (
                 <>
                   <Check
                     className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
                     aria-hidden="true"
                   />
                   <span aria-live="polite">已複製 BibTeX</span>
+                </>
+              ) : bibtexCopyStatus === 'failed' ? (
+                <>
+                  <AlertCircle
+                    className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400"
+                    aria-hidden="true"
+                  />
+                  <span aria-live="polite">複製失敗，請手動複製</span>
                 </>
               ) : (
                 <>
@@ -444,7 +458,11 @@ export function PaperDetailPage({
                 onClick={handleCopyBibtex}
                 className="font-mono text-[11px] text-accent hover:underline"
               >
-                {copiedBibtex ? '已複製' : '複製全文'}
+                {bibtexCopyStatus === 'copied'
+                  ? '已複製'
+                  : bibtexCopyStatus === 'failed'
+                    ? '複製失敗，請手動選取'
+                    : '複製全文'}
               </button>
             </div>
             <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-ink">
@@ -628,7 +646,7 @@ export function PaperDetailPage({
                         </span>
                       </div>
                       <h4 className="mt-1.5 text-sm font-semibold text-ink">
-                        {annotation.title}
+                        <MathText text={annotation.title} />
                       </h4>
                       <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
                         <MathText text={annotation.delta} />
