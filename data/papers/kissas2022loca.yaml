@@ -1,0 +1,120 @@
+id: kissas2022loca
+shortName: LOCA
+title: "Learning Operators with Coupled Attention"
+authors:
+  - Georgios Kissas
+  - Jacob H. Seidman
+  - Leonardo Ferreira Guilhoto
+  - Victor M. Preciado
+  - George J. Pappas
+  - Paris Perdikaris
+year: 2022
+venue: "Journal of Machine Learning Research (JMLR), 23(215):1–63"
+track: geometry-hybrid
+tags:
+  - Attention Mechanism
+  - Kernel-Coupled Attention (KCA)
+  - Wavelet Scattering Transform
+  - Data Efficiency
+  - Noise Robustness
+  - Universal Approximation
+links:
+  arxiv: "https://arxiv.org/abs/2201.01032"
+  doi: null
+  code: "https://github.com/PredictiveIntelligenceLab/LOCA"
+  project: "https://jmlr.org/papers/v23/21-1521.html"
+bibtex: |
+  @article{kissas2022loca,
+    title = {Learning Operators with Coupled Attention},
+    author = {Kissas, Georgios and Seidman, Jacob H. and Ferreira Guilhoto, Leonardo and Preciado, Victor M. and Pappas, George J. and Perdikaris, Paris},
+    journal = {Journal of Machine Learning Research},
+    volume = {23},
+    number = {215},
+    pages = {1--63},
+    year = {2022},
+    url = {https://jmlr.org/papers/v23/21-1521.html}
+  }
+summary: >
+  LOCA（Learning Operators with Coupled Attention）受注意力機制與再生核希爾伯特空間（RKHS）啟發，透過提出核耦合注意力（Kernel-Coupled Attention, KCA）全面革新 DeepONet 的 Trunk 查詢表達與 Branch 編碼。LOCA 以小波散射變換提取抗雜訊的多尺度輸入函數特徵，並在查詢域上利用可學習正定核積分耦合不同查詢點的注意力權重，將輸出算子表為查詢相依機率分佈下的特徵期望。此設計附帶嚴格的萬能逼近理論保證，在僅使用 1.5%–7% 稀疏標註輸出量測與輸入含噪情境下展現出卓越的資料效率與強健性。
+problemBackground: >
+  在傳統 DeepONet 中，Trunk 網路對每個輸出查詢座標 $y \in \mathcal{Y}$ 獨立評估基底函數 $t(y)$，並未顯式建模目標輸出函數在不同空間位置間的相關性結構；因此當每筆訓練樣本僅能取得極稀疏的輸出量測點（例如實驗感測或昂貴數值模擬的子取樣）時，模型極易過擬合或訓練不穩定。此外，以固定感測點直接評估輸入函數 $u(x_i)$ 的 Branch 編碼對高頻雜訊與微幅幾何變形敏感，容易導致分佈外（out-of-distribution）與含噪測試誤差大幅飆升。
+mathFormulation:
+  equation: |-
+    \mathcal{F}(u)(y) = \mathbb{E}_{\varphi(y)}\!\left[v(u)\right] = \sum_{i=1}^{n} \sigma\!\left(\int_{\mathcal{Y}} \kappa(y, y')\, g(y')\, dy'\right)_i \odot v_i(u), \quad \kappa(y, y') = \frac{k(q_\theta(y), q_\theta(y'))}{\left(\int_{\mathcal{Y}} k(q_\theta(y), q_\theta(z))\, dz\right)^{1/2} \left(\int_{\mathcal{Y}} k(q_\theta(y'), q_\theta(z))\, dz\right)^{1/2}}
+  explanation: >
+    其中輸入函數 $u \in C(\mathcal{X}, \mathbb{R}^{d_u})$ 先經固定多尺度小波散射變換 $\mathcal{D}$ 提取位移與變形穩定特徵，再經神經網路 $f$ 映射為 $n$ 組值向量 $v(u) = f \circ \mathcal{D}(u) \in \mathbb{R}^{n \times d_s}$。查詢端則透過核耦合注意力（KCA）以歸一化正定對稱核 $\kappa(y,y')$（其中基底核 $k(z,z') = \gamma \exp(-\beta \|z-z'\|^2)$ 搭配可學習位置特徵映射 $q_\theta$）對候選分數函數 $g(y')$ 進行積分平滑得到 $\tilde{g}(y) = \int_{\mathcal{Y}} \kappa(y,y') g(y')\, dy'$，再經 Softmax $\sigma$ 歸一化為單純形上的注意力機率分佈 $\varphi(y) \in \prod_{k=1}^{d_s}\Delta^n$。最終輸出為在 $\varphi(y)$ 下的期望平均。作者證明：若移除 Softmax 歸一化、將核 $\kappa$ 退化為對角 Dirac $\delta$ 並以固定感測器取代散射變換，LOCA 即精確還原為 Vanilla DeepONet。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+    - trunk
+    - fusion
+  vanillaFormula: |-
+    \mathcal{F}_{\mathrm{DON}}(u)(y) = \sum_{i=1}^{n} g_i(y) \odot v_i\!\left(u(x_1), \dots, u(x_m)\right)
+  variantFormula: |-
+    \mathcal{F}_{\mathrm{LOCA}}(u)(y) = \sum_{i=1}^{n} \operatorname{softmax}\!\left(\int_{\mathcal{Y}} \kappa(y, y')\, g(y')\, dy'\right)_i \odot \left(f \circ \mathcal{D}(u)\right)_i
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: "小波散射變換前處理（Wavelet Scattering）"
+      delta: '以多解析度小波散射變換 $\mathcal{D}(u)$ 取代固定感測器點值取樣，賦予輸入表徵對小幅幾何變形與觀測雜訊的 Lipschitz 穩定性。'
+    branch:
+      changeType: modified
+      title: "注意力值編碼器 v(u) = f(D(u))"
+      delta: '在散射特徵之上以神經網路 $f$ 建構固定維度特徵集合 $v(u)$，扮演注意力機制中的 Value 矩陣角色。'
+    trunk:
+      changeType: replaced
+      title: "核耦合注意力機制（Kernel-Coupled Attention, KCA）"
+      delta: '以可學習正定核 $\kappa(y, y'')$ 對候選分數 $g(y'')$ 進行積分耦合，再經 Softmax 歸一化為單純形機率分佈 $\varphi(y)$，顯式學習輸出查詢點之間的空間相關性。'
+    fusion:
+      changeType: modified
+      title: "查詢相依機率分佈之特徵期望"
+      delta: '將無約束的 Branch–Trunk 內積改寫為對輸入特徵向量 $v(u)$ 依注意力分佈 $\varphi(y)$ 計算期望 $\mathbb{E}_{\varphi(y)}[v(u)]$，在保留萬能逼近性的同時穩定低資料訓練。'
+  deeponetContrast: null
+theoryGuarantees: >
+  本文建立了完整的算子萬能逼近理論體系（Section 4）：(1) Theorem 1（Normalization Preserves Universality）證明將 Trunk 輸出限制於機率單純形 $\Delta^n$（經 Softmax 歸一化）不減損算子萬能逼近能力；(2) Proposition 2–3（Kernel Coupling & Kernel Universality）證明只要映射 $q_\theta$ 為單射，核 $\kappa$ 即正定對稱且生成萬能 RKHS，相應積分算子 $T_\kappa$ 保持稠密性；(3) Proposition 4（Spectral Encoding Preserves Universality）證明於緊緻函數集上以基底展開／散射編碼取代點值感測器亦維持萬能逼近保證。
+benchmarks:
+  - pde: "2D Darcy Flow (Sparse Output Data Efficiency: 1.5%–6% labeled output points)"
+    metric: "Relative L2 Error (Mean / Std / Min / Max)"
+    result: "At 1.5% labels: LOCA w/ KCA 0.017 ± 0.004 (min 0.008, max 0.041) vs LOCA w/o KCA 0.463 ± 0.184 (min 0.406, max 3.023)"
+    source: "Table 1 & Section 6.1, arXiv:2201.01032"
+    notes: "僅使用 6% 輸出標註資料時，LOCA 的測試誤差即低於使用高達 100% 標註資料訓練的 Vanilla DeepONet 與 FNO。"
+  - pde: "Mechanical MNIST (Noise Robustness at 7% labeled data, displacements [v_1, v_2])"
+    metric: "Mean Relative L2 Error [v_1, v_2] & Error Increase under Noise"
+    result: "CC: [0.026, 0.026]; CN: [0.047, 0.049] (+80%, +85%); NN: [0.032, 0.033] (+26%, +25%)"
+    source: "Table 2, arXiv:2201.01032"
+    notes: "在 Clean-to-Noisy 情境下，LOCA 取得最低絕對誤差且誤差增幅遠小於 DON（[0.061, 0.057], +112%/+96%）與 FNO（[0.088, 0.087], +1930%/+2238%）；Noisy-to-Noisy 增幅僅 +26%/+25%（DON +128%/+120%，FNO +280%/+347%）。"
+  - pde: "Multi-Benchmark Computational Cost & Parameter Count (Single NVIDIA RTX A6000)"
+    metric: "Trainable Parameters / Wall-Clock Training Time (min)"
+    result: "Antiderivative: 1.68M (2.23 min); Darcy Flow: 381k (5.51 min); Shallow Water: 5.53M (12.10 min); Climate: 1.24M (4.52 min)"
+    source: "Tables 12–13, arXiv:2201.01032"
+    notes: "在 Climate Modeling 任務上參數量（1.24M vs 5.81M）與訓練時間（4.52 min vs 7.51 min）皆顯著優於 DeepONet，且僅用 4% 標註氣壓點即可穩定進行氣候外插。"
+limitations:
+  - "核耦合注意力機制需數值近似查詢域上的核積分：蒙地卡羅取樣計算複雜度為 O(P^2)，數值求積為 O(PQ + Q^2)，隨查詢點數 P 與空間維度上升而成本劇增。"
+  - "高維空間中精確數值求積點數 Q 呈維度災難增長，直接擴展至高維 3D/4D 複雜幾何域面臨顯著計算瓶頸。"
+  - "小波散射變換前處理層假設輸入函數位於規則網格（由 Kymatio 實作），對非結構化網格輸入需額外改造編碼器。"
+extensions:
+  - "引入隨機傅立葉特徵（Random Fourier Features）或線性注意力近似（如 Performer／Galerkin 投影），將核積分複雜度降至 O(P)。"
+  - "透過查詢域分區並行計算核積分，以擴展至大規模高解析度三維物理場。"
+  - "啟發後續查詢自適應注意力神經算子與 Transformer 算子（如 GNOT、OFormer、Attention-DeepONet 系統比較研究）。"
+matrixAttributes:
+  inputRepresentation: "Wavelet scattering transform features of input function (Branch) + kernel-coupled query coordinates (Trunk)"
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Low / Zero interior
+  complexity: "O(P^2) via Monte Carlo or O(P·Q + Q^2) via quadrature for KCA kernel integrals"
+  primaryPdes:
+    - "1D Antiderivative"
+    - "2D Darcy Flow"
+    - "Mechanical MNIST (Heterogeneous Elasticity)"
+    - "2D Shallow Water Equations"
+    - "Global Surface Climate Modeling"
+pdeDemoIds:
+  - antiderivative_1d
+  - darcy_2d

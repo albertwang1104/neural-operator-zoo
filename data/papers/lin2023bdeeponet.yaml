@@ -1,0 +1,149 @@
+id: lin2023bdeeponet
+shortName: B-DeepONet
+title: "B-DeepONet: An enhanced Bayesian DeepONet for solving noisy parametric PDEs using accelerated replica exchange SGLD"
+authors:
+  - Guang Lin
+  - Christian Moya
+  - Zecheng Zhang
+year: 2023
+venue: "Journal of Computational Physics, 473, 111713"
+track: multi-uq
+tags:
+  - bayesian-deeponet
+  - uncertainty-quantification
+  - replica-exchange-sgld
+  - noisy-data
+  - mcmc
+  - accelerated-training
+links:
+  arxiv: "https://arxiv.org/abs/2111.02484"
+  doi: "https://doi.org/10.1016/j.jcp.2022.111713"
+  code: null
+  project: null
+bibtex: |
+  @article{lin2023bdeeponet,
+    title={B-DeepONet: An enhanced Bayesian DeepONet for solving noisy parametric PDEs using accelerated replica exchange SGLD},
+    author={Lin, Guang and Moya, Christian and Zhang, Zecheng},
+    journal={Journal of Computational Physics},
+    volume={473},
+    pages={111713},
+    year={2023},
+    publisher={Elsevier},
+    doi={10.1016/j.jcp.2022.111713}
+  }
+summary: >
+  B-DeepONet 提出一套以加速副本交換隨機梯度朗之萬動力學（accelerated replica exchange SGLD，簡稱 m-reSGLD）
+  訓練的貝氏深度算子網路框架，專門解決含雜訊觀測資料下的參數化 PDE 算子學習與不確定度量化（UQ）問題。
+  透過低溫開發與高溫探索雙粒子並行取樣並進行參數交換，B-DeepONet 得以跳脫非凸損失地景的局部極小值、對雜訊高度穩健，
+  並輸出具備高覆蓋率的 95% 預測信賴區間；同時，作者利用 DeepONet 的 Branch–Trunk 結構特性設計隨機交替更新高溫粒子策略，
+  在不損及精度下節省高達 25% 的訓練計算成本。
+problemBackground: >
+  標準 DeepONet 採用確定性梯度最佳化（如 Adam）尋求單一點估計參數，當訓練資料受實驗量測雜訊或數值離散誤差污染時，
+  極易過擬合雜訊並陷入劣質局部極小值，且無法原生提供可靠的預測不確定度估計。
+  既有的非貝氏 UQ 方法（如 MC Dropout）在高雜訊下往往產生過窄或失準的信賴區間；
+  而傳統馬可夫鏈蒙地卡羅（MCMC）或標準單溫度 SGLD 在高維神經網路參數空間中混合緩慢、難以穿越能量障壁，
+  且雙粒子副本交換 SGLD（reSGLD）每步需同時計算兩組完整網路梯度，訓練開銷偏高。
+mathFormulation:
+  equation: >
+    \begin{aligned}
+    U(\theta) &= -\log P(\theta) - \sum_{i=1}^{N} \log P(\tilde{G}_i^\dagger \mid \theta), \quad \tilde{G}_i^\dagger = G^\dagger(u_i)(y_i) + \epsilon_i, \; \epsilon_i \sim \mathcal{N}(0,\sigma^2) \\
+    \mathrm{d}\theta_t^1 &= -\nabla U(\theta_t^1)\,\mathrm{d}t + \sqrt{2\tau_1}\,\mathrm{d}B_t^1, \qquad \mathrm{d}\theta_t^2 = -\nabla U(\theta_t^2)\,\mathrm{d}t + \sqrt{2\tau_2}\,\mathrm{d}B_t^2
+    \end{aligned}
+  explanation: >
+    假設觀測到的算子輸出目標帶有已知變異數 $\sigma^2$ 的獨立零均值高斯雜訊 $\tilde{G}_i^\dagger = G^\dagger(u_i)(y_i) + \epsilon_i$，
+    由貝氏定理得未歸一化後驗分佈 $P(\theta \mid \mathcal{D}) \propto P(\mathcal{D} \mid \theta) P(\theta) \propto \exp(-U(\theta))$，
+    對應負對數聯合機率能量函數 $U(\theta)$。為平衡局部開發與全域探索，reSGLD 同時演化兩個不同溫度的朗之萬粒子：
+    低溫粒子 $\theta^1$（溫度 $\tau_1$）於局部極小值附近高效開發並收集後驗樣本，高溫粒子 $\theta^2$（溫度 $\tau_2 > \tau_1$）
+    則在能量地景中大範圍探索，並以修正交換機率
+    $\hat{r} = \exp\!\left(\tau_\delta \bigl[(a_1-a_2)(\hat{U}_1(\theta^1) - \hat{U}_2(\theta^2)) - (a_1\sigma_1 + a_2\sigma_2)^2\tau_\delta\bigr]\right)$
+    （其中 $\tau_\delta = \tau_1^{-1} - \tau_2^{-1}$）隨機交換兩粒子參數。
+    在加速版 m-reSGLD（Algorithm 2）中，高溫粒子 $\theta^2 = (\theta^{2,\text{BN}}, \theta^{2,\text{TN}})$ 在每步依控制機率 $c \in [0,1]$
+    隨機僅更新 Branch Net 或僅更新 Trunk Net，大幅降低單步反向傳播成本。
+    待預熱（burn-in）後，由低溫鏈取樣 $M$ 組參數 $\{\theta_k\}_{k=1}^M$ 計算預測均值與 $2\sigma$（95%）信賴區間。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - branch
+    - trunk
+    - loss
+  vanillaFormula: >
+    G_\theta(u)(y) = \sum_{k=1}^{p} b_k(u)\, t_k(y) + b_0, \quad \theta^* = \arg\min_\theta \mathcal{L}_{\text{MSE}}(\theta)
+  variantFormula: >
+    \hat{G}(u)(y) = \frac{1}{M}\sum_{k=1}^{M} G_{\theta_k}(u)(y), \quad \theta_k \sim P(\theta \mid \mathcal{D}) \propto \exp\!\bigl(-U(\theta)/\tau_1\bigr)
+  blockAnnotations:
+    branch:
+      changeType: modified
+      title: 貝氏隨機權重 Branch Net 與高溫隨機凍結加速
+      delta: >
+        將 Branch Net 參數 $\theta^{\text{BN}}$ 賦予先驗分佈並納入後驗取樣；在加速演算法 m-reSGLD 中，
+        高溫探索粒子 $\theta^2$ 僅在隨機數 $\gamma < c$ 時更新 $\theta^{2,\text{BN}}$，其餘步驟凍結該分支，
+        利用 DeepONet 的雙子網路分離結構節省反向傳播計算量。
+    trunk:
+      changeType: modified
+      title: 貝氏隨機權重 Trunk Net 與後驗軌跡集成
+      delta: >
+        同步對 Trunk Net 參數 $\theta^{\text{TN}}$ 執行後驗取樣（於高溫粒子在 $\gamma \ge c$ 時單獨更新），
+        推論時由低溫鏈後段收集的 $M$ 組後驗參數產生軌跡集成 $\{G_{\theta_k}(u)(y)\}_{k=1}^M$，
+        直接計算任意查詢點 $y$ 處的預測均值與 $95\%$（$2\sigma$）不確定度區間。
+    loss:
+      changeType: replaced
+      title: 含噪似然能量函數與副本交換朗之萬取樣（reSGLD / m-reSGLD）
+      delta: >
+        以貝氏能量函數 $U(\theta) = -\log P(\theta) - \sum_{i=1}^N \log P(\tilde{G}_i^\dagger \mid \theta)$ 取代確定性 MSE 損失，
+        並以雙溫度副本交換隨機梯度朗之萬動力學（reSGLD / m-reSGLD）取代 Adam 最佳化，
+        藉由高／低溫粒子交換有效克服雜訊資料導致的局部極小值陷阱與過擬合。
+  deeponetContrast: null
+theoryGuarantees: >
+  承襲朗之萬擴散與非凸最佳化副本交換理論（Chiang et al., 1987; Deng et al., 2020），在適當的能量函數耗散與平滑假設下，
+  雙溫度副本交換朗之萬過程的不變分佈隨時間收斂至目標吉布斯後驗分佈 $\pi_{\mathcal{D}}(\theta) \propto \exp(-U(\theta)/\tau_1)$，
+  且交換機制透過拉大光譜間隙（spectral gap）加速逃離局部極小值。論文進一步借鏡神經正切核與惰性訓練理論（Du et al., 2019;
+  Chizat et al., 2018），闡明 DeepONet 在部分參數微幅變動下仍可維持快速收斂，作為 m-reSGLD 在高溫粒子交替更新 Branch/Trunk
+  而不損失預測精度之理論動機（正式收斂率證明留待後續工作）。
+benchmarks:
+  - pde: "1D Antiderivative Operator (du/dx = f(x), noise N(0, 0.01^2) & N(0, 0.05^2))"
+    metric: "Mean relative L1 (e1%) & L2 (e2%) error over 100 test trajectories"
+    result: "σ=0.01: reSGLD e2=7.35%, m-reSGLD e2=8.23% vs. Adam e2=14.96%; σ=0.05: m-reSGLD e2=11.71%, reSGLD e2=12.18% vs. Adam e2=16.61%"
+    source: "Tables 1 & 2, Section 5.1, arXiv:2111.02484"
+    notes: "在高雜訊（σ=0.05）下，加速版 m-reSGLD 的 e1=11.37%、e2=11.71% 甚至略優於完整 reSGLD（e1=11.97%、e2=12.18%）並遠勝 Adam。"
+  - pde: "Nonlinear Gravity Pendulum ODE system (noise N(0, 0.01^2) & N(0, 0.05^2))"
+    metric: "Mean relative L1 (e1%) & L2 (e2%) error; runtime cost ratio"
+    result: "σ=0.01: reSGLD e2=5.80%, m-reSGLD e2=6.22% vs. Adam e2=18.66%; σ=0.05: m-reSGLD e2=11.12% (80.8% of reSGLD cost) vs. Adam e2=20.67%"
+    source: "Tables 3 & 4, Section 5.2, arXiv:2111.02484"
+    notes: "相較 Adam 誤差降幅超過 65%（σ=0.01）與 46%（σ=0.05），m-reSGLD 節省約 19.2% 計算成本。"
+  - pde: "1D Nonlinear Diffusion-Reaction PDE (noise N(0, 0.01^2) & N(0, 0.1^2))"
+    metric: "Mean relative L2 error (e2%) & 95% CI coverage ratio (e3%)"
+    result: "σ=0.01: reSGLD e2=9.90% (e3=100%), m-reSGLD e2=11.63% (e3=100%, 83.0% cost) vs. Adam+Dropout e2=33.76% (e3=71%); σ=0.1: m-reSGLD e2=9.40% (e3=100%, 81.5% cost) vs. Adam e2=33.85% (e3=68%)"
+    source: "Tables 5 & 6, Section 5.3, arXiv:2111.02484"
+    notes: "在強雜訊 σ=0.1 情境下，m-reSGLD 的相對 L2 誤差（9.40%）僅約 Adam（33.85%）的四分之一，且 95% 信賴區間完整覆蓋真實軌跡（e3=100% vs. Adam 68%）。"
+  - pde: "1D Advection-Diffusion PDE (noise N(0, 0.01^2) & N(0, 0.1^2))"
+    metric: "Mean relative L2 error (e2%) & runtime cost ratio"
+    result: "σ=0.01: m-reSGLD e2=7.73% (79.44% cost), reSGLD e2=9.27% vs. Adam e2=16.58%; σ=0.1: reSGLD e2=11.92%, m-reSGLD e2=14.72% (80.2% cost) vs. Adam e2=25.07%"
+    source: "Tables 7 & 8, Section 5.4, arXiv:2111.02484"
+    notes: "所有實驗綜合顯示 m-reSGLD 可節省最高達 25% 的 reSGLD 計算成本，同時維持 99%–100% 之 95% 信賴區間覆蓋率。"
+limitations:
+  - "似然模型假設觀測雜訊服從獨立零均值高斯分佈且雜訊標準差 $\\sigma$ 為已知，面對未知異質變異數或非高斯離群雜訊時需額外估計雜訊參數。"
+  - "即便經 m-reSGLD 加速節省約 17%–25% 成本，由於仍須執行長序列 MCMC 燒入與雙粒子取樣，整體訓練時間仍遠高於確定性 Adam 或變分推論（如 VB-DeepONet）。"
+  - "副本交換的交換率對溫度參數 $\\tau_1, \\tau_2$、學習率與隨機梯度變異數估計 $\\sigma_1^2, \\sigma_2^2$ 相當敏感，需謹慎調校以維持合理交換頻率。"
+extensions:
+  - "在 JCP 正式發表版中進一步結合遷移學習（transfer learning）策略，將預訓練之貝氏 DeepONet 快速遷移至不同物理參數的 PDE。"
+  - "後續演化出變分貝氏 VB-DeepONet（Garg & Chakraborty, 2022）、$\\alpha$-VI DeepONet（Lone et al., 2024）與無分佈假設之 Conformalized-DeepONet（Moya et al., 2024）。"
+  - "延伸至電力系統故障後暫態軌跡預測之可信算子學習框架 DeepONet-Grid-UQ（Moya et al., 2022）。"
+matrixAttributes:
+  inputRepresentation: "Discretized input function u(x_1..x_m) + query coordinates y with noisy training targets"
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: false
+  multiInput: false
+  uqSupport: true
+  dataRequirement: Medium
+  complexity: "O(2 × DeepONet MCMC iterations; ~75%–83% of reSGLD cost via m-reSGLD) + O(M) posterior inference"
+  primaryPdes:
+    - 1D Antiderivative
+    - Gravity Pendulum ODE
+    - 1D Diffusion-Reaction
+    - 1D Advection-Diffusion
+pdeDemoIds:
+  - antiderivative_1d
+  - advection_1d

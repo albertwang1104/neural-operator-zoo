@@ -1,0 +1,117 @@
+id: mandl2025separable
+shortName: Sep-PI-DeepONet
+title: "Separable physics-informed DeepONet: Breaking the curse of dimensionality in physics-informed machine learning"
+authors:
+  - Luis Mandl
+  - Somdatta Goswami
+  - Lena Lambers
+  - Tim Ricken
+year: 2025
+venue: Computer Methods in Applied Mechanics and Engineering
+track: physics-weak
+tags:
+  - Separable Architecture
+  - Forward-Mode AD
+  - Tensor Factorization
+  - High-Dimensional PDEs
+  - Physics-Informed
+  - Curse of Dimensionality
+links:
+  arxiv: https://arxiv.org/abs/2407.15887
+  doi: https://doi.org/10.1016/j.cma.2024.117586
+  code: https://github.com/lmandl/separable-PI-DeepONet
+  project: null
+bibtex: |
+  @article{mandl2025separable,
+    title = {Separable physics-informed {DeepONet}: Breaking the curse of dimensionality in physics-informed machine learning},
+    author = {Mandl, Luis and Goswami, Somdatta and Lambers, Lena and Ricken, Tim},
+    journal = {Computer Methods in Applied Mechanics and Engineering},
+    volume = {434},
+    pages = {117586},
+    year = {2025},
+    doi = {10.1016/j.cma.2024.117586}
+  }
+summary: |
+  Sep-PI-DeepONet（Separable Physics-Informed DeepONet）受偏微分方程分離變數法（Separation of Variables）與低秩張量分解啟發，將傳統 PI-DeepONet 單一多維 Trunk 網路分解為 $d$ 個各自處理單一維度座標的獨立一維 Trunk 子網路，並透過外積（outer product / `einsum`）重建多維格點場，同時改採前向模式自動微分（Forward-Mode AD）計算 PDE 殘差梯度。此設計將配點計算複雜度由指數級 $\mathcal{O}(N n^d)$ 降至線性級 $\mathcal{O}(d n + N)$，在維持與標準 PI-DeepONet 相當精度的前提下達成約兩個數量級的訓練加速，成功解決傳統 PI-DeepONet 在四維參數化問題中計算不可行的瓶頸。
+problemBackground: |
+  儘管 PI-DeepONet 能在無內部標註資料下學習參數化 PDE 解運算元，但其訓練過程在 $d$ 維時空或參數域上每軸採樣 $n$ 點時，需於張量積格點上對全部 $N \times n^d$ 組輸入–座標配對執行前向傳播與反向模式自動微分（Reverse-Mode AD）。此維度災難（Curse of Dimensionality）使高維問題的計算時間與 GPU 記憶體呈指數爆炸（例如 4D 參數化熱傳導方程估計需 289.35 小時），嚴重限制物理資訊運算元學習在真實高維工程問題中的實用性。Sep-PI-DeepONet 將可分離 PINN（SPINN）的座標分解思想推廣至函數對函數的算子學習，打破高維 PI-DeepONet 的計算瓶頸。
+mathFormulation:
+  equation: |
+    \mathcal{G}_{\boldsymbol{\theta}}(\mathbf{u})(\boldsymbol{\zeta}) = \sum_{k=1}^{p} b_k\!\left(u(\mathbf{x}_1),\dots,u(\mathbf{x}_m)\right)\, \mathrm{tr}_k(\boldsymbol{\zeta}), \quad \mathrm{tr}_{n_1,\dots,n_d,k}(\boldsymbol{\zeta}) = \sum_{i=1}^{r} \prod_{j=1}^{d} \mathrm{tr}^{j}_{n_j, k, i}(\zeta_j)
+  explanation: |
+    對於 $d$ 維座標與參數空間 $\boldsymbol{\zeta} = (\zeta_1, \dots, \zeta_d)$（例如 3D 空間加時間或 2D 空間、時間加擴散係數 $\alpha$），Sep-PI-DeepONet 建立 $d$ 個獨立的一維 Trunk 子網路 $\mathrm{tr}^j: \mathbb{R} \to \mathbb{R}^{p \cdot r}$，將每軸採樣之 $n_j$ 個一維座標映射為形狀 $[n_j, p, r]$ 的特徵張量，其中 $p$ 為 DeepONet 潛在維度、$r$ 為低秩 CP 張量分解秩（tensor rank）。透過沿秩維度 $r$ 進行外積與縮併（`einsum`），僅需 $\sum_{j=1}^{d} n_j$ 次 Trunk 前向計算即可生成涵蓋全部 $\prod_{j=1}^{d} n_j$ 個格點的張量基底；再與 Branch 輸出 $[N, p]$ 進行內積縮併得到完整解張量 $[N, n_1, \dots, n_d]$。由於各單軸輸入維度遠小於輸出格點維度，模型採用前向模式自動微分（Forward-Mode AD）高效計算雅可比矩陣與 PDE 殘差損失 $\mathcal{L} = \lambda_{\mathrm{pde}}\mathcal{L}_{\mathrm{physics}} + \lambda_{\mathrm{ic}}\mathcal{L}_{\mathrm{initial}} + \lambda_{\mathrm{bc}}\mathcal{L}_{\mathrm{boundary}}$。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - trunk
+    - fusion
+    - loss
+  vanillaFormula: |
+    \mathcal{G}_{\boldsymbol{\theta}}(u)(\zeta_1,\dots,\zeta_d) = \sum_{k=1}^{p} b_k(u)\, t_k(\zeta_1,\dots,\zeta_d), \quad \text{Cost} = \mathcal{O}(N n^d)
+  variantFormula: |
+    \mathcal{G}_{\boldsymbol{\theta}}(u)(\zeta_1,\dots,\zeta_d) = \sum_{k=1}^{p} b_k(u) \sum_{i=1}^{r} \prod_{j=1}^{d} \mathrm{tr}^{j}_{k,i}(\zeta_j), \quad \text{Forward-Mode AD Cost} = \mathcal{O}(d n + N)
+  blockAnnotations:
+    trunk:
+      changeType: replaced
+      title: d 個獨立一維座標 Trunk 子網路
+      delta: 將原本接受 d 維合併座標的單一 Trunk MLP 替換為 d 個各自接受 1D 座標軸輸入的獨立子網路，輸出重塑為 [n_j, p, r] 特徵張量，消除 n^d 次重複前向傳播。
+    fusion:
+      changeType: modified
+      title: 低秩張量外積（Einsum）縮併融合
+      delta: 先對 d 個一維 Trunk 特徵沿張量秩 r 進行外積縮併建構多維格點基底，再與 Branch 輸出 [N, p] 沿潛在維度 p 進行批次縮併，支援 CNN Branch 與多場分割輸出（Split Trunk）。
+    loss:
+      changeType: modified
+      title: 前向模式自動微分（Forward-Mode AD）PDE 殘差
+      delta: 因可分離架構之輸出維度遠大於單軸輸入維度，改以 Forward-Mode AD（JAX JVP）取代 Reverse-Mode AD 計算高階空間與時間偏導數，顯著降低記憶體與雅可比計算開銷。
+  deeponetContrast: null
+theoryGuarantees: |
+  Sep-PI-DeepONet 的表徵能力建基於 DeepONet 的泛用運算元逼近定理與低秩張量分解（Canonical Polyadic / Separation of Variables）近似理論：任何足夠光滑的多變數基底函數皆可隨秩 $r$ 增加以分離變數乘積之和任意逼近。文中對計算複雜度給出明確漸近分析：對 $d$ 維網格（每軸 $n$ 點）與 $N$ 個輸入函數，網路前向計算量由標準 PI-DeepONet 的 $\mathcal{O}(N n^d)$ 降至 $\mathcal{O}(d n + N)$（以 Burgers 方程為例，網路評估量由 $2{,}701{,}000$ 降至 $1{,}300$，減少 $2{,}078\times$）。惟文中未針對不可分離非線性 PDE 推導關於秩 $r$ 與誤差的嚴格收斂速率界，且實驗顯示 $(p, r)$ 過大時易收斂至平凡解。
+benchmarks:
+  - pde: 1D Viscous Burgers' Equation (d=2, ν=0.01)
+    metric: Mean Relative L2 Error & Total Training Runtime (50,000 epochs)
+    result: "Sep (p=r=50): 6.24e-2 in 182.1 s (-97.33%); Sep (p=r=20, 6×50): 6.46e-2 in 197.0 s (-97.12%) vs. Vanilla: 5.14e-2 in 6,829.2 s"
+    source: Table 1 & Table 2, arXiv:2407.15887v3
+    notes: 每步執行時間由 Vanilla PI-DeepONet 的 136.6 ms/iter 驟降至 3.64 ms/iter（加速約 37.5×），同時維持相近測試精度（6.04e-2–6.46e-2 vs. 5.14e-2）。
+  - pde: 1D Biot's Consolidation Coupled PDE (d=2, Displacement u & Pore Pressure p̃)
+    metric: Mean Relative L2 Error & Total Training Runtime (150,000 epochs)
+    result: "Sep (170k params): 7.83e-2 in 552 s (-97.83%); Sep (2.14M params): 6.17e-2 in 997 s (-96.08%) vs. Vanilla (141.8k): 7.66e-2 in 25,415 s"
+    source: Table 1 & Section 3.2, arXiv:2407.15887v3
+    notes: 採用 Split Trunk 同時預測位移與孔隙壓力兩場；每步耗時由 169.43 ms/iter 降至 3.68 ms/iter，較大可分離模型更進一步超越標準 PI-DeepONet 精度。
+  - pde: 4D Parameterized 2D Heat Equation (x, y, t, α; d=4)
+    metric: Mean Relative L2 Error & Runtime (100,000 epochs, 200 test cases)
+    result: "Sep: 8.56e-2 (min 3.22e-2, max 2.05e-1) in 9,173 s (~2.5 h, 91.73 ms/iter) vs. Vanilla: Infeasible (10,416.7 ms/iter, est. 289.35 h)"
+    source: Table 1 & Section 3.3, arXiv:2407.15887v3
+    notes: 在四維參數化熱傳導問題中，標準 PI-DeepONet 因計算耗時過長無法完成訓練，Sep-PI-DeepONet 達成超過 100× 實測加速。
+  - pde: 3D Parameterized 2D Poisson Equation with Random Field Source (x, y, k; d=3)
+    metric: Mean Relative L2 Error & Runtime (60,000 epochs, PI-Sep-CNN-DeepONet)
+    result: "4.73e-2 in 2,132 s (35.54 ms/iter)"
+    source: Table 1 & Section 3.4, arXiv:2407.15887v3
+    notes: 結合 3 層 CNN Branch 編碼 51×51 隨機源場與可分離 3 軸 Trunk（含對數採樣擴散係數 k ∈ [10^-3, 10^1]），展示架構模組擴充彈性。
+limitations:
+  - 依賴座標軸與參數維度的張量積可分離格點結構，難以直接處理非規則幾何域（irregular geometries）或非網格結構的實測散點資料。
+  - 當物理參數組合之間存在耦合約束（部分參數組合不合法）時，全張量積組合會產生無效配點，需額外遮罩或選擇性損失計算。
+  - 儘管前向與自動微分計算量大幅下降，外積張量 $[N, n_1, \dots, n_d]$ 在超高維度或擴展至多輸入 Branch 時仍面臨 GPU 記憶體瓶頸。
+  - 超參數 $(p, r)$ 存在敏感性：在 Burgers 方程超參數研究中，過大的 $(p, r)$ 組合容易導致訓練陷入平凡解（trivial solutions），且在高度不可分離之複雜系統上精度可能略遜於非分離結構。
+extensions:
+  - 結合平行發表的 Separable Operator Networks (SepONet, Yu et al., 2024) 之泛用逼近證明與多軸採樣策略，深化高維非線性不可分離 PDE 的理論分析。
+  - 結合等參座標變換或幾何映射（Geometry Mapping）以將可分離 Trunk 推廣至曲線邊界與不規則計算域。
+  - 引入因果訓練損失（Causality-respecting loss）、硬性邊界條件與變分能量形式，提升複雜時變與多物理系統精度。
+  - 每次疊代隨機重採樣各一維軸配點（取代固定等距格點）以降低離散化偏差並減少過擬合。
+matrixAttributes:
+  inputRepresentation: 固定感測器向量或 2D 規則網格場（支援 MLP 與 CNN Branch）；Trunk 為 d 組 1D 分離座標軸向量
+  discretizationInvariant: Query-only
+  complexGeometry: Limited
+  physicsInformed: true
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Low / Zero interior
+  complexity: O(d · n + N) 網路前向與 Forward-Mode AD 計算（相較標準 PI-DeepONet 之 O(N · n^d)）
+  primaryPdes:
+    - 1D Viscous Burgers' Equation
+    - 1D Biot's Consolidation Coupled System
+    - 4D Parameterized 2D Heat Equation (x, y, t, α)
+    - 3D Parameterized 2D Poisson Equation
+pdeDemoIds:
+  - burgers_1d

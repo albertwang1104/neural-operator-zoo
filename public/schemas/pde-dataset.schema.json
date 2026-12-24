@@ -1,0 +1,689 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://albertwang1104.github.io/neural-operator-zoo/schemas/pde-dataset.schema.json",
+  "title": "NeuralOperatorZooPdeDataset",
+  "description": "Model-agnostic PDE benchmark dataset contract for Neural Operator Zoo (supports 1d, 1d_spacetime, and 2d datasets).",
+  "oneOf": [
+    {
+      "title": "PdeDataset1D",
+      "type": "object",
+      "required": [
+        "id",
+        "dimension",
+        "title",
+        "titleZh",
+        "equation",
+        "description",
+        "grid",
+        "models",
+        "samples"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "titleZh": {
+          "type": "string",
+          "minLength": 1
+        },
+        "equation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "KaTeX PDE formula"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relatedPaperIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "models": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/PdeModelMeta"
+          }
+        },
+        "dimension": {
+          "const": "1d"
+        },
+        "grid": {
+          "type": "object",
+          "required": [
+            "x",
+            "xLabel"
+          ],
+          "properties": {
+            "x": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "number"
+              }
+            },
+            "xLabel": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "samples": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label",
+              "inputLabel",
+              "outputLabel",
+              "input",
+              "groundTruth",
+              "predictions"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "inputLabel": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outputLabel": {
+                "type": "string",
+                "minLength": 1
+              },
+              "basisDecomposition": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/BasisDecomposition"
+                }
+              },
+              "input": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "number"
+                },
+                "description": "1D input function values of length grid.x.length"
+              },
+              "groundTruth": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "number"
+                },
+                "description": "1D ground truth values of length grid.x.length"
+              },
+              "predictions": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/Prediction1D"
+                }
+              }
+            }
+          }
+        },
+        "sharedBasisModes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "label",
+              "modes"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "modes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "PdeDataset1DSpacetime",
+      "type": "object",
+      "required": [
+        "id",
+        "dimension",
+        "title",
+        "titleZh",
+        "equation",
+        "description",
+        "grid",
+        "models",
+        "samples"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "titleZh": {
+          "type": "string",
+          "minLength": 1
+        },
+        "equation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "KaTeX PDE formula"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relatedPaperIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "models": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/PdeModelMeta"
+          }
+        },
+        "dimension": {
+          "const": "1d_spacetime"
+        },
+        "grid": {
+          "type": "object",
+          "required": [
+            "x",
+            "t",
+            "xLabel",
+            "tLabel"
+          ],
+          "properties": {
+            "x": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "number"
+              }
+            },
+            "t": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "number"
+              }
+            },
+            "xLabel": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tLabel": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "samples": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label",
+              "inputLabel",
+              "outputLabel",
+              "input",
+              "groundTruth",
+              "predictions"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "inputLabel": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outputLabel": {
+                "type": "string",
+                "minLength": 1
+              },
+              "basisDecomposition": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/BasisDecomposition"
+                }
+              },
+              "input": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "number"
+                },
+                "description": "1D initial condition of length grid.x.length"
+              },
+              "groundTruth": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "description": "2D spacetime field of shape [grid.t.length][grid.x.length]"
+              },
+              "predictions": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/Prediction2D"
+                }
+              }
+            }
+          }
+        },
+        "sharedBasisModes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "label",
+              "modes"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "modes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "PdeDataset2D",
+      "type": "object",
+      "required": [
+        "id",
+        "dimension",
+        "title",
+        "titleZh",
+        "equation",
+        "description",
+        "grid",
+        "models",
+        "samples"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "titleZh": {
+          "type": "string",
+          "minLength": 1
+        },
+        "equation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "KaTeX PDE formula"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relatedPaperIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "models": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/PdeModelMeta"
+          }
+        },
+        "dimension": {
+          "const": "2d"
+        },
+        "grid": {
+          "type": "object",
+          "required": [
+            "x",
+            "y",
+            "xLabel",
+            "yLabel"
+          ],
+          "properties": {
+            "x": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "number"
+              }
+            },
+            "y": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "number"
+              }
+            },
+            "xLabel": {
+              "type": "string",
+              "minLength": 1
+            },
+            "yLabel": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "samples": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label",
+              "inputLabel",
+              "outputLabel",
+              "input",
+              "groundTruth",
+              "predictions"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "inputLabel": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outputLabel": {
+                "type": "string",
+                "minLength": 1
+              },
+              "basisDecomposition": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/BasisDecomposition"
+                }
+              },
+              "input": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "description": "2D input field of shape [grid.y.length][grid.x.length]"
+              },
+              "groundTruth": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "description": "2D ground truth field of shape [grid.y.length][grid.x.length]"
+              },
+              "predictions": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/Prediction2D"
+                }
+              }
+            }
+          }
+        },
+        "sharedBasisModes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "label",
+              "modes"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "modes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "PdeModelMeta": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "meanRelL2",
+        "params",
+        "color"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "paperId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "meanRelL2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "params": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Prediction1D": {
+      "type": "object",
+      "required": [
+        "pred",
+        "absError",
+        "relL2"
+      ],
+      "properties": {
+        "pred": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number"
+          }
+        },
+        "absError": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number"
+          }
+        },
+        "relL2": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "Prediction2D": {
+      "type": "object",
+      "required": [
+        "pred",
+        "absError",
+        "relL2"
+      ],
+      "properties": {
+        "pred": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "absError": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "relL2": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "BasisDecomposition": {
+      "type": "object",
+      "required": [
+        "bias",
+        "branchCoeffs",
+        "relL2ByRank"
+      ],
+      "properties": {
+        "bias": {
+          "type": "number"
+        },
+        "branchCoeffs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number"
+          }
+        },
+        "relL2ByRank": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "trunkModes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    }
+  }
+}

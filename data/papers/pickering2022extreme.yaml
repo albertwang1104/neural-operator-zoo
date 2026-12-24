@@ -1,0 +1,150 @@
+id: pickering2022extreme
+shortName: Active Ensemble DeepONet
+title: "Discovering and forecasting extreme events via active learning in neural operators"
+authors:
+  - Ethan Pickering
+  - Stephen Guth
+  - George Em Karniadakis
+  - Themistoklis P. Sapsis
+year: 2022
+venue: "Nature Computational Science, 2(12), 823–833"
+track: multi-uq
+tags:
+  - active-learning
+  - bayesian-experimental-design
+  - deep-ensemble
+  - extreme-events
+  - uncertainty-quantification
+  - likelihood-weighted-acquisition
+links:
+  arxiv: "https://arxiv.org/abs/2204.02488"
+  doi: "https://doi.org/10.1038/s43588-022-00376-0"
+  code: "https://github.com/ethan-pickering/dnosearch"
+  project: null
+bibtex: |
+  @article{pickering2022extreme,
+    title={Discovering and forecasting extreme events via active learning in neural operators},
+    author={Pickering, Ethan and Guth, Stephen and Karniadakis, George Em and Sapsis, Themistoklis P.},
+    journal={Nature Computational Science},
+    volume={2},
+    number={12},
+    pages={823--833},
+    year={2022},
+    publisher={Nature Publishing Group},
+    doi={10.1038/s43588-022-00376-0}
+  }
+summary: >
+  Pickering 等人將輸出加權貝氏實驗設計（Bayesian Experimental Design, BED）主動學習與深度神經算子集成（Ensemble DeepONet）
+  結合，建立一套可擴展至高維隨機空間的極端事件探索與尾部機率統計預測框架。相較受限於低維度與立方複雜度的高斯過程（GP），
+  該框架在函數空間中僅需極淺的雙成員集成（$N=2$）搭配似然加權不確定度採集函數與蒙地卡羅批次最佳化，
+  即可在 20 維瘋狗浪（MMT 波方程）、隨機疫情爆發（SIR）與 10 維船舶結構疲勞（LAMP）中高效發掘罕見極端事件，
+  並完全消除高維回歸中的雙重下降（double descent）現象。
+problemBackground: >
+  瘋狗浪（rogue waves）、疫情劇烈爆發與船舶極端彎矩疲勞等罕見極端事件，其發生機率極低卻伴隨災難性後果。
+  要精準估計目標物理量（QoI）的尾部機率密度函數（PDF），直接蒙地卡羅模擬往往需要超過 $10^7$ 次昂貴的高保真 PDE 求解。
+  傳統主動學習多以高斯過程（Gaussian Process, GP）作為代理模型，雖具備解析預測變異數，
+  但 GP 僅能操作於低維參數空間、計算複雜度隨樣本數呈 $\mathcal{O}(n^3)$ 爆炸，且在 6 維以上非線性動力系統中迅速失效；
+  同時，若採集準則僅追求全域均勻減低不確定度，則無法將有限的模擬預算集中於高風險的極端事件區域。
+mathFormulation:
+  equation: >
+    \begin{aligned}
+    a_{\text{US-LW}}(\mathbf{x}) &= w(\mathbf{x})\,\sigma^2(\mathbf{x}), \qquad w(\mathbf{x}) = \frac{p_{\mathbf{x}}(\mathbf{x})}{p_{\mu}(\mu(\mathbf{x}))} \\
+    \sigma^2(\mathbf{x}) &= \frac{1}{N-1}\sum_{n=1}^{N}\Bigl(\tilde{G}_n\bigl(\mathbf{x}_u \boldsymbol{\Phi}\bigr)(\mathbf{x}_z) - \overline{\tilde{G}}\bigl(\mathbf{x}_u \boldsymbol{\Phi}\bigr)(\mathbf{x}_z)\Bigr)^2
+    \end{aligned}
+  explanation: >
+    將隨機參數向量 $\mathbf{x} = \mathbf{x}_u \cup \mathbf{x}_z \in \mathbb{R}^D$ 透過基底展開映射至物理空間輸入函數
+    $u(x) = \mathbf{x}_u \boldsymbol{\Phi}(x)$，並以 $N$ 個獨立隨機初始化的 DeepONet 成員 $\{\tilde{G}_n\}_{n=1}^N$
+    構成神經算子集成，計算集成均值 $\mu(\mathbf{x}) = \overline{\tilde{G}}(\mathbf{x})$ 與無偏樣本變異數 $\sigma^2(\mathbf{x})$
+    以量化認知不確定度。主動學習透過似然加權不確定度採集函數（US-LW）$a_{\text{US-LW}}(\mathbf{x}) = w(\mathbf{x})\sigma^2(\mathbf{x})$
+    選擇下一批查詢點：其中危險分數（danger score / likelihood ratio）$w(\mathbf{x}) = p_{\mathbf{x}}(\mathbf{x}) / p_\mu(\mu(\mathbf{x}))$
+    同時平衡輸入先驗機率 $p_{\mathbf{x}}(\mathbf{x})$ 與核密度估計（KDE）所得之輸出罕見度 $p_\mu(\mu(\mathbf{x}))$，
+    使演算法專注於「既可能發生、又具極端幅值且模型尚不確定」的關鍵區域。
+    尾部統計精度以對數機率密度誤差 $e_n = \int |\log_{10} p_{\mu_n}(y) - \log_{10} p_y(y)|\,\mathrm{d}y$ 衡量。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+    - fusion
+    - loss
+  vanillaFormula: >
+    \tilde{G}(u)(y) = \sum_{k=1}^{p} b_k\bigl(u(x_1), \dots, u(x_m)\bigr)\, t_k(y) + b_0
+  variantFormula: >
+    \mu(\mathbf{x}) = \frac{1}{N}\sum_{n=1}^{N} \tilde{G}_n(\mathbf{x}_u \boldsymbol{\Phi})(\mathbf{x}_z), \quad \mathbf{x}_{\text{next}} = \arg\max_{\mathbf{x}} \frac{p_{\mathbf{x}}(\mathbf{x})}{p_\mu(\mu(\mathbf{x}))}\,\sigma^2(\mathbf{x})
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: 主動學習似然加權批次採樣（US-LW + MC）
+      delta: >
+        取代靜態離線隨機抽樣，在貝氏實驗設計迴圈中透過似然加權採集函數 $a_{\text{US-LW}}(\mathbf{x})$ 動態決定下一批（可達 $n_b=50$）
+        昂貴物理模擬輸入，並以高維蒙地卡羅（MC）候選篩選取代梯度最佳化器（如 L-BFGS-B），兼顧計算速度與更高採集分數。
+    branch:
+      changeType: modified
+      title: 函數空間淺層集成 Branch（$N=2$ 即達最佳）
+      delta: >
+        訓練 $N$ 個隨機初始化之 DeepONet 成員組成集成，Branch 接收經空間基底轉換的完整物理輸入函數 $u(x)=\mathbf{x}_u\boldsymbol{\Phi}(x)$
+        （非僅低維參數座標），將回歸提升至函數空間；實驗驚人地發現僅 $N=2$ 個成員的淺層集成即具備最佳效能與極低訓練成本。
+    fusion:
+      changeType: modified
+      title: 集成均值與認知變異數雙輸出聚合
+      delta: >
+        在單一 DeepONet 內積輸出之上疊加跨集成成員的均值估計 $\mu(\mathbf{x})$ 與樣本變異數 $\sigma^2(\mathbf{x})$；
+        實務上計算危險分數 $p_\mu(\mu)$ 僅需單一成員 $\tilde{G}_1$（類似 Thompson sampling），即可大幅降低 $10^6$–$10^7$ 測試點 KDE 推論成本且不損精度。
+    loss:
+      changeType: modified
+      title: 輸出加權極端尾部對齊與雙重下降抑制
+      delta: >
+        雖各集成成員仍採標準監督回歸訓練，整體學習軌跡受輸出加權危險分數 $w(\mathbf{x})$ 與 log-PDF 誤差準則
+        $e_n = \int |\log_{10} p_{\mu_n}(y) - \log_{10} p_y(y)|\,\mathrm{d}y$ 引導，系統性消除高維（20D）隨機輸入下的 double-descent 誤差尖峰。
+  deeponetContrast: null
+theoryGuarantees: >
+  方法建立於 Blanchard & Sapsis (2021) 與 Sapsis & Blanchard (2022) 所證明之輸出加權採集函數在收斂至極端事件尾部統計上的
+  最優性理論基礎之上，並將其從解析封閉的高斯過程推廣至模型無關（model-agnostic）的深度神經算子集成。
+  實證歸納出五項關鍵規律：(1) 僅 2 個成員的淺層集成（$N=2$）在效能上不遜於甚至優於 $N=16$（大集成主要減少獨立實驗間之變異性）；
+  (2) 無論初始資料是否包含極端事件（LHS 或先驗抽樣），皆能穩定發掘尾部；(3) 主動採樣可消除 20D 問題的 log-PDF double descent；
+  (4) 批次平行採樣（$n_b$ 至 50）不損及收斂；(5) 高維下 MC 採集最佳化在速度與品質上皆優於 L-BFGS-B。
+benchmarks:
+  - pde: "2D Stochastic SIR Pandemic Model (3 initial samples, 50 sequential active iterations)"
+    metric: "Log-PDF error e_n (Eq. 2 / eq:log-pdf-error)"
+    result: "N=2 Ensemble DeepONet + US-LW achieves log-PDF error < 10^-3 by iteration 50; N=8 yields little to no extra gain"
+    source: "Section 'Pinpointing Dangerous Pandemic Scenarios' & Fig. 2, arXiv:2204.02488"
+    notes: "僅從參數空間中 3 筆初始樣本出發，50 輪主動採樣即精準定位高機率疫情尖峰與災難性爆發兩大危險區域。"
+  - pde: "20D Dispersive Nonlinear Wave Equation (MMT Rogue Wave Model, batch size n_b = 50, N = 2 ensemble)"
+    metric: "Batch acquisition compute time (s) & acquisition score -log10(a(x)) across k=25 runs (500–5000 training samples)"
+    result: "MC (10^6): 26 ± 2 s (at 2500 samples), mean score 56 ± 4 vs. L-BFGS-B: 126 ± 6 s, mean score 104 ± 16; MC (10^5): 4.0 ± 0.2 s, score 67 ± 5"
+    source: "Tables 2 & 3 (Appendix), arXiv:2204.02488"
+    notes: "數值越低（分數 -log10(a) 越小）代表採集點越優；MC 10^6 較 L-BFGS-B 提速約 4.8 倍且於所有樣本規模（500/2500/5000）取得最優平均與最差採集品質，並成功以最多 5000 筆訓練樣本重建 10^5 測試點之尾部 PDF 且消除 double descent。"
+  - pde: "2D–8D MMT Rogue Wave Model (Dimensional scaling, batching n_b ∈ {1,5,10,25}, ensemble size N ∈ {2,4,8,16})"
+    metric: "Median log-PDF error across 10 independent runs"
+    result: "US-LW DNO consistently outperforms GP across 2D, 4D, 6D; at 8D, batch sizes n_b=1..25 over 300 samples and shallow N=2 vs. N=16 show no loss in median log-PDF performance"
+    source: "Section 'Discovering and Predicting Rogue Waves' & Fig. 3 (Table 1 hyperparams), arXiv:2204.02488"
+    notes: "8D 以上 GP 退化嚴重，而 US-LW Ensemble DeepONet 透過平行批次採樣與雙成員集成兼顧高維精度與計算效率。"
+  - pde: "10D Marine Vessel Structural Fatigue (LAMP v4.0.9 Vertical Bending Moment, pre-computed pool of 3000 wave episodes)"
+    metric: "Log-PDF error of VBM tail distribution (10 independent runs, N=2 ensemble)"
+    result: "US-LW DNO outperforms US DNO, LHS DNO, and intrinsic-noise-capable GP surrogates in recovering VBM tail statistics"
+    source: "Section 'Efficient Estimation of Structural Fatigue for Ship Design' & Fig. 5, arXiv:2204.02488"
+    notes: "應用於美國海軍研究署船體構型之非線性波浪猛擊彎矩預測，證實即使在具內稟雜訊之專有工程求解器上仍優於 GP。"
+limitations:
+  - "集成 DeepONet 缺乏像高斯過程般內建的觀測內稟雜訊（intrinsic noise $\\sigma_\\xi^2$）解析項，在含高觀測雜訊系統（如 LAMP）中僅設 $\\sigma_\\xi = 0$，未能完全區分偶然與認知不確定度。"
+  - "每輪主動學習採集皆須重訓集成模型並對 $10^6$–$10^7$ 測試點執行 KDE 以估計輸出機率密度 $p_\\mu$，在極高維或需即時推論場景下仍有顯著離線開銷。"
+  - "假設輸入隨機分佈的先驗機率密度 $p_{\\mathbf{x}}(\\mathbf{x})$ 與參數化基底 $\\boldsymbol{\\Phi}(x)$ 為已知，若真實系統先驗未知或存在分佈偏移則危險分數估計會受影響。"
+extensions:
+  - "後續工作（Pickering & Sapsis, 2022 FOMO）深入分析主動學習消除神經網路 double descent 的機制，並擴展至多目標最佳化與多保真極端事件探測。"
+  - "結合物理資訊損失與功能先驗（functional priors），應用於 DARPA 氣候臨界點（climate tipping points）與極端天氣事件預測。"
+  - "整合保角預測（Conformal Prediction）或異質變異數似然頭，以同時捕捉內稟隨機雜訊並提供有限樣本覆蓋保證。"
+matrixAttributes:
+  inputRepresentation: "Parameterized random functions u(x) = x_u Φ(x) actively selected via US-LW BED + query coordinates"
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: false
+  multiInput: false
+  uqSupport: true
+  dataRequirement: Low / Zero interior
+  complexity: "O(N × DeepONet training + N_MC KDE evaluations per BED iteration; N=2 optimal)"
+  primaryPdes:
+    - 2D Stochastic SIR Epidemic Model
+    - 2D–20D MMT Dispersive Nonlinear Wave (Rogue Waves)
+    - 10D LAMP Ship Structural Fatigue (VBM)
+pdeDemoIds: []

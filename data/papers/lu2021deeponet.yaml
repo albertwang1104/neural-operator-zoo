@@ -1,0 +1,103 @@
+id: lu2021deeponet
+shortName: "Vanilla DeepONet"
+title: "Learning nonlinear operators via DeepONet based on the universal approximation theorem of operators"
+authors:
+  - "Lu Lu"
+  - "Pengzhan Jin"
+  - "Guofei Pang"
+  - "Zhongqiang Zhang"
+  - "George Em Karniadakis"
+year: 2021
+venue: "Nature Machine Intelligence"
+track: foundation-theory
+tags:
+  - deeponet
+  - branch-trunk
+  - operator-learning
+  - universal-approximation
+  - deepxde
+  - baseline
+links:
+  arxiv: "https://arxiv.org/abs/1910.03193"
+  doi: "https://doi.org/10.1038/s42256-021-00302-5"
+  code: "https://github.com/lululxvi/deeponet"
+  project: null
+bibtex: |
+  @article{lu2021learning,
+    title={Learning nonlinear operators via DeepONet based on the universal approximation theorem of operators},
+    author={Lu, Lu and Jin, Pengzhan and Pang, Guofei and Zhang, Zhongqiang and Karniadakis, George Em},
+    journal={Nature Machine Intelligence},
+    volume={3},
+    number={3},
+    pages={218--229},
+    year={2021},
+    doi={10.1038/s42256-021-00302-5}
+  }
+summary: "將 Chen & Chen (1995) 算子通用逼近定理推廣至深層網路，提出由 Branch Net（編碼輸入函數）與 Trunk Net（編碼查詢座標）透過內積融合的 DeepONet 基準架構，並在 16 個顯式與隱式算子任務中展現極低泛化誤差與小樣本指數收斂特性。"
+problemBackground: |
+  傳統全連接網路（FNN）、ResNet 或 Seq2Seq 在學習連續算子映射 G : u ↦ G(u) 時，通常直接將離散輸入函數值與輸出查詢座標拼接，不僅維度語意不匹配，也缺乏針對算子結構的歸納偏置（inductive bias），導致嚴重的泛化誤差。此外，Chen & Chen (1995) 的定理僅限於淺層單隱藏層網路，實務上難以有效訓練。因此需要一種既保有算子通用逼近理論保證、又能以深層網路高效率學習的通用架構。
+mathFormulation:
+  equation: "\\mathcal{G}_\\theta(u)(y) = \\sum_{k=1}^{p} b_k\\big(u(x_1), u(x_2), \\dots, u(x_m)\\big)\\, t_k(y) + b_0"
+  explanation: "Unstacked DeepONet 以單一深層 Branch Net 接收輸入函數 u 在固定感測點 {x₁, …, xₘ} 的觀測向量並輸出係數向量 b = [b₁, …, bₚ]^T ∈ ℝ^p；Trunk Net 接收輸出空間的連續查詢座標 y ∈ ℝ^d 並輸出基底函數向量 t(y) = [t₁(y), …, tₚ(y)]^T ∈ ℝ^p（末層保留激活函數）；兩者經內積並加上可訓練純量偏置 b₀ ∈ ℝ 即得算子預測值。訓練時以三元組 (u, y, G(u)(y)) 最小化均方誤差（MSE）。"
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: true
+  modifiedBlocks: []
+  vanillaFormula: "\\mathcal{G}_\\theta(u)(y) = \\sum_{k=1}^{p} b_k\\big(u(x_1), \\dots, u(x_m)\\big)\\, \\tau_k(y) + b_0"
+  variantFormula: "\\mathcal{G}_\\theta(u)(y) = \\left\\langle \\mathbf{g}\\big(u(x_1), \\dots, u(x_m)\\big),\\, \\mathbf{f}(y) \\right\\rangle + b_0"
+  blockAnnotations: {}
+  deeponetContrast: null
+theoryGuarantees: |
+  1. 廣義算子通用逼近定理（Theorem 2）：證明 Branch Net g 與 Trunk Net f 可任意選用滿足經典函數通用逼近定理的深層架構（包含 Stacked/Unstacked FNN、ResNet、CNN 等），其內積依然能以任意精度 ε 均勻逼近緊緻集 V ⊂ C(K₁) 上的任意連續非線性算子。
+  2. 感測點數量估計（Theorem 3）：針對 Lipschitz 連續之 ODE 動態系統，給出達到誤差 ε 所需感測點數 m 與輸入空間逼近模數 κ(m, V) 的關係；當輸入為高斯隨機場（GRF，相關長度 l）時，κ(m, V) ~ 1/(m² l²)，與數值實驗觀測之 m ∝ l⁻¹ 一致。
+benchmarks:
+  - pde: "1D Antiderivative Operator (Problem 1.A)"
+    metric: "Test MSE"
+    result: "~10⁻⁶–10⁻⁵ (vs FNN ~7×10⁻⁵, ResNet ~1×10⁻⁴)"
+    source: "Section 'Learning explicit operators' & Fig. 2a–b, Nature Machine Intelligence 3:218–229 (2021)"
+    notes: "於 GRF (l=0.2, m=100) 測試集上，帶 bias 的 Unstacked DeepONet 泛化誤差幾乎為零，優於經網格搜尋調參之最佳 FNN、ResNet 與 Seq2Seq。"
+  - pde: "1D Nonlinear Diffusion-Reaction PDE (Problem 4)"
+    metric: "Test MSE"
+    result: "~10⁻⁵ (vs ResNet ~10⁻¹)"
+    source: "Section 'DeepONet learns fast', p. 225, Nature Machine Intelligence 3:218–229 (2021); Section 4.3, arXiv:1910.03193"
+    notes: "僅以 100 條輸入源項 u(x)（每條隨機取 P=1,000 個時空點，平均每個網格點僅 10 筆資料）訓練即可達 ~10⁻⁵ 測試 MSE；並展現小資料區指數收斂後轉多項式收斂。"
+  - pde: "Stochastic ODE: Population Growth (Problem 5)"
+    metric: "Test MSE / Avg. Relative L2 Error"
+    result: "MSE 8.0×10⁻⁵ ± 3.4×10⁻⁵ (Rel. L2 ~0.5%)"
+    source: "Section 'Learning stochastic operators', p. 226, Nature Machine Intelligence 3:218–229 (2021)"
+    notes: "以 N=5 階 Karhunen–Loève 展開輸入隨機過程，Trunk 輸入為 [t, ξ₁, …, ξ₅]，10,000 筆訓練樣本（每個隨機過程僅單一實現）。"
+  - pde: "Stochastic 1D Elliptic PDE (Problem 6)"
+    metric: "Test MSE / Avg. Relative L2 Error"
+    result: "MSE 2.0×10⁻³ ± 1.7×10⁻³ (Rel. L2 ~1.1%); clipped MSE 9.4×10⁻⁴ ± 3.0×10⁻⁴"
+    source: "Section 'Learning stochastic operators', p. 226, Nature Machine Intelligence 3:218–229 (2021)"
+    notes: "將隨機變數 ξ 截斷於 [-3.1, 3.1]（涵蓋 99% 機率空間）後測試 MSE 降至 9.4×10⁻⁴ ± 3.0×10⁻⁴。"
+limitations:
+  - "純資料驅動訓練需要離線呼叫數值求解器產生大量 (u, y, G(u)(y)) 配對資料，且資料總量為 (#u × P)，高維 PDE 訓練開銷大。"
+  - "輸入函數須於固定感測點 {x₁, …, xₘ} 取樣，對於變動網格或不規則點雲輸入不具備天然的輸入離散化不變性（僅查詢座標 y 具網格無關性）。"
+  - "輸出採線性基底展開 ∑ b_k(u) t_k(y)，面對對流主導、震波或不連續解等 Kolmogorov n-width 衰減緩慢問題時，需極高秩 p 才可達高精度。"
+extensions:
+  - "PI-DeepONet（Wang et al., 2021）：引入自動微分 PDE 物理殘差損失，無需內部標註資料即可訓練。"
+  - "Modified DeepONet（Wang et al., 2022）：於 Branch 與 Trunk 隱藏層間引入雙編碼器門控耦合與 NTK 自適應權重。"
+  - "POD-DeepONet（Lu et al., 2022）：以訓練快照之正交 POD 模態取代或輔助 Trunk 基底學習。"
+  - "MIONet（Jin et al., 2022）：透過張量積將單輸入 Branch 推廣至多輸入函數算子學習。"
+matrixAttributes:
+  inputRepresentation: "Fixed sensors u(x₁), …, u(xₘ)"
+  discretizationInvariant: "Query-only"
+  complexGeometry: "Moderate"
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "High"
+  complexity: "O(N_u · P · p)"
+  primaryPdes:
+    - "Antiderivative"
+    - "Diffusion-Reaction"
+    - "Advection"
+    - "Fractional PDEs"
+    - "Stochastic Elliptic PDE"
+pdeDemoIds:
+  - antiderivative_1d
+  - advection_1d
+  - burgers_1d
+  - darcy_2d

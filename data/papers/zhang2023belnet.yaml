@@ -1,0 +1,114 @@
+id: zhang2023belnet
+shortName: BelNet
+title: "BelNet: basis enhanced learning, a mesh-free neural operator"
+authors:
+  - Zecheng Zhang
+  - Wing Tat Leung
+  - Hayden Schaeffer
+year: 2023
+venue: "Proceedings of the Royal Society A: Mathematical, Physical and Engineering Sciences, Vol. 479, Issue 2276, 20230043"
+track: basis-nwidth
+tags:
+  - BelNet
+  - Mesh-Free Neural Operator
+  - Discretization Invariance
+  - Basis Enhanced Learning
+  - Multiscale PDEs
+links:
+  arxiv: https://arxiv.org/abs/2212.07336
+  doi: https://doi.org/10.1098/rspa.2023.0043
+  code: null
+  project: null
+bibtex: |
+  @article{zhang2023belnet,
+    title={{BelNet}: basis enhanced learning, a mesh-free neural operator},
+    author={Zhang, Zecheng and Leung, Wing Tat and Schaeffer, Hayden},
+    journal={Proceedings of the Royal Society A: Mathematical, Physical and Engineering Sciences},
+    volume={479},
+    number={2276},
+    pages={20230043},
+    year={2023},
+    publisher={The Royal Society},
+    doi={10.1098/rspa.2023.0043}
+  }
+summary: >-
+  針對標準 DeepONet 必須固定輸入感測器網格（非離散不變）以及 FNO 仰賴笛卡兒規則網格且輸入輸出定義域須相同之限制，提出完全無網格（mesh-free）神經算子 BelNet（Basis Enhanced Learning Network）。BelNet 從低秩線性積分核分解出發，引入 K 個可訓練的 Projection Nets 直接以輸入感測座標 y 生成輸入基底將函數投影至潛在空間，並由 Construction Net 學習輸出座標 x 的基底進行重建，同時滿足離散不變性、預測無關網格（prediction-free）與定義域獨立（domain-independent）三大準則，在多項高對比多尺度 PDE 基準上優於 DeepONet 與 FNO。
+problemBackground: >-
+  理想的無網格神經算子應同時滿足三項條件（論文 Table 1）：（1）離散不變性（discretization-invariant，允許不同訓練與測試樣本的輸入函數採不同隨機感測點網格）；（2）預測無網格限制（prediction-free，可於任意新輸出座標評估）；（3）定義域獨立（domain-independent，輸入與輸出函數可位於不同定義域）。標準 DeepONet 雖滿足（2）與（3），但其 Branch 網路權重與固定感測點位置綁定，無法處理跨樣本變動的輸入離散網格；反之 FNO 雖在規則網格上具解析度不變性，卻因 FFT 結構而受限於笛卡兒網格且要求輸入輸出同域。
+mathFormulation:
+  equation: >-
+    G_{\theta}(u)(x) = \sum_{k=1}^{K} a_x\!\left((q^{k})^{\top} x + b_x^{k}\right)\, a_u\!\left(\hat{u}^{\top} W_y^{2,k}\, a_y\!\left(W_y^{1,k} y + b_y^{k}\right)\right)
+  explanation: >-
+    由積分核低秩展開 $G(u)(x) = \sum_{k=1}^K q_k(x) \int p_k(y) u(y)\,dy$ 推導並做非線性推廣而來。給定任意感測器座標向量 $y = [y_1, \dots, y_N]^\top$ 與對應輸入函數值 $\hat{u} = [u(y_1), \dots, u(y_N)]^\top \in \mathbb{R}^N$，$K$ 個獨立的 Projection Nets 以座標 $y$ 生成權重向量 $W_y^{2,k} a_y(W_y^{1,k} y + b_y^k)$（等效於學習結合 Lagrange 插值求積權重的輸入基底 $p_k(y)$），與 $\hat{u}$ 內積並經激活函數 $a_u$ 非線性投影至潛在空間；輸出端則由 Construction Net 生成座標 $x \in K_2$ 的可訓練基底 $a_x((q^k)^\top x + b_x^k)$，兩者加權求和重建目標函數。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+    - trunk
+  vanillaFormula: >-
+    G_{\mathrm{DON}}(u)(x) = \sum_{k=1}^{K} b_k\!\big(u(y_1), \dots, u(y_N)\big)\,t_k(x)
+  variantFormula: >-
+    G_{\mathrm{BelNet}}(u)(x) = \sum_{k=1}^{K} a_x\!\left((q^{k})^{\top} x + b_x^{k}\right)\, a_u\!\left(\hat{u}^{\top} W_y^{2,k}\, a_y\!\left(W_y^{1,k} y + b_y^{k}\right)\right)
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: 顯式納入任意樣本相依輸入感測座標 $y$
+      delta: 不同於 DeepONet 僅輸入固定網格上的函數值 $\hat{u}$，BelNet 同時將每個樣本專屬的感測器位置 $y = [y_1, \dots, y_N]^\top$ 送入網路，達成真正的輸入離散不變性（free-BelNet）。
+    branch:
+      changeType: replaced
+      title: 以 $K$ 組 Projection Nets 取代固定網格 Branch
+      delta: 不直接對 $\hat{u}$ 套用固定權重 MLP，而是先由 Projection Nets 依據座標 $y$ 動態計算可訓練的輸入基底投影權重，再與 $\hat{u}$ 執行內積投影並施加非線性激活 $a_u$。
+    trunk:
+      changeType: modified
+      title: Construction Net 學習輸出空間基底
+      delta: 將原 Trunk 網路重新詮釋為與低秩核左奇異函數對應的 Construction Net，專注建構輸出域 $K_2$ 上任意查詢點 $x$ 的可訓練基底 $q_k(x)$。
+  deeponetContrast: null
+theoryGuarantees: >-
+  論文第 2–3 節回顧 Chen & Chen (1995) 的算子萬能逼近定理（UAP-O）與 DeepONet 逼近定理（Lu et al. 2021; Lanthaler et al. 2022），並透過 Mercer 定理與低秩核奇異函數展開建立 BelNet 的數學推導；同時利用多項式空間 $V \subset \mathbb{P}_N$ 上的 Lagrange 插值基底 $h_j(y)$ 證明積分 $\int_I p_k(y)u(y)\,dy = \sum_{j=0}^N u(y_j) w_{kj}$ 對任意相異感測點集 $\{y_j\}$ 皆可精確表示，藉此闡明 Projection Net 學習座標相依權重所賦予的離散不變性。第 3.1 節亦證明線性 FNO（離散傅立葉卷積核）可視為 BelNet 線性核公式在固定笛卡兒網格與固定傅立葉基底下的特例。
+benchmarks:
+  - pde: 1D Viscous Burgers' Equation (α = 0.1, extrapolation to t = 0.3)
+    metric: Mean relative error (%) over 500 test solutions
+    result: "0.59% (fix-BelNet) / 1.07% (free-BelNet), 102K params"
+    source: "arXiv:2212.07336 / Proc. R. Soc. A 479 (2023), Table 2"
+    notes: "均優於 DeepONet（1.17%, 103.7K params）與 FNO（1.61%, 287.4K params）；其中 free-BelNet 每個樣本皆使用隨機輸入感測網格。"
+  - pde: 2D High-Contrast Multiscale Elliptic PDE (19 × 19 coarse mesh)
+    metric: Mean relative Euclidean error (%) over 100 test solutions
+    result: "9.66% (free-BelNet) / 14.43% (fix-BelNet), 312.4K params"
+    source: "arXiv:2212.07336 / Proc. R. Soc. A 479 (2023), Table 3"
+    notes: "在相近參數量下顯著優於 Stacked DeepONet（16.44%, 319.4K params）；數值多尺度參考基準 MsFEM（19 × 19 DOFs）為 2.28%。"
+  - pde: 1D Multiscale Radiative Transfer Equation (RTE, Contrast Ratios CR = 2 / 10 / 50 / 100)
+    metric: Mean relative error (%) over 100 test solutions
+    result: "free-BelNet: 3.56% / 7.28% / 12.30% / 13.31%; fix-BelNet: 3.68% / 8.36% / 13.70% / 16.40% (279K params)"
+    source: "arXiv:2212.07336 / Proc. R. Soc. A 479 (2023), Table 4"
+    notes: "在所有高對比度設定下均全面超越 DeepONet（294K params：4.39% / 15.12% / 18.30% / 19.18%），且 free-BelNet 在高對比度 CR=100 表現尤佳。"
+  - pde: 2D Nonlinear Multiscale Richards' Equation (40 × 40 mesh)
+    metric: Mean relative Euclidean error (%) over 100 test solutions
+    result: "7.64% (free-BelNet) / 7.87% (fix-BelNet), 127K params"
+    source: "arXiv:2212.07336 / Proc. R. Soc. A 479 (2023), Table 5"
+    notes: "顯著優於 Unstacked DeepONet（11.98%, 103K params）、Stacked DeepONet（21.18%, 134K params）及傳統多尺度數值法 GMsFEM（32.43%, 1,728 DOFs）。"
+limitations:
+  - 論文公式中 Projection Net 的權重矩陣 $W_y^{1,k} \in \mathbb{R}^{N_1 \times N}$ 與 $W_y^{2,k} \in \mathbb{R}^{N \times N_1}$ 之維度仍與感測點數 $N$ 耦合，若測試時感測點數 $N$ 發生大幅變動，仍需額外設計置換不變（permutation-invariant）或逐點聚合機制。
+  - 雖在論文中以 Lagrange 求積動機論證離散不變性並於隨機網格實驗中獲得優異表現，但尚未給出針對任意無結構網格收斂率的嚴謹泛化誤差界證明。
+  - 在 2D 高對比多尺度橢圓方程中（Table 3），與專門針對該方程構造的數值多尺度有限元法 MsFEM（2.28%）相比仍有精度差距。
+extensions:
+  - 結合置換不變（DeepSets / Attention）的座標編碼器（如 VIDON、GNOT）以支援任意變動感測點數量 $N$ 與更高維複雜點雲幾何。
+  - 與物理資訊殘差或雙保真度／貝葉斯算子學習框架整合，強化資料稀缺多尺度工程問題之泛化與不確定性估計。
+matrixAttributes:
+  inputRepresentation: Function values u(y_j) paired with arbitrary sample-specific sensor coordinates y_j
+  discretizationInvariant: Yes
+  complexGeometry: Native
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: "O(K · N · N_1) projection + O(K · d) construction per query"
+  primaryPdes:
+    - Viscous Burgers' equation
+    - High-contrast multiscale elliptic PDE
+    - Multiscale radiative transfer equation (RTE)
+    - Nonlinear multiscale Richards' equation
+pdeDemoIds:
+  - burgers_1d

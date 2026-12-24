@@ -1,0 +1,102 @@
+id: seidman2022nomad
+shortName: NOMAD
+title: "NOMAD: Nonlinear Manifold Decoders for Operator Learning"
+authors:
+  - Jacob H. Seidman
+  - Georgios Kissas
+  - Paris Perdikaris
+  - George J. Pappas
+year: 2022
+venue: "Advances in Neural Information Processing Systems (NeurIPS), Vol. 35, pp. 5601–5613"
+track: basis-nwidth
+tags:
+  - NOMAD
+  - Nonlinear Manifold Decoder
+  - Kolmogorov n-Width
+  - Operator Learning Manifold Hypothesis
+  - Low-Dimensional Representation
+links:
+  arxiv: https://arxiv.org/abs/2206.03551
+  doi: null
+  code: https://github.com/PredictiveIntelligenceLab/NOMAD
+  project: https://proceedings.neurips.cc/paper_files/paper/2022/hash/24f49b2ad9fbe65eefbfd99d6f6c3fd2-Abstract-Conference.html
+bibtex: |
+  @inproceedings{seidman2022nomad,
+    title={NOMAD: Nonlinear Manifold Decoders for Operator Learning},
+    author={Seidman, Jacob H. and Kissas, Georgios and Perdikaris, Paris and Pappas, George J.},
+    booktitle={Advances in Neural Information Processing Systems},
+    volume={35},
+    pages={5601--5613},
+    year={2022}
+  }
+summary: >-
+  從理論上揭示採線性解碼器（如 DeepONet、PCA-Net、LOCA）之算子學習方法在 $L^2$ 與均勻範數下均受限於推前共變異數譜尾端和與 Kolmogorov $n$-width 下界，進而提出「算子學習流形假設」與非線性流形解碼器框架 NOMAD。透過以聯合接收潛在座標 $\beta(u)$ 與查詢位置 $y$ 的非線性神經網路 $f(\beta(u), y)$ 取代內積線性組合，NOMAD 能以極低潛在維度（如淺水波問題僅需 $n=20$ 對比 DeepONet 的 $n=480$）精準學習非線性 PDE 解流形，同時大幅縮減參數量與訓練時間。
+problemBackground: >-
+  主流算子學習架構可抽象為「編碼器 $\mathcal{E}$ → 逼近映射 $\mathcal{A}$ → 解碼器 $\mathcal{D}$」三階段複合映射 $\mathcal{F} = \mathcal{D} \circ \mathcal{A} \circ \mathcal{E}$，其中標準 DeepONet 等模型採用線性解碼器 $\tilde{\mathcal{D}}_{\mathrm{lin}}(\beta, y) = \sum_{k=1}^n \beta_k \tau_k(y)$。然而，即使目標 PDE 解集合本質上構成函數空間中的低維非線性子流形（例如單一參數控制的對流波或可變頻率正弦波），其在 $L^2$ 空間中展開所需的線性子空間維度仍可能極高（Kolmogorov $n$-width 緩慢衰減），導致線性解碼器必須配置極大的潛在維度 $n$ 與網路參數量。
+mathFormulation:
+  equation: >-
+    \mathcal{F}(u)(y) = \tilde{\mathcal{D}}\big(\beta(u),\, y\big) = f\big((\mathcal{A} \circ \mathcal{E})(u),\, y\big), \qquad \sup_{u \in \mathcal{U}} \|\mathcal{F}_{\mathrm{lin}}(u) - \mathcal{G}(u)\|_{L^2(\mathcal{Y})} \ge d_n(\mathcal{G}(\mathcal{U}))
+  explanation: >-
+    在「算子學習流形假設」（Operator Learning Manifold Hypothesis）下，目標輸出函數集合 $\mathcal{G}(\mathcal{U})$ 鄰近於某個 $n$ 維非線性子流形 $\mathcal{M} \subseteq L^2(\mathcal{Y})$。編碼與逼近模組將輸入函數 $u$ 映射至流形座標表徵 $\beta(u) = (\mathcal{A}\circ\mathcal{E})(u) \in \mathbb{R}^n$，而 NOMAD 以深度神經網路 $f: \mathbb{R}^n \times \mathcal{Y} \to \mathbb{R}$ 直接將串接後的 $(\beta(u), y)$ 非線性解碼為輸出函數值，等效於學習流形座標圖（coordinate chart）之逆映射 $\phi^{-1}$，從而突破線性解碼器的 Kolmogorov $n$-width 誤差下界 $d_n(\mathcal{G}(\mathcal{U}))$。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - trunk
+    - fusion
+  vanillaFormula: >-
+    \mathcal{F}_{\mathrm{DON}}(u)(y) = \sum_{k=1}^{n} \beta_k(u)\,\tau_k(y)
+  variantFormula: >-
+    \mathcal{F}_{\mathrm{NOMAD}}(u)(y) = f\!\left(\big[\beta(u),\, y\big]\right)
+  blockAnnotations:
+    trunk:
+      changeType: replaced
+      title: 取消獨立線性基底 Trunk 網路
+      delta: 不再僅以查詢座標 $y$ 單獨通過 Trunk 網路生成固定線性基底 $\{\tau_k(y)\}_{k=1}^n$，改由單一非線性流形解碼網路 $f$ 共同處理座標 $y$ 與輸入潛在表徵。
+    fusion:
+      changeType: replaced
+      title: 非線性流形解碼器取代內積融合
+      delta: 將 Branch 產出的 $n$ 維潛在座標 $\beta(u)$ 與查詢座標 $y$ 直接串接後輸入深度 MLP $f(\beta(u), y)$，以完全非線性的逐點解碼取代雙線性內積，大幅壓縮所需潛在維度 $n$。
+  deeponetContrast: null
+theoryGuarantees: >-
+  論文第 3 節 Proposition 1 證明：對任意緊緻輸入集合 $\mathcal{U} \subset L^2(\mathcal{X})$ 與任意編碼器 $\mathcal{E}$、逼近映射 $\mathcal{A}$，只要解碼器 $\mathcal{D}: \mathbb{R}^n \to L^2(\mathcal{Y})$ 為線性映射，其均勻範數誤差必然受限於輸出像集合之 Kolmogorov $n$-width 下界 $\sup_{u\in\mathcal{U}}\|\mathcal{F}(u)-\mathcal{G}(u)\|_{L^2(\mathcal{Y})} \ge d_n(\mathcal{G}(\mathcal{U}))$（與 Lanthaler et al. 2022 的推前共變異數特徵值尾端和 $L^2$ 下界 $\sum_{k>n}\lambda_k$ 互補）。第 4 節進一步提出算子學習流形假設，論證若 $\mathcal{G}(\mathcal{U})$ 鄰近某 $n$ 維流形 $\mathcal{M}$ 且具座標圖 $\phi: \mathcal{O}\to\mathbb{R}^n$，取非線性解碼器 $\mathcal{D} = \phi^{-1}$ 即可於僅 $n$ 維潛在空間達成誤差 $\le \epsilon$。
+benchmarks:
+  - pde: 2D Shallow-Water Equations (Free-surface waves, ρ / v1 / v2)
+    metric: Mean relative L2 error (%) / params / latent dim n / training time
+    result: "ρ: 0.048 ± 0.017%, v1: 2.0 ± 0.4%, v2: 2.6 ± 0.3% (n = 20, O(10^5) [527,763] params, 5.5 min)"
+    source: "arXiv:2206.03551 / NeurIPS 2022, Table 1 (tab: accuracy SW)"
+    notes: "對比 DeepONet（ρ: 0.100%, v1: 5.5%, v2: 5.9%, n=480, 5.57M params, 15.4 min）、FNO（ρ: 0.140%, v1: 3.4%, v2: 3.5%, 5.13M params, 14.0 min）與 LOCA（ρ: 0.040%, v1: 2.7%, v2: 2.9%, n=480, 5.53M params, 12.1 min）；NOMAD 僅以 1/24 潛在維度、約 1/10 參數量與 1/3 訓練時間即在速度場超越所有基準，最差案例誤差為 (0.1%, 5.8%, 4.9%)。"
+  - pde: 1D Antiderivative of Variable-Frequency Cosines (u(x) = 2πt cos(2πtx))
+    metric: Relative L2 test error across latent dimension n (10 trials)
+    result: "10% relative L2 error at n = 1 (~1 order of magnitude below linear DeepONet)"
+    source: "arXiv:2206.03551 / NeurIPS 2022, Section 5 & Figure 2(c)"
+    notes: "輸出解集合構成 1 維非線性流形但前 20 個 PCA 特徵值幾乎平緩；NOMAD 僅用 n = 1 即達 10% 相對誤差，在各 n 值下均較線性解碼器低約 1 個數量級。"
+  - pde: 1D Parametric Advection PDE (∂_t s + ∂_x s = 0, localized RBF pulse)
+    metric: Relative L2 test error vs. latent dimension n (10 trials)
+    result: "Outperforms linear decoder substantially at small latent dimensions n"
+    source: "arXiv:2206.03551 / NeurIPS 2022, Section 5 & Figure 4(c)"
+    notes: "單一自由度（初始脈衝中心）驅動之對流問題具緩慢衰減 PCA 譜；NOMAD 在極低潛在維度下迅速收斂至低誤差，而線性解碼器表現明顯退化。"
+limitations:
+  - 每次針對新查詢點 $y$ 評估時皆須將 $\beta(u)$ 與 $y$ 串接並完整前向傳播通過整個非線性解碼器 $f$，推論與訓練期間對大量查詢點（$P$ 個點）的計算與記憶體成本高於 DeepONet 的單純矩陣乘法（Branch 與 Trunk 可分離計算）。
+  - 缺乏如線性基底（POD / QR Trunk）般明確的模態可解釋性與正交分解結構，且若輸入函數維度或特徵高度複雜，僅將 $\beta(u)$ 串接於第一層仍可能受限於第一隱藏層寬度瓶頸（後續如 HyperDeepONet 所指出）。
+  - 輸入編碼器仍依賴固定感測點評估，未直接解決輸入網格任意變動的離散不變性問題。
+extensions:
+  - 結合機率混合密度模型形成 MD-NOMAD，支援隨機微分方程的一步式不確定性量化（one-shot uncertainty propagation）。
+  - 與超網路機制（HyperDeepONet）或座標注意力機制結合，進一步突破將潛在向量僅注入解碼器輸入層的表達瓶頸。
+matrixAttributes:
+  inputRepresentation: Fixed sensor evaluations (encoder/branch) + concatenated [latent vector, query y]
+  discretizationInvariant: Query-only
+  complexGeometry: Native
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: "O(P · L_dec · W_dec^2) per function (non-separable in u and y)"
+  primaryPdes:
+    - 2D Shallow-water equations
+    - 1D Parametric advection
+    - 1D Antiderivative (variable frequency)
+pdeDemoIds:
+  - antiderivative_1d
+  - advection_1d

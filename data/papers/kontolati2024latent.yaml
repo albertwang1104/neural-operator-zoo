@@ -1,0 +1,116 @@
+id: kontolati2024latent
+shortName: Latent-DeepONet
+title: "Learning nonlinear operators in latent spaces for real-time predictions of complex dynamics in physical systems"
+authors:
+  - Katiana Kontolati
+  - Somdatta Goswami
+  - George Em Karniadakis
+  - Michael D. Shields
+year: 2024
+venue: "Nature Communications, Vol. 15, Article 5101"
+track: basis-nwidth
+tags:
+  - Latent-DeepONet
+  - Autoencoder
+  - Nonlinear Dimensionality Reduction
+  - High-Dimensional PDEs
+  - Real-Time Surrogate
+links:
+  arxiv: https://arxiv.org/abs/2304.07599
+  doi: https://doi.org/10.1038/s41467-024-49411-w
+  code: https://github.com/katiana22/latent-deeponet
+  project: null
+bibtex: |
+  @article{kontolati2024learning,
+    title={Learning nonlinear operators in latent spaces for real-time predictions of complex dynamics in physical systems},
+    author={Kontolati, Katiana and Goswami, Somdatta and Karniadakis, George Em and Shields, Michael D.},
+    journal={Nature Communications},
+    volume={15},
+    number={1},
+    pages={5101},
+    year={2024},
+    publisher={Nature Publishing Group UK London},
+    doi={10.1038/s41467-024-49411-w}
+  }
+summary: >-
+  針對高維度多尺度時變物理系統（如百萬級自由度大氣環流與脆性斷裂相場）導致標準 DeepONet 與 3D FNO 訓練昂貴、記憶體爆量與精細特徵過度平滑的問題，提出潛在空間深度算子網路 Latent-DeepONet (L-DeepONet)。先以非線性多層自編碼器（MLAE）將高維輸入與輸出場壓縮至低維潛在空間，再於潛在空間上訓練 DeepONet 學習時間演化算子，並以預訓練解碼器還原高維物理場，在精度、參數量與訓練加速（最高達數百倍）上全面超越原始 DeepONet 與 FNO。
+problemBackground: >-
+  在實務工程與地球物理系統（如裂紋擴展相場、Rayleigh-Bénard 熱對流與球面淺水波大氣動力）中，單一高解析時空模擬場往往包含數十萬至數百萬自由度。直接於原始高維物理空間訓練 DeepONet 會導致輸入維度過大、輸出查詢點過密而使訓練極為耗時且易過度平滑局部尖銳特徵；3D FNO 在網格超過 $64^3$ 時更常遭遇單張 GPU 記憶體無法容納單一樣本的硬體瓶頸。另一方面，若僅用線性 PCA 降維，面對強非線性動態與尖銳裂縫前緣時往往需要較高維度才能避免重構失真。
+mathFormulation:
+  equation: >-
+    \begin{aligned}
+    &\mathcal{J}_{\theta_{\mathrm{encoder}}}:\{\mathbf{x}, \mathbf{y}\} \mapsto \{\mathbf{x}^{r}, \mathbf{y}^{r}\}, \qquad \mathcal{J}_{\theta_{\mathrm{decoder}}}:\mathbf{y}^{r} \mapsto \mathbf{y}^{\mathrm{rec}} \\
+    &\mathcal{G}_{\theta}(\mathbf{x}^{r})(\zeta) = \sum_{i=1}^{p} b_i\!\left(\mathbf{x}^{r}(x_1), \dots, \mathbf{x}^{r}(x_d)\right) \cdot tr_i(\zeta)
+    \end{aligned}
+  explanation: >-
+    L-DeepONet 採兩階段管線：（1）利用可逆降維映射（以非線性多層自編碼器 MLAE 為主，亦支援與 PCA 組合用於異質物理量輸入/輸出）將高維物理資料 $\{\mathbf{x}, \mathbf{y}\} \in \mathbb{R}^{D_x} \times \mathbb{R}^{D_y}$ 壓縮為低維潛在表徵 $\{\mathbf{x}^r, \mathbf{y}^r\} \in \mathbb{R}^d$（$d \ll D_x, D_y$）；（2）在潛在空間中訓練 unstacked DeepONet $\mathcal{G}_\theta$，由 Branch 網路接收壓縮後的潛在向量 $\mathbf{x}^r$，Trunk 網路僅接收時間座標 $\zeta = \{t_i\}_{i=1}^{m_t}$，內積輸出潛在時空軌跡 $\mathbf{y}^r(\zeta)$ 後，再經由預訓練非線性解碼器 $\mathcal{J}_{\theta_{\mathrm{decoder}}}$ 還原為全維度物理場 $\mathbf{y}^{\mathrm{rec}}$。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+    - trunk
+    - fusion
+  vanillaFormula: >-
+    \mathcal{G}_{\mathrm{DON}}(\mathbf{x})(x, t) = \sum_{i=1}^{p} b_i(\mathbf{x})\,tr_i(x, t)
+  variantFormula: >-
+    \mathbf{y}^{\mathrm{rec}}(t) = \mathcal{J}_{\theta_{\mathrm{decoder}}}\!\left(\sum_{i=1}^{p} b_i\!\left(\mathcal{J}_{\theta_{\mathrm{encoder}}}(\mathbf{x})\right)\,tr_i(t)\right)
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: 預訓練非線性自編碼器（MLAE）輸入降維
+      delta: 在算子網路前端加入預訓練編碼器 $\mathcal{J}_{\theta_{\mathrm{encoder}}}$（MLAE 或異質場時之 PCA），將高維空間場壓縮至極低維潛在向量 $\mathbf{x}^r \in \mathbb{R}^d$（如 $d = 9\text{--}100$）。
+    branch:
+      changeType: modified
+      title: 低維潛在空間 Branch 編碼
+      delta: Branch 網路直接於 $d$ 維壓縮表徵上運作，免去直接處理高解析空間網格的高昂參數量與梯度雜訊。
+    trunk:
+      changeType: modified
+      title: 純時間座標查詢 Trunk 網路
+      delta: 因空間結構已交由自編碼器壓縮與還原，Trunk 網路僅需輸入時間座標 $\zeta = \{t_i\}$ 學習潛在時間基底，大幅降低查詢點總數與訓練計算量。
+    fusion:
+      changeType: modified
+      title: 潛在內積結合非線性解碼器重建
+      delta: Branch 與 Trunk 內積產出低維潛在場後，經由非線性解碼器 $\mathcal{J}_{\theta_{\mathrm{decoder}}}$ 映射回原始高維物理空間，間接克服線性子空間重構在銳利裂紋與多尺度渦流上的表達限制。
+  deeponetContrast: null
+theoryGuarantees: >-
+  本論文以方法論建構與大規模多物理實證為主，並無獨立的新逼近定理證明；其理論基礎結合了非線性流形壓縮（自編碼器逼近低維解流形以突破線性 PCA / Kolmogorov $n$-width 瓶頸）與 DeepONet 在有限維潛在空間上的算子萬能逼近性質。此外，論文於 Table 2 結合 Lee & Shin 類型的正交化兩階段訓練（QR 與 SVD 分解）驗證在脆性斷裂問題中可於資料稀缺時（$N_{\mathrm{train}}=90$）將測試 MSE 由標準 DeepONet 的 $6 \times 10^{-3}$ 降至 $8.22 \times 10^{-5}$。
+benchmarks:
+  - pde: 2D Brittle Material Fracture (Phase-field shear loading, H(x,0) ↦ φ(x,t))
+    metric: Test MSE (5 trials) / Training time (NVIDIA A6000) / Params
+    result: "MSE: 2.02 × 10^-4 ± 1.88 × 10^-5 (MLAE, d=64); Time: 1,660 s; Params: 76,301"
+    source: "Nature Communications 15, 5101 (2024), Tables 1, 3, 4"
+    notes: "MLAE 顯著優於 PCA（d=64 時 3.13 × 10^-4；d=9 時 MLAE 3.33 × 10^-4 對比 PCA 2.71 × 10^-3）；訓練速度較 Full DeepONet（15,031 s, 144,852 params）快約 9 倍，較 FNO-3D（128,000 s, 6.56M params）快約 77 倍。另於 Table 2 顯示搭配 SVD 訓練可達 7.1 × 10^-5（N_train=230）。"
+  - pde: 2D Rayleigh-Bénard Convective Flow (Temperature evolution, 7 steps)
+    metric: Test MSE (5 trials) / Training time (NVIDIA A6000) / Params
+    result: "MSE: 3.55 × 10^-3 ± 1.46 × 10^-4 (MLAE, d=100); Time: 2,853 s; Params: 558,258"
+    source: "Nature Communications 15, 5101 (2024), Tables 1, 3, 4"
+    notes: "即使極低潛在維度 d=25 亦達 4.10 × 10^-3 ± 8.05 × 10^-5；訓練速度較 Full DeepONet（6,772 s, 560,128 params）快約 2.4 倍，較 FNO-3D（1,126,400 s, 6.56M params）快約 395 倍，且避免標準 DeepONet 與 FNO 的平滑失真。"
+  - pde: Spherical Shallow-Water Equations (Atmospheric zonal jet, h(λ,φ,0) ↦ u(λ,φ,t))
+    metric: Test MSE (5 trials) / Training time (NVIDIA A6000) / Params
+    result: "MSE: 2.23 × 10^-4 ± 1.83 × 10^-5 (MLAE, d=81); Time: 15,218 s; Params: 275,745"
+    source: "Nature Communications 15, 5101 (2024), Tables 1, 3, 4"
+    notes: "百萬級自由度球面問題中，MLAE 優於 PCA（d=81 時 4.18 × 10^-4；d=25 時 MLAE 2.30 × 10^-4 對比 PCA 7.98 × 10^-4）；訓練較 Full DeepONet（379,022 s, 327,872 params）快約 25 倍，而 FNO-3D 因單卡記憶體不足無法訓練。"
+limitations:
+  - 整體預測誤差下界受限於預訓練自編碼器的重構誤差；若測試樣本超出自編碼器所學習之潛在流形分佈（OOD 泛化），解碼器重建精度將受限。
+  - 自編碼器編碼與解碼階段依賴固定的空間離散網格結構，因此空間維度上不具備零樣本超解析度或任意空間座標離散不變性（僅時間軸透過 Trunk 維持連續查詢）。
+  - 屬於兩階段非端到端訓練（先訓練自編碼器再訓練潛在 DeepONet），且對異質輸入輸出物理量（如淺水波高度場映射至速度場）需額外分別設計獨立編碼器。
+extensions:
+  - 結合物理資訊損失於潛在空間或解碼後空間（如 Physics-Informed Latent Neural Operators）以減少高成本模擬資料需求。
+  - 替換標準 MLAE 為卷積自編碼器、變分自編碼器（VAE）或隱式神經表徵（INR / CORAL）以兼顧空間離散不變性與不確定性量化。
+matrixAttributes:
+  inputRepresentation: Autoencoder/PCA latent encoding of high-dim fields + time coordinate in trunk
+  discretizationInvariant: Mesh-dependent
+  complexGeometry: Moderate
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: "O(d · p) latent DeepONet + O(D_x d + D_y d) AE encode/decode"
+  primaryPdes:
+    - Brittle material fracture (phase-field)
+    - Rayleigh-Bénard convection
+    - Spherical shallow-water equations
+pdeDemoIds: []

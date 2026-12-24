@@ -1,0 +1,125 @@
+id: raonic2023cno
+shortName: CNO
+title: "Convolutional Neural Operators for robust and accurate learning of PDEs"
+authors:
+  - Bogdan Raonić
+  - Roberto Molinaro
+  - Tim De Ryck
+  - Tobias Rohner
+  - Francesca Bartolucci
+  - Rima Alaifari
+  - Siddhartha Mishra
+  - Emmanuel de Bézenac
+year: 2023
+venue: "NeurIPS 2023 (Advances in Neural Information Processing Systems 36)"
+track: operator-baselines
+tags:
+  - convolutional-neural-operator
+  - bandlimited-functions
+  - continuous-discrete-equivalence
+  - anti-aliasing
+  - operator-unet
+  - multiscale-pdes
+links:
+  arxiv: "https://arxiv.org/abs/2302.01178"
+  doi: null
+  code: "https://github.com/camlab-ethz/ConvolutionalNeuralOperator"
+  project: null
+bibtex: |
+  @inproceedings{raonic2023convolutional,
+    title={Convolutional Neural Operators for robust and accurate learning of PDEs},
+    author={Raoni{\'c}, Bogdan and Molinaro, Roberto and De Ryck, Tim and Rohner, Tobias and Bartolucci, Francesca and Alaifari, Rima and Mishra, Siddhartha and de B{\'e}zenac, Emmanuel},
+    booktitle={Advances in Neural Information Processing Systems (NeurIPS)},
+    volume={36},
+    year={2023},
+    eprint={2302.01178},
+    archivePrefix={arXiv}
+  }
+summary: |
+  卷積神經算子（Convolutional Neural Operator, CNO）打破「卷積神經網路在函數空間中不一致」的傳統認知，將所有層級運算嚴格定義於帶限函數空間（Bandlimited Function Space）$\mathcal{B}_w(D)$ 上，並藉由符合 Whittaker–Shannon–Kotelnikov 取樣定理的上採樣、sinc 低通濾波下採樣與濾波激活層，實現無混疊（Alias-free）且滿足連續－離散等價性（Continuous–Discrete Equivalence, ReNO）的算子化 U-Net 架構。作者亦證明 CNO 的萬能逼近定理，並提出涵蓋多尺度橢圓、拋物與雙曲方程的 Representative PDE Benchmarks (RPB)，在分布內與分布外測試上全面領先 FNO、DeepONet 與 Galerkin Transformer。
+problemBackground: |
+  標準卷積神經網路（如 U-Net 與 ResNet）在影像與多尺度空間特徵擷取上極為成功，但直接用於 PDE 算子學習時，逐點非線性激活函數會產生超出網格 Nyquist 頻率的高頻諧波，在未經濾波的下採樣或卷積過程中折疊回低頻造成嚴重混疊誤差（Aliasing Error），破壞連續函數空間與離散實作之間的一對一對應（Continuous–Discrete Equivalence, CDE），進而導致跨解析度與分布外泛化失效。同時，FNO 在物理空間缺乏局部多尺度偏置，於不連續傳輸與帶陡峭梯度問題上易受頻域截斷拖累。
+mathFormulation:
+  equation: |
+    \mathcal{G}: u \mapsto P(u) = v_0 \mapsto v_1 \mapsto \dots \mapsto v_L \mapsto Q(v_L) = \overline{u}, \quad
+    v_{l+1} = \mathcal{P}_l \circ \Sigma_l \circ \mathcal{K}_l(v_l), \quad
+    \Sigma_{w,\overline{w}} f = \mathcal{D}_{\overline{w},w}\!\big(\sigma \circ \mathcal{U}_{w,\overline{w}} f\big)
+  explanation: |
+    CNO 在帶限函數空間 $\mathcal{B}_w(D) = \{f \in L^2(D) : \operatorname{supp}\widehat{f} \subseteq [-w,w]^2\}$ 上進行所有基本算子操作：卷積算子 $\mathcal{K}_w f(x) = \sum_{i,j=1}^k k_{ij} f(x - z_{ij})$ 直接於物理空間參數化局部卷積核；下採樣算子 $\mathcal{D}_{w,\underline{w}} f = (\underline{w}/w)^2 (h_{\underline{w}} \star f)$ 使用二維 sinc 濾波核 $h_w(x_0,x_1) = \operatorname{sinc}(2wx_0)\operatorname{sinc}(2wx_1)$ 嚴格消除超出帶寬的頻率；最關鍵的濾波激活層 $\Sigma_{w,\overline{w}}$ 先以 $\mathcal{U}_{w,\overline{w}}$ 將訊號上採樣至更高帶寬 $\overline{w}$ 後再施加非線性激活 $\sigma$，最後以 $\mathcal{D}_{\overline{w},w}$ 濾除多餘高頻以防止混疊。上述基本區塊透過編碼－解碼與殘差塊 $\mathcal{R}_{w,\overline{w}}(v) = v + \mathcal{K}_w \circ \Sigma_{w,\overline{w}} \circ \mathcal{K}_w(v)$ 組成算子化 U-Net。
+architectureDiff:
+  family: cno
+  baseDiagram: cno
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    v_{l+1} = \mathcal{P}_l \circ \mathcal{D}_{\overline{w}_l, w_l} \circ \sigma \circ \mathcal{U}_{w_l, \overline{w}_l} \circ \mathcal{K}_{w_l}(v_l), \quad \mathcal{G} = Q \circ \mathcal{L}_L \circ \dots \circ \mathcal{L}_1 \circ P
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      CNO 採用「帶限函數空間上的物理域多尺度卷積 U-Net（Bandlimited Operator U-Net）」範式，透過局部卷積核與多尺度降／升採樣層級捕捉多尺度局部物理特徵；DeepONet 則以全域 Branch 編碼器與座標 Trunk 網路進行全域低秩內積重建。
+    inputHandling: |
+      CNO 假設輸入與輸出函數皆為定義在均勻笛卡兒網格上的帶限函數採樣（滿足 Nyquist 條件 $\Delta x \le 1/(2w)$），以二維張量形式處理並天然保留平移等變性（Translation Equivariance）；DeepONet 將輸入壓平為感測點向量，不具備原生空間平移等變性。
+    discretization: |
+      CNO 透過帶限空間同構實現嚴格的 Representation Equivalence（ReNO），在連續函數與離散張量間維持一對一無混疊對應，具備完整離散無關性；DeepONet 僅具輸出查詢座標無關性（Query-only），且在平移型 OOD 任務中誤差急遽放大。
+    strengthsVsDeepONet:
+      - 具備原生空間平移等變性與防混疊保證，在平滑／不連續傳輸方程的 OOD 平移測試中誤差僅 0.46% 與 1.09%，遠優於 DeepONet 的 157.2% 與 117.1%。
+      - 多尺度編碼－解碼 U-Net 結構能精準解析局部尖銳梯度、間斷面與多尺度渦旋（如 Poisson 0.21% vs DeepONet 12.92%；Navier-Stokes 2.76% vs 11.64%）。
+      - 物理空間局部卷積使其不需全域 FFT，對非週期邊界與不連續場較 FNO 與 DeepONet 均具顯著優勢。
+    tradeoffsVsDeepONet:
+      - 基於帶限均勻網格與 Kaiser 視窗濾波實作，無法像 DeepONet 般直接對任意不規則點雲或無網格單點座標 $y$ 獨立查詢。
+      - 濾波激活層內部的上採樣與低通濾波操作增加記憶體與計算開銷，且擴展至非結構三維複雜幾何時需依賴額外網格映射或嵌入方法。
+theoryGuarantees: |
+  本文建立兩項核心理論保證：(1) Proposition 2.1 證明在帶限函數空間 $\mathcal{B}_w(D)$ 上定義的 CNO 屬於 Representation Equivalent Neural Operator（ReNO，符合 Bartolucci et al., 2023 之定義），確保連續算子與離散實作間的嚴格連續－離散等價性（無混疊誤差）；(2) Theorem 3.1（及附錄 Theorem B.2）證明 CNO 的萬能逼近定理：對滿足適當 Sobolev 正則性 $r > \max\{\sigma, 2/p\}$ 的一大類 PDE 解算子 $\mathcal{G}^\dagger$ 與任意容忍誤差 $\varepsilon > 0$，存在一個 CNO $\mathcal{G}$ 使所有 $\|a\|_{H^r(D)} \le B$ 的輸入皆滿足 $\|\mathcal{G}^\dagger(a) - \mathcal{G}(a)\|_{L^2} \le \varepsilon$。
+benchmarks:
+  - pde: "2D Poisson Equation (RPB, In-dist / OOD)"
+    metric: "Relative median L1 error"
+    result: "0.21% (In) / 0.27% (OOD)"
+    source: "Table 1, arXiv:2302.01178"
+    notes: "大幅領先 FNO (4.98% / 7.05%)、DeepONet (12.92% / 9.15%)、Galerkin Transformer (2.77% / 2.84%) 與 U-Net (0.71% / 1.27%)。"
+  - pde: "2D Smooth & Discontinuous Transport (RPB, In-dist / OOD)"
+    metric: "Relative median L1 error"
+    result: "Smooth: 0.24% (In) / 0.46% (OOD); Discontinuous: 1.01% (In) / 1.09% (OOD)"
+    source: "Table 1, arXiv:2302.01178"
+    notes: "展現強大平移等變 OOD 泛化；對比 DeepONet OOD 高達 157.2% / 117.1%、FNO 為 3.90% / 2.89%。"
+  - pde: "2D Navier-Stokes Equations (RPB, In-dist / OOD)"
+    metric: "Relative median L1 error"
+    result: "2.76% (In) / 7.04% (OOD)"
+    source: "Table 1, arXiv:2302.01178"
+    notes: "CNO 以 3.3M 參數擊敗 FNO (3.57% / 9.58%, 42.1M)、U-Net (3.54% / 10.93%, 31.0M) 與 DeepONet (11.64% / 15.05%, 30.3M)。"
+  - pde: "2D Darcy Flow & Compressible Euler Airfoil (RPB, In-dist / OOD)"
+    metric: "Relative median L1 error"
+    result: "Darcy: 0.38% (In) / 0.50% (OOD); Euler: 0.35% (In) / 0.59% (OOD)"
+    source: "Table 1, arXiv:2302.01178"
+    notes: "Darcy 誤差較 FNO (0.80% / 1.11%) 與 DeepONet (1.13% / 1.61%) 降低逾半；Euler 亦為全部模型最佳。"
+  - pde: "2D Wave & Allen-Cahn Equations (RPB, In-dist / OOD)"
+    metric: "Relative median L1 error"
+    result: "Wave: 0.63% (In) / 1.17% (OOD); Allen-Cahn: 0.54% (In) / 2.23% (OOD)"
+    source: "Table 1, arXiv:2302.01178"
+    notes: "在 8 項 RPB 基準中 7 項取得第一，僅在光滑週期解的 Allen-Cahn 上略遜於 FNO (0.28% / 1.10%)。"
+limitations:
+  - 理論與實作均建立在笛卡兒均勻網格上的帶限空間與張量卷積濾波器，無法直接作用於任意非結構網格或點雲。
+  - 在每一激活層執行上採樣與 Kaiser-sinc 低通濾波帶來額外計算與顯存成本（雖在低／中解析度下仍快於高模態 FNO）。
+  - 在極端光滑且週期性的全域拋物型系統（如 RPB 的 Allen-Cahn 基準）上，純局部卷積的表達效率略遜於全域頻域方法 FNO。
+extensions:
+  - CNO-FM (Herde et al., NeurIPS 2024)：作為 Poseidon 論文中的重要基礎模型對照基線，將 CNO 擴展至 109M 參數進行多流體 PDE 預訓練。
+  - Poseidon (scOT, Herde et al., NeurIPS 2024)：承襲 CNO 團隊對多尺度與連續算子設計的洞察，將多尺度 U-Net 結合移位視窗 SwinV2 注意力推展至大規模 PDE 基礎模型。
+matrixAttributes:
+  inputRepresentation: "帶限函數空間均勻網格張量 (Bandlimited Regular Grid)"
+  discretizationInvariant: "Yes"
+  complexGeometry: "Limited"
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "Medium"
+  complexity: "O(N · k² · C²)"
+  primaryPdes:
+    - "2D Poisson"
+    - "2D Wave"
+    - "2D Transport"
+    - "2D Navier-Stokes"
+    - "2D Darcy Flow"
+    - "2D Compressible Euler"
+pdeDemoIds:
+  - darcy_2d

@@ -1,0 +1,122 @@
+id: herde2024poseidon
+shortName: Poseidon (scOT)
+title: "Poseidon: Efficient Foundation Models for PDEs"
+authors:
+  - Maximilian Herde
+  - Bogdan Raonić
+  - Tobias Rohner
+  - Roger Käppeli
+  - Roberto Molinaro
+  - Emmanuel de Bézenac
+  - Siddhartha Mishra
+year: 2024
+venue: "NeurIPS 2024 (Advances in Neural Information Processing Systems 37)"
+track: operator-baselines
+tags:
+  - foundation-model
+  - scot
+  - multiscale-operator-transformer
+  - swin-v2
+  - all2all-training
+  - semigroup-property
+  - sample-efficiency
+links:
+  arxiv: "https://arxiv.org/abs/2405.19101"
+  doi: null
+  code: "https://github.com/camlab-ethz/poseidon"
+  project: "https://huggingface.co/camlab-ethz"
+bibtex: |
+  @inproceedings{herde2024poseidon,
+    title={Poseidon: Efficient Foundation Models for {PDE}s},
+    author={Herde, Maximilian and Raoni{\'c}, Bogdan and Rohner, Tobias and K{\"a}ppeli, Roger and Molinaro, Roberto and de B{\'e}zenac, Emmanuel and Mishra, Siddhartha},
+    booktitle={Advances in Neural Information Processing Systems (NeurIPS)},
+    volume={37},
+    year={2024},
+    eprint={2405.19101},
+    archivePrefix={arXiv}
+  }
+summary: |
+  Poseidon 是一套高效能通用 PDE 基礎模型家族（包含 Tiny 21M、Base 158M 與 Large 629M 三種規模），核心創新為：(1) 提出「可擴展算子轉換器（scalable Operator Transformer, scOT）」，將多尺度階層 U-Net 與移位視窗 SwinV2 注意力、ConvNeXt 殘差塊及時間條件化層歸一化（Lead-time Conditioned LayerNorm）結合，實現連續時間任意步長推論；(2) 利用時變 PDE 解算子的半群性質（Semigroup Property）設計「All2All」訓練策略，將每條具 $K$ 個時間步的軌跡擴增為 $O(K^2)$ 組任意時間間隔配對；(3) 僅以 6 個不可壓縮 Navier-Stokes 與可壓縮 Euler 流體資料集預訓練，卻在 15 項涵蓋完全未見物理方程（如波方程、Helmholtz、Allen-Cahn、Poisson、重力流）的下游基準上達到中位數近 50 倍樣本效率增益（僅需約 20 筆樣本即追平 1024 筆訓練的 FNO）。
+problemBackground: |
+  既有 PDE 預訓練嘗試（如 MPP、DPOT）往往需要龐大且多樣的預訓練資料集，且多侷限於固定單步自回歸演化，不僅難以直接預測任意指定時刻 $t$（連續時間），其跨物理方程的遷移效率（特別是在極少樣本微調情境下遷移至完全未見的橢圓、波動或反應擴散 PDE）仍有待突破。Poseidon 系統性地回答一個關鍵科學問題：能否僅在少數核心流體力學算子上高效預訓練，卻透過多尺度架構與半群資料利用機制，學出能以極少樣本泛化至廣泛未知物理系統的通用表徵？
+mathFormulation:
+  equation: |
+    \operatorname{LN}_{\alpha(t),\beta(t)}(\mathbf{v})(x) = \alpha(t) \odot \frac{\mathbf{v}(x) - \mu_{\mathbf{v}}(x)}{\sigma_{\mathbf{v}}(x)} + \beta(t), \quad
+    \widehat{\mathcal{L}}(\theta) = \frac{1}{M\widehat{K}}\sum_{i=1}^{M}\sum_{0 \le k \le \bar{k} \le K} \left\|\mathcal{S}\big(t_{\bar{k}}-t_k,\, u_i(t_k)\big) - \mathcal{S}_\theta^\ast\big(t_{\bar{k}}-t_k,\, u_i(t_k)\big)\right\|_{L^p(D)}^p
+  explanation: |
+    scOT 骨幹由多尺度階層編碼－解碼器構成，每層交替使用移位視窗多頭自注意力（W-MSA / SW-MSA，Eq. 14 採用縮放餘弦相似度與連續相對位置偏置）與 ConvNeXt 跳躍連接；關鍵創新在於以連續前導時間 $t$ 調變每一層歸一化參數 $\alpha(t), \beta(t)$（Eq. 3–4），使單一算子網路 $\mathcal{S}_\theta^\ast(t, a)$ 能直接預測任意時刻 $t$（設 $t=0$ 或常數即可無縫切換至穩態非時變 PDE）。訓練階段利用自主 PDE 解算子的半群性質 $\mathcal{S}(t^\ast, a) = \mathcal{S}(t^\ast - t, \mathcal{S}(t, a))$（Eq. 7），透過 All2All 損失函數（Eq. 6）同時監督軌跡中所有滿足 $k \le \bar{k}$ 的時刻配對 $(u(t_k), u(t_{\bar{k}}))$，在無須額外數值模擬的前提下將有效訓練樣本量放大 $O(K)$ 倍，並於推論時支援任意步長分解的自回歸展開（Eq. 8）。
+architectureDiff:
+  family: foundation
+  baseDiagram: foundation
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \mathbf{v}_\ell' = \mathbf{v}_{\ell-1} + \operatorname{LN}_{\alpha_1^\ell(t),\beta_1^\ell(t)}\!\big(\operatorname{W-MSA}_\ell(\mathbf{v}_{\ell-1})\big), \quad
+    \mathbf{v}_\ell = \mathbf{v}_\ell' + \operatorname{LN}_{\alpha_2^\ell(t),\beta_2^\ell(t)}\!\big(\operatorname{MLP}(\mathbf{v}_\ell')\big)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      Poseidon 屬於「多尺度視覺算子 Transformer + 半群 All2All 預訓練」之通用 PDE 基礎模型範式，先從流體力學資料集學出可遷移的多尺度空間－時間表徵，再以極少下游樣本微調至任意新 PDE；DeepONet 則是針對單一目標算子從頭訓練的 Branch–Trunk 內積分解網路。
+    inputHandling: |
+      DeepONet 以 Branch Net 接收固定感測點向量、Trunk Net 接收連續時空座標 $(x,t)$；Poseidon (scOT) 將輸入場以週期／局部 Patch 嵌入（Eq. 12–13）轉為多尺度特徵金字塔，並透過時間條件化 LayerNorm $\operatorname{LN}_{\alpha(t),\beta(t)}$ 將時間 $t$ 注入每一深層注意力與 MLP 區塊。
+    discretization: |
+      scOT 在均勻網格上結合連續相對位置偏置、移位視窗注意力與多尺度 U-Net 結構，屬 Token-based 多尺度算子；DeepONet 雖在單點座標查詢上具無網格優勢（Query-only），但缺乏多尺度局部－全域層級表徵與跨方程知識遷移能力。
+    strengthsVsDeepONet:
+      - 展現驚人的少樣本遷移效率：在 15 項多樣化下游任務（其中 9 項為預訓練完全未見的 PDE 類型）中，Poseidon-L 相較 FNO 的中位數樣本效率增益（Median EG）達 49.8 倍、平均精度增益（Mean AG）達 9.58 倍（4 項任務僅需 3 筆樣本即追平 1024 筆 FNO）。
+      - 單一時間條件化架構同時統一「任意時間步長連續預測」、「自回歸展開」與「穩態時不變 PDE（如 Poisson、Helmholtz、穩態翼型）」。
+      - 即使在 21M 參數的輕量版本 Poseidon-T 上，僅需 22 小時（8×RTX 4090）即可完成預訓練，單樣本推論僅 1.6 ms，兼顧基礎模型遷移力與實用部署效率。
+    tradeoffsVsDeepONet:
+      - 基於規則 2D 網格 Patch 與 SwinV2 視窗劃分，尚未直接原生支援任意非結構 3D 點雲或無網格單點自動微分物理殘差。
+      - 下游新方程（特別是變數通道數或物理機制迥異的系統）仍需要少量監督資料進行微調（Fine-tuning），不像 ICON 可零梯度更新即席推理，亦不如 PI-DeepONet 可純靠 PDE 方程無資料訓練。
+theoryGuarantees: |
+  本文以嚴謹的算子與半群數學形式化（Section 2, Eq. 5–8）建構 All2All 訓練與多步展開的理論依據：基於自治發展型 PDE 解算子的半群性質 $\mathcal{S}(t^\ast, a) = \mathcal{S}(t^\ast - t, \mathcal{S}(t, a))$，證明單一時間條件化算子不僅在訓練階段將 $K$ 步軌跡擴增為 $\binom{K+2}{2}$ 筆有效監督配對，更讓推論時得以選擇最優時間分割步數 $\kappa$ 平衡單步難度與累積誤差。此外，Appendix A.1 將 scOT 嚴格寫為定義於函數空間上的連續 Patch 積分嵌入與連續窗口積分注意力算子（Eq. 12, 14），並於 Section 3 與 Table 7 系統性驗證模型與資料規模的冪律縮放律（Scaling Exponents）。
+benchmarks:
+  - pde: "Overall Summary across 15 Diverse Downstream PDE Tasks (vs FNO @ S=1024 / 4096)"
+    metric: "Median Efficiency Gain (EG) / Mean Accuracy Gain (AG)"
+    result: "Poseidon-L (629M): Median EG 49.8×, Mean AG 9.58×; Poseidon-B (158M): 24.4× / 6.71×; Poseidon-T (21M): 19.5× / 6.49×"
+    source: "Table 9, arXiv:2405.19101"
+    notes: "全面領先 CNO-FM (10.6× / 2.91×)、MPP-B (2.0× / 1.82×)、CNO (4.6× / 2.61×) 與從頭訓練 scOT (5.4× / 2.57×)；Poseidon-L 於 15 項中 12 項 EG>10×、13 項 AG>2×。"
+  - pde: "Unseen Navier-Stokes ICs & Tracer Advection (NS-PwC, NS-SVS, NS-BB, NS-Tracer-PwC, FNS-KF)"
+    metric: "Efficiency Gain (EG) / Accuracy Gain (AG) vs FNO"
+    result: "NS-PwC: 890.6× / 24.7×; NS-BB: 552.5× / 29.3×; NS-SVS: 502.9× / 7.3×; NS-Tracer-PwC: 49.8× / 8.7×; FNS-KF: 62.5× / 7.4×"
+    source: "Table 1, arXiv:2405.19101"
+    notes: "在強迫 Kolmogorov 流 FNS-KF 等複雜動力學上，Poseidon-L (62.5× / 7.4×) 遠勝 Table 10 中的微調 DPOT-L (0.0× / 0.9×)。"
+  - pde: "Unseen Physics PDEs: Wave-Layer, Wave-Gauss, Allen-Cahn (ACE)"
+    metric: "Efficiency Gain (EG) / Accuracy Gain (AG) vs FNO"
+    result: "Wave-Layer: 46.5× / 6.1×; Wave-Gauss: 62.1× / 5.6×; ACE: 17.0× / 11.6×"
+    source: "Table 1, arXiv:2405.19101"
+    notes: "儘管預訓練完全不含波動或反應擴散方程，Poseidon 仍較從頭訓練 scOT 與 CNO 取得數倍樣本效率與精度優勢。"
+  - pde: "Unseen Stationary Elliptic PDEs: Poisson-Gauss & Helmholtz"
+    metric: "Efficiency Gain (EG) / Accuracy Gain (AG) vs FNO"
+    result: "Poisson-Gauss: 42.5× / 20.5×; Helmholtz: 78.3× / 6.1×"
+    source: "Table 1, arXiv:2405.19101"
+    notes: "僅以時變流體預訓練卻成功遷移至靜態橢圓與頻域波動方程，證明通用多尺度微分特徵的可遷移性。"
+  - pde: "Compressible Euler & Gravity Flows (CE-RPUI, CE-RM, SE-AF, GCE-RT)"
+    metric: "Efficiency Gain (EG) / Accuracy Gain (AG) vs FNO"
+    result: "CE-RPUI: 352.2× / 6.5×; CE-RM: 4.6× / 1.2×; SE-AF: 3.4× / 1.2×; GCE-RT: 5.3× / 2.0×"
+    source: "Table 1, arXiv:2405.19101"
+    notes: "在 CE-RPUI 上展現 352× 效率增益；單次推論延遲（Table 12, RTX 4090）：Poseidon-T 1.6 ms、Poseidon-B 2.9 ms、Poseidon-L 4.0 ms。"
+limitations:
+  - 目前預訓練與架構皆限定於 2D 均勻笛卡兒網格（$128 \times 128$），擴展至 3D 體積場與任意非結構幾何仍需架構推廣。
+  - 在極具混沌不穩定性的 Richtmyer–Meshkov（CE-RM）與穩態跨音速翼型（SE-AF）上，預訓練增益相對溫和（AG 約 1.2×）。
+  - 面對新下游任務仍需微調（無法零樣本求解全新方程），且若輸入變數與物理機制差異極大時仍需設計對應輸入／輸出通道投影頭。
+extensions:
+  - 全系列預訓練權重（Poseidon-T/B/L）與 6 個預訓練 + 15 個下游標準化基準資料集完整開源於 HuggingFace，成為 PDE 基礎模型評估的關鍵標準套件。
+  - 後續研究進一步將 scOT 與時間半群訓練策略延伸至 3D 流體與多物理場基礎模型及稀疏觀測同化控制。
+matrixAttributes:
+  inputRepresentation: "2D 均勻網格多通道物理場 Patch + 連續時間條件 t"
+  discretizationInvariant: "Token-based"
+  complexGeometry: "Limited"
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "Pretrain + Few-shot"
+  complexity: "O(N · M_win² · C)"
+  primaryPdes:
+    - "2D Incompressible Navier-Stokes"
+    - "2D Compressible Euler & Gravity Flows"
+    - "2D Wave & Helmholtz"
+    - "2D Allen-Cahn & Poisson"
+pdeDemoIds: []

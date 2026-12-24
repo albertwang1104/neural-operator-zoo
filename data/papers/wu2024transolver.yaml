@@ -1,0 +1,126 @@
+id: wu2024transolver
+shortName: Transolver
+title: "Transolver: A Fast Transformer Solver for PDEs on General Geometries"
+authors:
+  - Haixu Wu
+  - Huakun Luo
+  - Haowen Wang
+  - Jianmin Wang
+  - Mingsheng Long
+year: 2024
+venue: "ICML 2024 Spotlight (Proceedings of the 41st International Conference on Machine Learning, PMLR 235:53681-53705)"
+track: operator-baselines
+tags:
+  - transformer
+  - physics-attention
+  - learnable-slices
+  - general-geometry
+  - linear-complexity
+  - industrial-cfd
+links:
+  arxiv: "https://arxiv.org/abs/2402.02366"
+  doi: null
+  code: "https://github.com/thuml/Transolver"
+  project: "https://proceedings.mlr.press/v235/wu24r.html"
+bibtex: |
+  @inproceedings{wu2024transolver,
+    title={Transolver: A Fast Transformer Solver for {PDE}s on General Geometries},
+    author={Wu, Haixu and Luo, Huakun and Wang, Haowen and Wang, Jianmin and Long, Mingsheng},
+    booktitle={Proceedings of the 41st International Conference on Machine Learning (ICML)},
+    series={Proceedings of Machine Learning Research},
+    volume={235},
+    pages={53681--53705},
+    year={2024},
+    eprint={2402.02366},
+    archivePrefix={arXiv}
+  }
+summary: |
+  Transolver 提出一種突破表層離散網格束縛的新型 PDE Transformer 求解器，核心在於學習潛藏於複雜幾何背後的「內在物理狀態（Intrinsic Physical States）」。作者設計「物理注意力（Physics-Attention）」機制，以可學習的軟性權重將任意 $N$ 個網格點自適應劃分為 $M \ll N$ 個具物理一致性的柔性切片（Slices），再於壓縮後的 $M$ 個物理感知 Token（Physics-Aware Tokens）上執行標準多頭自注意力並反投影回原網格。該設計兼具 $O(NMC + M^2C)$ 線性計算複雜度與原生一般幾何適應力，在 6 項標準幾何基準上平均實現 22% 相對誤差降幅，並在 3D Shape-Net Car 與 AirfRANS 工業級非結構網格模擬中刷新 SOTA。
+problemBackground: |
+  真實工業 PDE 模擬（如汽車外氣動與翼型空氣動力學）往往離散於數萬至數百萬節點的非結構網格上。傳統譜方法（FNO）受限於均勻網格假設，而既有幾何 Transformer（如 Galerkin Transformer、OFormer、GNOT）雖採用線性注意力將點級計算降至 $O(N d^2)$，但在海量孤立點上直接做低秩內積容易導致注意力權重趨近均勻分布（如論文 Table 5 所示 Galerkin 的 KL 散度僅 0.27–0.38），難以精準捕捉激波、邊界層、尾流等關鍵物理區域之間的長程交互，且在 3 萬點以上網格仍面臨顯存與耗時瓶頸。
+mathFormulation:
+  equation: |
+    \mathbf{w}_i = \operatorname{Softmax}\!\big(\operatorname{Project}(\mathbf{x}_i)\big) \in \mathbb{R}^M, \quad
+    \mathbf{z}_j = \frac{\sum_{i=1}^{N} w_{i,j}\, \mathbf{x}_i}{\sum_{i=1}^{N} w_{i,j}}, \quad
+    \mathbf{z}' = \operatorname{Softmax}\!\left(\frac{\mathbf{q}\mathbf{k}^\mathsf{T}}{\sqrt{C}}\right)\mathbf{v}, \quad
+    \mathbf{x}'_i = \sum_{j=1}^{M} w_{i,j}\, \mathbf{z}'_j
+  explanation: |
+    給定 $N$ 個網格點的特徵 $\mathbf{x} = \{\mathbf{x}_i\}_{i=1}^N \in \mathbb{R}^{N \times C}$，Physics-Attention 分四步完成線性時間全域算子更新（Eq. 1–4）：(1) 切片分配（Slice Assignment）：對每點特徵投影並經 Softmax 計算其隸屬於 $M$ 個物理切片的軟權重 $w_{i,j}$；(2) 物理感知 Token 編碼（Physics-Aware Token Encoding）：依歸一化權重加權平均聚合每個切片內的點特徵得 $\mathbf{z}_j \in \mathbb{R}^C$（物理狀態相近的點自動聚集至同一切片）；(3) 切片間注意力（Attention among Tokens）：在 $M$ 個切片 Token 上執行標準多頭縮放點積自注意力計算物理狀態間的非局部耦合得 $\mathbf{z}'$；(4) 反切片（Deslicing）：以同一組權重 $w_{i,j}$ 將更新後的物理狀態映射回各網格點 $\mathbf{x}'_i$。因常數切片數 $M \ll N$（通常 $M=32$ 或 $64$），整體複雜度為 $O(NMC + M^2C)$，對點數 $N$ 呈嚴格線性。
+architectureDiff:
+  family: transformer
+  baseDiagram: transformer
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \hat{\mathbf{x}}^{l} = \operatorname{Physics-Attn}\!\big(\operatorname{LayerNorm}(\mathbf{x}^{l-1})\big) + \mathbf{x}^{l-1}, \quad
+    \mathbf{x}^{l} = \operatorname{FFN}\!\big(\operatorname{LayerNorm}(\hat{\mathbf{x}}^{l})\big) + \hat{\mathbf{x}}^{l}
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      Transolver 採用「物理狀態軟切片聚合 → 潛在物理 Token 自注意力 → 反切片重建」的多層迭代神經算子範式，將算子計算由表層網格空間提升至低維物理狀態空間；DeepONet 則以 Branch 編碼固定感測輸入、Trunk 編碼單點查詢座標，再於末層以靜態內積線性疊加。
+    inputHandling: |
+      DeepONet 需固定感測點配置且將空間幾何隱含在固定索引向量中；Transolver 直接接收包含幾何座標與局部物理場的無序點集／非結構網格 $\mathbf{x} \in \mathbb{R}^{N\times C}$，無需任何規則網格假設或固定拓撲連接，原生涵蓋點雲、結構網格、規則網格與大型 3D 非結構網格。
+    discretization: |
+      Transolver 具備基於物理切片積分近似的離散無關性（Token-based），在 Table 10 的 Darcy 多解析度測試中可無縫擴展至 $411\times 411$（168,921 網格點）而不爆顯存且維持穩定誤差（0.0060）；DeepONet 僅輸出查詢點無關離散，且單層內積在大規模三維氣動場表現遠不如深層物理切片注意力。
+    strengthsVsDeepONet:
+      - 原生支援任意複雜 2D/3D 幾何（點雲、結構／非結構網格與拉格朗日粒子），無需針對新幾何重設感測點。
+      - Physics-Attention 在 32,768 點大型網格上僅需 2.36 GB 顯存（GNOT 需 7.46 GB，標準 Transformer 於 10K 點即 OOM），同時維持極尖銳且具物理可解釋性的切片權重（如邊界層、尾流自動分離）。
+      - 在 6 項標準基準上相較次佳模型平均降低 22% 誤差，並在工業氣動設計（Shape-Net Car、AirfRANS）與雷諾數／攻角 OOD 外推上大幅領先所有圖神經網路與幾何神經算子。
+    tradeoffsVsDeepONet:
+      - 屬於純資料驅動的網格場對網格場求解器，未像 Physics-Informed DeepONet 般內建解析座標自動微分 PDE 殘差訓練流程。
+      - 輸出需在輸入同組幾何點上透過反切片重建（單點離線獨立查詢不如 DeepONet Trunk 直覺），且切片數 $M$ 過大（如 $M=512, 1024$）時過度細分反會略微降低泛化精度。
+theoryGuarantees: |
+  作者於 Section 3.2 建立 Theorem 3.4（及 Appendix Lemma A.1）：在連續域 $\Omega$ 上定義由切片權重誘導的物理切片特徵 $u_{\mathrm{s}}(\xi_{\mathrm{s}}) = \big(\int_\Omega w_{\xi,\xi_{\mathrm{s}}} u(\xi)\,\mathrm{d}\xi\big) / \big(\int_\Omega w_{\xi,\xi_{\mathrm{s}}}\,\mathrm{d}\xi\big)$，嚴格證明 Physics-Attention 等價於在輸入定義域 $\Omega$ 上逼近一個可學習的連續積分算子 $\mathcal{G}(u)(g^\ast) = \int_\Omega \kappa(g^\ast, \xi)\,u(\xi)\,\mathrm{d}\xi$（透過切片流形 $\Omega_{\mathrm{s}}$ 上的複合核分解實現），從理論上確立 Transolver 屬於具備線性複雜度與解析度不變性的連續神經算子。
+benchmarks:
+  - pde: "6 Standard Benchmarks (Elasticity, Plasticity, Airfoil, Pipe, Navier-Stokes, Darcy)"
+    metric: "Relative L2 error"
+    result: "Elasticity 0.0064; Plasticity 0.0012; Airfoil 0.0053; Pipe 0.0033; NS 0.0900; Darcy 0.0057"
+    source: "Table 2, arXiv:2402.02366"
+    notes: "全面刷新 6 項跨幾何基準 SOTA，相較次佳模型（GNOT/OFormer/LSM/ONO）分別降低 25.6%、29.4%、10.2%、29.7%、24.7%、12.3% 相對誤差（平均 22%）。"
+  - pde: "3D Shape-Net Car (Unstructured Mesh, 32,186 nodes)"
+    metric: "Relative L2 (Volume / Surface / Drag C_D) & Spearman ρ_D"
+    result: "Volume 0.0207; Surf 0.0745; C_D 0.0103; ρ_D 0.9935"
+    source: "Table 3, arXiv:2402.02366"
+    notes: "體積場與阻力係數誤差遠低於 3D-GeoCA (0.0319 / 0.0159)、GNOT (0.0329 / 0.0178)、GINO (0.0386 / 0.0184) 與 MeshGraphNet (0.0354 / 0.0168)。"
+  - pde: "2D AirfRANS Aerodynamics (Unstructured Mesh, 32,000 nodes)"
+    metric: "Relative L2 (Volume / Surface / Lift C_L) & Spearman ρ_L"
+    result: "Volume 0.0037; Surf 0.0142; C_L 0.1030; ρ_L 0.9978"
+    source: "Table 3, arXiv:2402.02366"
+    notes: "升力係數誤差較次佳 GraphSAGE (0.1476) 降低逾 30%，顯著領先 GNOT (0.1992) 與 GINO (0.1821)。"
+  - pde: "AirfRANS Out-of-Distribution (OOD Reynolds & OOD Angles of Attack)"
+    metric: "Lift C_L Relative L2 / Spearman ρ_L"
+    result: "OOD Reynolds: C_L 0.2996 (ρ_L 0.9896); OOD Angles: C_L 0.1500 (ρ_L 0.9950)"
+    source: "Table 6 & Table 13, arXiv:2402.02366"
+    notes: "在未見雷諾數與攻角外推任務上均奪第一，顯著優於 GNOT (0.3268 / 0.3497) 與 GINO (0.4180 / 0.2583)。"
+  - pde: "2D Darcy High-Resolution Scalability (up to 411×411 = 168,921 nodes)"
+    metric: "Relative L2 error"
+    result: "0.0059 (85×85), 0.0062 (141×141), 0.0063 (211×211), 0.0060 (411×411)"
+    source: "Table 10, arXiv:2402.02366"
+    notes: "標準 Transformer 於 103×103 即 OOM，Transolver 可線性擴展至 16.8 萬點且維持精度穩定。"
+limitations:
+  - 單一任務從頭監督訓練（每項 PDE 需獨立訓練 200–500 epochs），尚未整合跨方程大規模預訓練。
+  - 在超百萬至億級全尺寸三維工業網格上，單卡切片計算仍面臨記憶體與通訊瓶頸（後續促成 Transolver++ 與 Transolver-3 的分散式與自適應切片改進）。
+  - 切片數 $M$ 仍為需設定的超參數，過小（$M=1$）欠擬合、過大（$M \ge 512$）則因切片過度破碎使泛化誤差略升（Table 4）。
+extensions:
+  - Transolver++ (Luo et al., 2025, arXiv:2502.02414)：改進 Eidetic States 與局部自適應切片，將單 GPU 可解規模推進至百萬級網格。
+  - Transolver-3 (2026, arXiv:2602.04940)：進一步擴展至億級網格全尺寸汽車氣動模擬（DrivAerML）。
+  - 整合至 NVIDIA PhysicsNeMo（原 Modulus）官方求解器框架，廣泛作為一般幾何 PDE Transformer 標竿。
+matrixAttributes:
+  inputRepresentation: "任意一般幾何網格點／點雲座標與物理場特徵 x ∈ R^(N×C)"
+  discretizationInvariant: "Token-based"
+  complexGeometry: "Native"
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "Medium"
+  complexity: "O(N · M · C + M² · C)"
+  primaryPdes:
+    - "2D Elasticity & Plasticity"
+    - "2D Airfoil & Pipe Flow"
+    - "2D Navier-Stokes & Darcy Flow"
+    - "3D Shape-Net Car CFD"
+    - "2D AirfRANS Aerodynamics"
+pdeDemoIds:
+  - darcy_2d

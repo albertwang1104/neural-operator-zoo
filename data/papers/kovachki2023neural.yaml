@@ -1,0 +1,108 @@
+id: kovachki2023neural
+shortName: "Neural Operator (JMLR)"
+title: "Neural Operator: Learning Maps Between Function Spaces with Applications to PDEs"
+authors:
+  - "Nikola Kovachki"
+  - "Zongyi Li"
+  - "Burigede Liu"
+  - "Kamyar Azizzadenesheli"
+  - "Kaushik Bhattacharya"
+  - "Andrew Stuart"
+  - "Anima Anandkumar"
+year: 2023
+venue: "Journal of Machine Learning Research"
+track: foundation-theory
+tags:
+  - neural-operator
+  - integral-kernel
+  - discretization-invariant
+  - universal-approximation
+  - unifying-framework
+  - fno
+  - gno
+links:
+  arxiv: "https://arxiv.org/abs/2108.08481"
+  doi: null
+  code: "https://github.com/neuraloperator/neuraloperator"
+  project: "https://jmlr.org/papers/v24/21-1524.html"
+bibtex: |
+  @article{kovachki2023neural,
+    title={Neural Operator: Learning Maps Between Function Spaces with Applications to PDEs},
+    author={Kovachki, Nikola and Li, Zongyi and Liu, Burigede and Azizzadenesheli, Kamyar and Bhattacharya, Kaushik and Stuart, Andrew and Anandkumar, Anima},
+    journal={Journal of Machine Learning Research},
+    volume={24},
+    number={89},
+    pages={1--97},
+    year={2023},
+    url={https://jmlr.org/papers/v24/21-1524.html}
+  }
+summary: "提出以「局部提升—迭代線性積分核層—局部投影」為核心的通用神經算子（Neural Operator）數學框架，嚴格定義離散化不變性、證明通用逼近定理，並統一納入 GNO、LNO、MGNO、FNO 四類核參數化與 DeepONet 的理論關聯。"
+problemBackground: |
+  傳統 CNN、GNN 或標準全連接神經網路皆定義於固定維度的歐氏向量空間，其參數量與學得的權重綁定於特定離散網格；當網格解析度改變時，誤差大幅惡化且無法收斂至連續極限算子。另一方面，算子學習社群湧現出 DeepONet、圖核網路（GNO）、低秩算子（LNO）、多極圖算子（MGNO）與傅立葉神經算子（FNO）等多樣模型，迫切需要一套統一的泛函分析語言，釐清離散化不變性、通用逼近條件以及各架構間的從屬與對照關係。
+mathFormulation:
+  equation: "\\mathcal{F}_\\theta = \\mathcal{Q} \\circ \\sigma_T(W_{T-1} + \\mathcal{K}_{T-1} + b_{T-1}) \\circ \\cdots \\circ \\sigma_1(W_0 + \\mathcal{K}_0 + b_0) \\circ \\mathcal{P}, \\qquad (\\mathcal{K}_t v_t)(x) = \\int_{D_t} \\kappa^{(t)}(x, y)\\, v_t(y)\\, \\mathrm{d}\\nu_t(y)"
+  explanation: '神經算子 $\mathcal{F}_\theta : \mathcal{A} \to \mathcal{U}$ 由三階段組成：（1）局部逐點提升 $\mathcal{P}$ 將輸入函數 $a(x)$ 映射至高維隱函數 $v_0(x)$；（2）$T$ 層迭代更新 $v_{t+1} = \sigma_{t+1}(W_t v_t + \mathcal{K}_t v_t + b_t)$，其中 $W_t$ 為局部線性變換、$\mathcal{K}_t$ 為非局部積分核算子（類比 PDE 的 Green 函數積分）、$b_t$ 為偏置函數、$\sigma$ 為逐點非線性激活；（3）局部逐點投影 $\mathcal{Q}$ 輸出目標函數 $u(x)$。所有運算直接定義於函數空間，與離散點數無關。'
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: true
+  modifiedBlocks: []
+  vanillaFormula: "\\mathcal{G}_{\\text{DeepONet}}(a)(x) = \\sum_{k=1}^{p} b_k\\big(a(x_1), \\dots, a(x_m)\\big)\\, \\tau_k(x) + b_0"
+  variantFormula: "v_{t+1}(x) = \\sigma\\!\\left( W_t v_t(x) + \\int_{D_t} \\kappa^{(t)}(x, y)\\, v_t(y)\\, \\mathrm{d}\\nu_t(y) + b_t(x) \\right)"
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: "以多層「局部線性變換 + 非局部積分核 K_t + 非線性激活」迭代演化整張隱空間函數場；論文 Proposition 1（Section 3.1）證明當第一層積分核採逐點固定網格參數化並離散化時，單隱藏層神經算子即退化為 DeepONet，而結合低秩核（LNO）則可將 DeepONet 升級為完全離散化不變的算子。"
+    inputHandling: "輸入函數 a 透過連續積分核在任意離散點集上求積（無固定感測點位置限制），參數量完全獨立於輸入網格解析度；對比 Vanilla DeepONet 需於固定感測點 {x₁, …, xₘ} 取樣輸入向量。"
+    discretization: "嚴格滿足輸入與輸出雙向「離散化不變性（discretization-invariant）」：可接受任意解析度輸入、於任意輸出座標評估，並在網格加密極限下收斂至同一連續算子（零樣本超解析度）。"
+    strengthsVsDeepONet:
+      - "天然支援輸入與輸出雙向解析度不變及零樣本超解析度（zero-shot super-resolution），無需因網格變更而重訓。"
+      - "深層堆疊多層非線性積分核與局部殘差映射，無需受限於單層線性基底內積之秩瓶頸，在週期/規則網格流體 PDE（Burgers、Darcy、Navier–Stokes）上誤差顯著更低。"
+      - "統一涵蓋 GNO、LNO、MGNO、FNO 四種核參數化策略，可依幾何與頻譜特性靈活選取。"
+    tradeoffsVsDeepONet:
+      - "最快速的實例化（FNO）仰賴均勻網格 FFT，面對複雜不規則幾何邊界時不如 DeepONet 的純座標 Trunk 查詢靈活。"
+      - "計算多層全域積分核（如 GNO/MGNO）在大型非結構化點雲上的記憶體與計算成本高於 DeepONet 的單次前向查詢。"
+      - "對稀疏、非對齊的純觀測點資料（scattered observations）訓練時，積分求積權重估計較為困難，不如 DeepONet 僅需三元組 (u, y, G(u)(y)) 直接監督。"
+theoryGuarantees: |
+  1. 離散化不變性公理化定義（Section 2）：要求模型以固定參數量同時滿足（i）接受任意輸入點集、（ii）可於任意輸出點評估、（iii）當離散網格細化時收斂至單一連續極限算子。
+  2. 通用逼近定理（Section 4, Theorems 11–18）：證明只要激活函數屬 Tauber–Wiener 類且滿足適當正則性，迭代積分核神經算子在 Banach/Sobolev 空間緊緻集上可均勻逼近任意連續非線性算子，且在 L²_μ 意義下可逼近任意 μ-可測算子。
+  3. 統一性命題（Section 3.1, Proposition 1）：嚴格闡明 DeepONet 可視為第一層核函數經固定網格逐點離散化後的特例，同時提出 LNO 式修改使其回復輸入離散化不變性。
+benchmarks:
+  - pde: "2D Darcy Flow (Resolutions s = 85, 141, 211, 421)"
+    metric: "Relative L2 Error"
+    result: "FNO 0.0108–0.0098 | GNO 0.0346–0.0369 | MGNO 0.0416–0.0420 | LNO 0.0520–0.0445 | DeepONet 0.0476–0.0487"
+    source: "Table 3 (table:darcy), Section 8.2, arXiv:2108.08481"
+    notes: "隨網格解析度由 85×85 提升至 421×421，所有神經算子與 DeepONet 誤差維持穩定不變，而傳統 FCN 誤差則從 0.0253 惡化至 0.1097。"
+  - pde: "1D Viscous Burgers' Equation (Resolutions s = 256 to 8192)"
+    metric: "Relative L2 Error"
+    result: "FNO 0.0018–0.0019 | LNO 0.0212–0.0189 | MGNO 0.0243–0.0364 | GNO 0.0555–0.0699 | DeepONet 0.0569–0.0857"
+    source: "Table 4 (table:burgers), Section 8.2, arXiv:2108.08481"
+    notes: "在 s=256 至 s=8192 六種解析度下，FNO 穩定維持 0.0018–0.0020 誤差，較 DeepONet（0.0569–0.0857）與 FCN（0.0958–0.3238）低逾一個數量級。"
+  - pde: "2D Incompressible Navier–Stokes (64×64 Vorticity Formulation)"
+    metric: "Relative L2 Error"
+    result: "FNO-3D: 0.0086 (ν=10⁻³, N=1000) / 0.0820 (ν=10⁻⁴, N=10000); FNO-2D: 0.0128 (ν=10⁻³) / 0.1556 (ν=10⁻⁵, N=1000)"
+    source: "Table 5 (table:ns), Section 8.3, arXiv:2108.08481"
+    notes: "優於 U-Net（0.0245 / 0.1190）、TF-Net（0.0225 / 0.1168）與 ResNet（0.0701 / 0.2311），且較傳統偽譜求解器加速數個數量級。"
+limitations:
+  - "不同積分核參數化各有取捨：FNO 效率最高卻受限於規則網格與頻譜截斷；GNO/MGNO 支援不規則幾何卻計算昂貴且精度略遜。"
+  - "純資料驅動設定在低資料、高雷諾數湍流（如 ν=10⁻⁴, N=1000 或 ν=10⁻⁵）下仍呈現 >15% 相對誤差，需搭配物理約束或大量樣本。"
+  - "通用逼近定理未給出具體偏微分方程下的定量樣本複雜度與網路規模下界。"
+extensions:
+  - "Geo-FNO / GINO（Li et al., 2023）：引入幾何變形映射與圖—傅立葉混合核，克服規則網格限制。"
+  - "PINO（Li et al., 2024）：在神經算子框架上結合粗網格資料與細網格 PDE 物理殘差微調。"
+  - "CNO（Raonić et al., 2023）與 Transformer 算子（GNOT、Transolver）：將連續—離散等價與注意力機制納入神經算子設計。"
+matrixAttributes:
+  inputRepresentation: "Arbitrary mesh / grid function a(x)"
+  discretizationInvariant: "Yes"
+  complexGeometry: "Moderate"
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "High"
+  complexity: "O(N log N) (FNO) / O(N·|E|) (GNO)"
+  primaryPdes:
+    - "Burgers"
+    - "Darcy Flow"
+    - "Navier-Stokes"
+pdeDemoIds:
+  - burgers_1d
+  - darcy_2d

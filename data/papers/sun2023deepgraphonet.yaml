@@ -1,0 +1,115 @@
+id: sun2023deepgraphonet
+shortName: DeepGraphONet
+title: "DeepGraphONet: A Deep Graph Operator Network to Learn and Zero-Shot Transfer the Dynamic Response of Networked Systems"
+authors:
+  - Yixuan Sun
+  - Christian Moya
+  - Guang Lin
+  - Meng Yue
+year: 2023
+venue: "IEEE Systems Journal, 17(3):4360–4370"
+track: geometry-hybrid
+tags:
+  - Graph Neural Network
+  - Message Passing
+  - Resolution-Independent
+  - Zero-Shot Transfer
+  - Networked Dynamical Systems
+  - Hybrid DeepONet
+links:
+  arxiv: "https://arxiv.org/abs/2209.10622"
+  doi: "https://doi.org/10.1109/JSYST.2023.3298884"
+  code: null
+  project: null
+bibtex: |
+  @article{sun2023deepgraphonet,
+    title = {{DeepGraphONet}: A Deep Graph Operator Network to Learn and Zero-Shot Transfer the Dynamic Response of Networked Systems},
+    author = {Sun, Yixuan and Moya, Christian and Lin, Guang and Yue, Meng},
+    journal = {IEEE Systems Journal},
+    volume = {17},
+    number = {3},
+    pages = {4360--4370},
+    year = {2023},
+    doi = {10.1109/JSYST.2023.3298884}
+  }
+summary: >
+  DeepGraphONet 將訊息傳遞圖神經網路（Message-Passing GNN）嵌入 DeepONet 的 Branch 網路，構建出適用於非結構化圖拓撲與網路化動態系統的多輸入多輸出（MIMO）神經算子。藉由保留逐節點特徵（無全域池化）並搭配連續時間查詢 Trunk，模型不僅能以任意時間解析度預測圖上各節點的短期與中期動態軌跡，還能透過輸入取樣時間戳實現輸入解析度無關性，並憑藉 GNN 局部聚合特性將小型子圖上訓練的模型零樣本遷移至更大規模的未見子圖。
+problemBackground: >
+  電力網暫態穩定分析與都市交通流預測等複雜工程系統皆定義於非歐幾里得圖（或子圖）拓撲上，節點之間的空間耦合動態對準確預測至關重要。傳統基於單一匯流排的 DeepONet 忽略鄰域節點交互作用，且要求 Branch 輸入必須於固定感測器位置或固定取樣時刻採集；而傳統 RNN 或圖時間序列模型則受限於固定時間步長與遞迴誤差累積，難以於任意查詢時刻直接評估解算子或直接遷移至不同尺寸的子圖區域。
+mathFormulation:
+  equation: 'x_i^{\prime}(t) = \sigma\!\left(W_1 x_i(t) + W_2 \cdot \operatorname{mean}_{j \in \mathcal{N}_i}\!\left(x_j(t)\right)\right), \quad \mathcal{F}_\theta^{(i)}\!\left(\{\mathbf{x}_S(t - \tau_k)\}_{k=1}^{m}; S\right)(h_n) = \sum_{j=1}^{q} b_j^{(i)} \cdot \varphi_j(h_n)'
+  explanation: >
+    依據 Mori-Zwanzig 投影形式，子圖 $S \subset G$ 上的局部動態可由有限長度記憶軌跡 $\{\mathbf{x}_S(t - \tau_k)\}_{k=1}^m$（$\tau_k \in [0, t_M]$）所決定。Branch 網路以多層均值聚合訊息傳遞圖卷積（GraphSAGE 風格）沿鄰域 $\mathcal{N}_i$ 傳播多跳空間資訊，且不執行圖級 readout 池化，直接為每個節點 $i \in S$ 輸出特徵係數向量 $\mathbf{b}^{(i)} \in \mathbb{R}^q$；在解析度無關版本中，同時將變動取樣時刻 $\{\tau_k\}_{k=1}^m$ 納入 Branch 輸入。Trunk 網路為 MLP，將預測視窗 $[0, h]$ 內任意查詢時間 $h_n$ 映射為基底函數 $\boldsymbol{\varphi}(h_n) \in \mathbb{R}^q$。最後以逐節點圖點積輸出全圖所有節點之未來狀態，並以 $L_1$ 損失 $\mathcal{L}(\theta) = \frac{1}{N}\sum_{k=1}^N \|\mathbf{x}_S^k(t+h_n^k) - \mathcal{F}_\theta(\cdot)(h_n^k)\|_1$ 訓練。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - geometry
+    - input
+    - branch
+    - fusion
+  vanillaFormula: '\mathcal{G}_\theta(u)(y) = \sum_{j=1}^{q} b_j\!\left(u(x_1), \dots, u(x_m)\right)\, t_j(y) + b_0'
+  variantFormula: '\mathbf{b}^{(i)} = \mathrm{GNN}_{\mathrm{branch}}\!\left(\{\mathbf{x}_S(t-\tau_k), \tau_k\}_{k=1}^{m}; S\right)_i, \quad \mathcal{F}_\theta^{(i)}(\cdot)(h_n) = \sum_{j=1}^{q} b_j^{(i)} \, \varphi_j(h_n)'
+  blockAnnotations:
+    geometry:
+      changeType: added
+      title: "圖與子圖拓撲結構（非結構化鄰域）"
+      delta: "將系統連接拓撲（鄰接節點集合 N_i）顯式引入 Branch 運算，支援任意非結構化圖結構並使已訓練權重可零樣本遷移至不同規模子圖。"
+    input:
+      changeType: modified
+      title: "有限記憶軌跡與解析度無關感測輸入"
+      delta: "以子圖狀態的有限歷史軌跡作為輸入，解析度無關變體更進一步附加變動採樣時刻 {tau_k}，擺脫 Vanilla DeepONet 固定感測器網格限制。"
+    branch:
+      changeType: replaced
+      title: "無池化訊息傳遞 GNN Branch"
+      delta: "以多層 GraphSAGE 風格訊息傳遞圖卷積取代全連接 Branch，且移除圖級 readout 池化，保留每個節點 i 專屬的 q 維算子係數向量 b^(i)。"
+    fusion:
+      changeType: modified
+      title: "逐節點圖點積（GNN-based Dot Product）"
+      delta: "將單一純量內積擴展為對子圖所有節點並行執行之逐節點點積，實現單次前向傳播同時輸出全圖節點狀態的 MIMO 算子映射。"
+  deeponetContrast: null
+theoryGuarantees: >
+  方法論以 Mori-Zwanzig 投影算子形式論（Chorin et al.）作為動機，說明在有限記憶長度 $t_M$ 截斷與積分求積近似下，子圖 $S$ 的局部非馬可夫動態可良定地由有限歷史軌跡 $\{\mathbf{x}_S(t-\tau_k)\}_{k=1}^m$ 之解算子近似；並利用訊息傳遞圖卷積權重與節點數無關之局部置換等變性，奠定跨子圖零樣本遷移（zero-shot transfer）的結構基礎。文中未另行證明新的圖算子泛函逼近速率定理。
+benchmarks:
+  - pde: "IEEE 16-Machine 68-Bus Power Grid Transient Stability (Varying Horizons, t_M = 50 ms)"
+    metric: "Mean ± Std L1 Relative Error (%)"
+    result: "Standard: 0.21% (h=2ms), 0.64% (10ms), 0.71% (20ms), 2.57% (200ms); Res.-Indep.: 0.37% (2ms), 0.62% (10ms), 0.72% (20ms), 1.71% (200ms)"
+    source: "Table I, arXiv:2209.10622"
+    notes: "於子圖 S={15,16,17,19,21,24} 評估；解析度無關版本在輸入取樣時刻任意變動下未見精度衰退，長視窗 h=200ms 甚至更低（1.71% vs 2.57%）。"
+  - pde: "IEEE 68-Bus Power Grid Transient Stability (Varying Memory Length t_M, h = 20 ms)"
+    metric: "Mean ± Std L1 Relative Error (%)"
+    result: "Standard: 0.71% (50ms), 0.70% (100ms), 0.66% (200ms); Res.-Indep.: 0.72% (50ms), 0.71% (100ms), 0.68% (200ms)"
+    source: "Table II, arXiv:2209.10622"
+    notes: "較長局部記憶長度 t_M 持續改善平均預測誤差，且在 t_M = 200 ms 下可準確預測長達 h = 500 ms 的軌跡。"
+  - pde: "IEEE 68-Bus Power Grid Zero-Shot Transfer to Larger Unseen Subgraph"
+    metric: "L1 Relative Error (%)"
+    result: "0.686% L1 relative error on larger unseen subgraph (e.g., S' = {2,3,4,5,6,7,18,25,27})"
+    source: "Fig. 4 & Section IV, arXiv:2209.10622"
+    notes: "僅於小型子圖訓練，無須任何微調即可直接零樣本部署於節點數更多的相異子圖區域。"
+  - pde: "METR-LA Los Angeles Highway Traffic Dynamics Forecasting"
+    metric: "Mean ± Std L1 Relative Error (%)"
+    result: "Standard: 5.52% (15min), 7.60% (30min), 10.79% (60min); Res.-Indep.: 6.84% (15min), 8.62% (30min), 11.87% (60min)"
+    source: "Table III, arXiv:2209.10622"
+    notes: "於真實公路感測器圖網路驗證非規則時間查詢與中短期交通流速動態預測能力。"
+limitations:
+  - "純資料驅動訓練未納入網路物理守恆律或微分代數方程（DAE）約束，長時程遞迴預測時仍可能面臨誤差累積問題。"
+  - "模型假設圖的邊連接拓撲在推論期間已知且靜態，尚未具備從軌跡資料同步推估邊斷線或異常拓撲變化的能力。"
+  - "受限於均勻均值聚合的訊息傳遞層數，過深的 GNN 可能出現過度平滑（over-smoothing），且尚未探討含外部控制輸入的非自治控制系統。"
+extensions:
+  - "Physics-Informed DeepGraphONet：結合第一原理網路動力學模型進行無資料或物理先驗輔助訓練。"
+  - "延伸至風場尾流（Wind Farm Wake Flow）與非結構化有限元素網格之幾何代理建模（如結合 NOMAD 非線性流形解碼器）。"
+  - "結合共形預測（Conformalized DeepONet）提供圖網路暫態電壓軌跡之無分佈不確定性區間保證。"
+matrixAttributes:
+  inputRepresentation: "Unstructured graph/subgraph topology + finite-history nodal trajectories (and optional irregular timestamps)"
+  discretizationInvariant: Yes
+  complexGeometry: Native
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: "O(L_gnn · (|V| + |E|) · q) per graph forward pass; zero-shot transferable across subgraph sizes"
+  primaryPdes:
+    - "Power Grid Transient Stability (Networked DAE Dynamics)"
+    - "Traffic Flow Forecasting on Sensor Graphs (METR-LA)"
+pdeDemoIds: []

@@ -1,0 +1,120 @@
+id: goswami2022variational
+shortName: V-DeepONet
+title: A physics-informed variational DeepONet for predicting crack path in quasi-brittle materials
+authors:
+  - Somdatta Goswami
+  - Minglang Yin
+  - Yue Yu
+  - George Em Karniadakis
+year: 2022
+venue: Computer Methods in Applied Mechanics and Engineering
+track: physics-weak
+tags:
+  - Variational Formulation
+  - Energy Functional
+  - Phase-Field Fracture
+  - Hard Boundary Constraints
+  - Hybrid Physics-Data Training
+  - Quasi-Brittle Materials
+links:
+  arxiv: https://arxiv.org/abs/2108.06905
+  doi: https://doi.org/10.1016/j.cma.2022.114587
+  code: null
+  project: null
+bibtex: |
+  @article{goswami2022physics,
+    title = {A physics-informed variational {DeepONet} for predicting crack path in quasi-brittle materials},
+    author = {Goswami, Somdatta and Yin, Minglang and Yu, Yue and Karniadakis, George Em},
+    journal = {Computer Methods in Applied Mechanics and Engineering},
+    volume = {391},
+    pages = {114587},
+    year = {2022},
+    doi = {10.1016/j.cma.2022.114587}
+  }
+summary: |
+  V-DeepONet（Variational DeepONet）提出基於最小位能變分原理（Variational Energy Formulation）的物理資訊 DeepONet 框架，以系統總變分能量泛函取代強形式 PDE 殘差作為物理損失項，並結合硬性 Dirichlet 邊界條件提升結構與少量標註資料進行混合訓練。該方法能直接降低自動微分所需之導數階數、自然滿足齊次 Neumann 邊界條件，成功建立準脆性材料相場斷裂（Phase-Field Fracture）之多輸出代理模型，僅以極少高保真等幾何分析（IGA）樣本即可精準內插與外推裂縫擴展路徑。
+problemBackground: |
+  準脆性材料的裂縫萌生與擴展屬於高度非線性且具強不連續性（裂尖奇異應力集中）之耦合多場問題（彈性位移場 $\mathbf{w}=(u,v)$ 與損傷相場 $\phi$）。傳統強形式物理資訊神經網路（如標準 PI-DeepONet）在面對高階導數與空間不連續解時難以收斂；而純資料驅動 DeepONet 則需大量昂貴的有限元素（FEM）或等幾何分析（IGA）模擬資料，且在有限樣本下難以捕捉裂縫擴散行為與分佈外初始裂縫位置。V-DeepONet 轉而利用相場斷裂的變分最小能量結構，將二階微分方程轉化為僅需一階空間導數的能量泛函最小化問題，並與少量標註模擬資料融合以實現高泛化能力。
+mathFormulation:
+  equation: |
+    \mathcal{L}(\boldsymbol{\theta}) = \lambda_1 \mathcal{L}_{\mathrm{data}}(\boldsymbol{\theta}) + \lambda_2 \mathcal{L}_{\mathrm{var}}(\boldsymbol{\theta}), \quad \mathcal{V}_e(\mathbf{w}, \phi) = \int_{\Omega} \left[ (1-\phi)^2 \Psi_0^{+}(\boldsymbol{\epsilon}) + \Psi_0^{-}(\boldsymbol{\epsilon}) + \frac{G_c}{2 l_0}\left(\phi^2 + l_0^2 |\nabla \phi|^2\right) - (1-\phi)^2 H(\mathbf{x}, t) \right] d\Omega
+  explanation: |
+    其中 $\mathbf{w} = (u, v)$ 為二維彈性位移場，$\phi \in [0, 1]$ 為相場損傷變數（$\phi=0$ 表完整材料，$\phi=1$ 表完全斷裂），$\Psi_0^{+}(\boldsymbol{\epsilon})$ 與 $\Psi_0^{-}(\boldsymbol{\epsilon})$ 分別為應變能密度之張力與壓縮分解項，$G_c$ 為臨界能量釋放率，$l_0$ 為裂縫長度尺度參數，$H(\mathbf{x}, t) = \max_{s \in [0, t]} \Psi_0^{+}(\boldsymbol{\epsilon}(\mathbf{x}, s))$ 為確保裂縫不可逆性之歷史應變能場。V-DeepONet 透過硬性距離函數提升 $\mathcal{G}_{\boldsymbol{\theta}}(\mathbf{f})(\mathbf{y}) = \tilde{\mathbf{w}}_D + B(\mathbf{y}) \cdot \hat{\mathcal{G}}_{\boldsymbol{\theta}}(\mathbf{f})(\mathbf{y})$ 精確滿足 Dirichlet 邊界條件，從而消除邊界懲罰項，並透過加權混合損失 $\lambda_1 \mathcal{L}_{\mathrm{data}} + \lambda_2 \mathcal{L}_{\mathrm{var}}$ 同時最小化資料均方誤差與離散化變分能量泛函。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - fusion
+    - loss
+    - geometry
+  vanillaFormula: |
+    \mathcal{G}_{\boldsymbol{\theta}}(\mathbf{u})(\mathbf{y}) = \sum_{k=1}^{q} b_k(\mathbf{u}(\mathbf{x}_1),\dots,\mathbf{u}(\mathbf{x}_m))\, t_k(\mathbf{y}) \in \mathbb{R}
+  variantFormula: |
+    \mathcal{G}_{\boldsymbol{\theta}}^{c}(\mathcal{H})(\mathbf{y}) = \tilde{w}_D^{c}(\mathbf{y}) + B^{c}(\mathbf{y}) \sum_{k=1}^{q} b_k^{c}(\mathcal{H})\, t_k^{c}(\mathbf{y}), \quad c \in \{u, v, \phi\}, \quad \min_{\boldsymbol{\theta}} \left(\lambda_1 \mathcal{L}_{\mathrm{data}} + \lambda_2 \mathcal{L}_{\mathrm{var}}\right)
+  blockAnnotations:
+    fusion:
+      changeType: modified
+      title: 向量值多場耦合輸出頭
+      delta: 將標準 DeepONet 的純量內積輸出擴展為三通道向量輸出 [G^u, G^v, G^φ]，同步預測二維彈性位移場 (u, v) 與損傷相場 φ，並支援隨位移增量步進更新歷史場 H。
+    geometry:
+      changeType: added
+      title: 硬性 Dirichlet 邊界條件提升（Hard BC Lifting）
+      delta: 在輸出端透過幾何距離函數 B(y) 與邊界延伸項 w̃_D 構造強制滿足位移邊界條件的解（如 u = x(1-x)·Ĝ^u），免除邊界懲罰損失項並結合變分原理自然滿足齊次 Neumann 邊界條件。
+    loss:
+      changeType: replaced
+      title: 變分能量泛函與資料混合損失
+      delta: 以僅含一階導數的總變分能量泛函積分 L_var 取代強形式二階 PDE 殘差，並與少量標註資料損失 L_data 以權重 λ1, λ2 加權組合，在裂縫不連續區展現高度穩定性與外推精度。
+  deeponetContrast: null
+theoryGuarantees: |
+  V-DeepONet 奠基於相場斷裂的 Griffith 變分最小能量原則（式 25–26）：在滿足硬性 Dirichlet 邊界條件的容許函數空間中，最小化能量泛函 $\mathcal{V}_e$ 的極小點即為控制方程的弱解，且齊次 Neumann 邊界條件（$\nabla \phi \cdot \mathbf{n} = 0$）由變分一階必要條件自動滿足。相較強形式殘差法，變分形式將所需導數階數減半（由二階降至一階），顯著放寬解空間的正則性需求；然而文中未針對 V-DeepONet 推導嚴格的數值積分誤差或混合權重收斂界。
+benchmarks:
+  - pde: 2D Mode-I Tensile Brittle Fracture (In-Distribution, lc=0.5 mm)
+    metric: Average Relative Error of Phase Field φ (7 loading steps)
+    result: "0.63%"
+    source: Section 7.1, arXiv:2108.06905v2
+    notes: 僅以 s=6 組初始裂縫長度 lc ∈ [0.25, 0.55] mm、r=7 個位移步與 m=212 個局部高應力區感測器訓練，順序預測位移與損傷演化並與高保真 IGA 參考解比對。
+  - pde: 2D Mode-I Tensile Brittle Fracture (Out-of-Distribution, lc=0.65 mm)
+    metric: Average Relative Error of Phase Field φ
+    result: "1.85%"
+    source: Section 7.1, arXiv:2108.06905v2
+    notes: 測試超出訓練裂縫長度範圍 [0.25, 0.55] mm 的外推樣本 lc=0.65 mm，證明混合變分損失具備優異的 OOD 泛化能力。
+  - pde: 2D Mode-II Shear Brittle Fracture (In-Distribution, Fixed Crack Height)
+    metric: Relative Error of Phase Field φ
+    result: "0.67% (V-DeepONet, n=85); Data-only DeepONet: 26.2% (n=11) / 3.12% (n=43)"
+    source: Section 7.2, arXiv:2108.06905v2
+    notes: 純資料驅動 DeepONet 在 n=11 時誤差高達 26.2%，即便增至 n=43（相對誤差 3.12%）仍無法正確捕捉剪切裂縫擴散特徵。
+  - pde: 2D Mode-II Shear Brittle Fracture (Out-of-Distribution Crack Tip Position)
+    metric: Relative Mean Error of Phase Field φ vs. Training Size n
+    result: "26.44% (n=20) → 13.49% (n=40) → 7.49% (n=60) → 3.17% (n=85)"
+    source: Section 7.2 & Fig. 8, arXiv:2108.06905v2
+    notes: 在裂縫長度與高度同時變化且測試裂尖位於訓練範圍外（如 (0.4, 0.7)）的嚴苛外推任務中，僅需 85 組訓練樣本即可將誤差降至 3.17%。
+  - pde: 2D Flow in Heterogeneous Porous Media with Geometric Discontinuity (Darcy)
+    metric: Zero-labeled Variational Energy Training Verification
+    result: "Successful convergence against MATLAB FEM; residual-based PI-DeepONet failed to approximate h(x)"
+    source: Appendix B & Fig. 11, arXiv:2108.06905v2
+    notes: 在具 5e-3 mm 幾何不連續之 2D 非均質滲流問題中，V-DeepONet 於完全無標註資料下收斂良好（n=200 個滲透率場、p=10,000 點），而強形式殘差 DeepONet 無法收斂（原文僅提供場圖與誤差雲圖，未表列數值百分比）。
+limitations:
+  - 僅適用於具備明確變分能量泛函（如自伴隨橢圓方程、超彈性或相場斷裂問題）的 PDE，無法直接推廣至無變分原理之一般非保守雙曲或對流主導系統。
+  - 輸入應變能歷史場橫跨 [0, 10⁴] 的大動態範圍，而輸出位移場為 O(10⁻³) 與相場為 O(1) 存在三個數量級落差，高度依賴謹慎的輸入與輸出尺度正規化（scaling）。
+  - 混合損失權重 λ1 與 λ2 需手動調校以平衡資料項與能量項；且在複雜不規則幾何上構造滿足硬性 Dirichlet 邊界條件的解析距離函數 B(y) 具有挑戰性。
+  - 感測器需密集佈置於預期高應力與裂縫擴展區域，以確保不同初始缺陷構型在 Branch 輸入空間中可區分。
+extensions:
+  - 導入自適應權重調整機制（如梯度統計或 NTK 權重平衡）以自動決定混合損失中的 λ1 與 λ2。
+  - 結合自編碼器於潛在空間進行壓縮運算元學習（L-DeepONet, Kontolati et al., 2024），進一步加速高維斷裂場之訓練與推論。
+  - 針對無全局能量泛函之一般 PDE，延伸採用 Petrov-Galerkin 弱形式或變分擬態架構（VarMiON / PG-VarMiON）。
+  - 結合非均勻高斯積分或有限元素網格數值積分以提升複雜幾何域上變分能量積分之精度。
+matrixAttributes:
+  inputRepresentation: 局部高應力區域感測器上之初始與歷史應變能場 H(x)（或滲透率場 K(x)）
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: true
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Low / Zero interior
+  complexity: O(n · p · L · W²) 一階自動微分變分能量訓練；單次前向推論僅需毫秒級
+  primaryPdes:
+    - 2D Phase-Field Brittle Fracture (Mode-I Tension & Mode-II Shear)
+    - 2D Heterogeneous Porous Media Flow (Darcy)
+pdeDemoIds:
+  - darcy_2d

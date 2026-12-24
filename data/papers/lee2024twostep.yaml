@@ -1,0 +1,110 @@
+id: lee2024twostep
+shortName: Two-Step DeepONet
+title: "On the Training and Generalization of Deep Operator Networks"
+authors:
+  - Sanghyun Lee
+  - Yeonjong Shin
+year: 2024
+venue: "SIAM Journal on Scientific Computing, Vol. 46, No. 4, pp. C273–C296"
+track: basis-nwidth
+tags:
+  - Two-Step Training
+  - QR Factorization
+  - Gram-Schmidt Orthonormalization
+  - Generalization Bound
+  - Divide-and-Conquer
+links:
+  arxiv: https://arxiv.org/abs/2309.01020
+  doi: https://doi.org/10.1137/23M1598751
+  code: null
+  project: null
+bibtex: |
+  @article{lee2024training,
+    title={On the training and generalization of deep operator networks},
+    author={Lee, Sanghyun and Shin, Yeonjong},
+    journal={SIAM Journal on Scientific Computing},
+    volume={46},
+    number={4},
+    pages={C273--C296},
+    year={2024},
+    publisher={SIAM},
+    doi={10.1137/23M1598751}
+  }
+summary: >-
+  針對 DeepONet 聯合訓練 Branch 與 Trunk 網路時面臨的高維非線性非凸最佳化困境，提出分治式的兩階段訓練法（Two-Step Training, 2ST）。第一階段先以係數矩陣取代 Branch 網路專注訓練 Trunk 基底，再透過 QR 分解對 Trunk 基底執行 Gram-Schmidt 正交化；第二階段固定正交化後的 Trunk，獨立訓練 Branch 網路以最小平方法擬合投影係數，在理論與實驗上均展現遠優於聯合訓練的收斂精度與泛化能力。
+problemBackground: >-
+  雖然 DeepONet 具備強大的算子萬能逼近能力，但傳統單體聯合訓練（monolithic training）將 Branch 與 Trunk 兩個深度神經網路的參數耦合於同一非凸損失函數中，導致一階最佳化器（如 SGD/Adam）經常陷入病態局部極小值而停滯。此外，若直接以 POD 固定基底雖可解耦訓練，卻會失去 Trunk 網路連續表徵與網格無關查詢之彈性；同時學界亦缺乏連結訓練演算法、基底寬度、樣本數與感測器數量的嚴謹泛化誤差理論分析。
+mathFormulation:
+  equation: >-
+    \begin{aligned}
+    &\text{Step 1: } (\mu^*, A^*) = \arg\min_{\mu,\, A \in \mathbb{R}^{(N+1)\times K}} \|\boldsymbol{\Phi}(\mu) A - \mathbf{U}\|_{p,p}^p, \quad \boldsymbol{\Phi}(\mu^*) = Q^* R^*, \quad T^* = (R^*)^{-1} \\
+    &\text{Step 2: } \theta^* = \arg\min_{\theta} \|\mathbf{C}(\theta) - R^* A^*\|_{2,2}^2, \qquad \mathcal{O}_{\mathrm{net}}[\mathbf{f}](y) = \boldsymbol{\phi}^\top(y;\mu^*)\,T^*\,\mathbf{c}(\mathbf{f};\theta^*)
+    \end{aligned}
+  explanation: >-
+    將 DeepONet 重新參數化為 $\hat{\boldsymbol{\phi}}(y;\mu,T) = T^\top \boldsymbol{\phi}(y;\mu)$，使內積輸出寫成 $\boldsymbol{\phi}^\top(y;\mu) T \mathbf{c}(\mathbf{f};\theta)$。第一階段以待優化係數矩陣 $A \in \mathbb{R}^{(N+1)\times K}$ 暫代整個 Branch 網路 $\mathbf{C}(\theta)$，針對目標快照矩陣 $\mathbf{U}$ 最小化對 $A$ 為凸的損失；待求得滿秩基底矩陣 $\boldsymbol{\Phi}(\mu^*)$ 後執行 QR 分解 $Q^* R^* = \boldsymbol{\Phi}(\mu^*)$ 並設定 $T^* = (R^*)^{-1}$，相當於在輸出離散點上對 Trunk 基底執行 Gram-Schmidt 正交歸一化。第二階段則將 Branch 訓練簡化為對正交投影係數 $R^* A^*$ 的標準向量回歸問題，可直接套用 Adam 或 Active Neuron Least Squares (ANLS) 高效求解。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - trunk
+    - branch
+    - loss
+  vanillaFormula: >-
+    \min_{\mu,\theta} \|\boldsymbol{\Phi}(\mu)\mathbf{C}(\theta) - \mathbf{U}\|_{p,p}^p
+  variantFormula: >-
+    \hat{\boldsymbol{\phi}}(y;\mu^*,T^*) = (R^*)^{-\top}\boldsymbol{\phi}(y;\mu^*), \quad \min_{\theta}\|\mathbf{C}(\theta) - R^* A^*\|_{2,2}^2
+  blockAnnotations:
+    trunk:
+      changeType: modified
+      title: 獨立預訓練與 QR 正交化重新參數化
+      delta: 在輸出端引入可逆線性變換矩陣 $T$，第一階段搭配係數矩陣 $A$ 獨立學習輸出空間基底，隨後透過 QR 分解設定 $T^* = (R^*)^{-1}$ 實作 Gram-Schmidt 正交歸一化以改善條件數與數值穩定性。
+    branch:
+      changeType: modified
+      title: 解耦式係數回歸訓練（可結合 ANLS）
+      delta: 固定正交化後的 Trunk 基底後，Branch 網路於第二階段僅需擬合明確的目標矩陣 $R^* A^*$，轉化為良態標準回歸任務，且可使用 ANLS 等二階／最小平方法加速收斂。
+    loss:
+      changeType: replaced
+      title: 兩階段分治最佳化目標
+      delta: 將原本高維耦合非凸損失拆解為兩個維度更小、條件數更佳的子問題，避免 Branch 與 Trunk 梯度互相干擾所造成的訓練停滯。
+  deeponetContrast: null
+theoryGuarantees: >-
+  論文建立了完整的最佳化與泛化理論：定理 3.4 證明當 Branch 具備足夠插值能力時，兩階段訓練之最優解與原始聯合訓練之全域最小損失完全等價（$\mathcal{L}(\mu^*,T^*,\theta^*) = \min_{\mu,\theta}\mathcal{L}(\{\mu,\theta\})$）；定理 3.5 與 3.6 進一步證明當基底維度 $N \ge \operatorname{rank}(\mathbf{U})$ 且過參數化時可達零訓練誤差。於第 4 節定理 4.10（主泛化定理）中，作者將無窮維空間填充論證結合最小平方回歸理論，推導出以訓練樣本數 $K$、基底寬度 $N$、輸入感測數 $m_x$ 與輸出感測數 $m_y$ 表示的期望泛化誤差上界：$\mathbb{E}[\mathcal{E}_{\mathrm{gen}}^2(\tilde{\mathcal{O}}_{\mathrm{net}}[\mathbf{f}])] \lesssim C(m_y, r_t) N^{-r_{\mathcal{G},\mathcal{X},\mu^*}} + K^{-\alpha} + m_x^{-s} + m_y^{-r_t}$。
+benchmarks:
+  - pde: 2D Nonlinear Darcy Flow — Forward Problem (α(p) = κp, κ ∈ [1, 1000])
+    metric: Average smallest training loss (5 independent runs)
+    result: "2.11 × 10^-7 (2ST) vs 1.84 × 10^-5 (VAN)"
+    source: "arXiv:2309.01020 / SISC 2024, Section 5.1"
+    notes: "單次最佳訓練損失 2.33 × 10^-7（2ST）對比 2.08 × 10^-5（VAN）；第二階段採 QR 正交化時 Branch 損失達 10^-9，且 100 個測試樣本之絕對誤差較 VAN 降低至少 1 個數量級並緊貼條件最優誤差；移除 QR（2STw/oQR）則誤差明顯惡化且不穩定。"
+  - pde: 2D Heterogeneous Darcy Flow — Inverse Problem (discontinuous κ on disk)
+    metric: Average relative l2 test error (100 test cases)
+    result: "4.14 × 10^-4 (2ST + ANLS) vs 1.48 × 10^-1 (VAN)"
+    source: "arXiv:2309.01020 / SISC 2024, Section 5.2"
+    notes: "測試誤差較聯合訓練降低約 357 倍；Trunk 損失收斂至 10^-6（VAN 停滯於 10^-1），第二階段使用 ANLS 僅 100 步即達 1.02 × 10^-5。"
+  - pde: 2D Nonlinear Darcy Flow — Multiple Inputs (f, κ, g) ↦ p
+    metric: Average relative l2 test error (10,000 test samples)
+    result: "2.9 × 10^-4 (2ST) vs 2.5 × 10^-3 (VAN)"
+    source: "arXiv:2309.01020 / SISC 2024, Section 5.3"
+    notes: "在完全相同的網路架構、資料與初始化條件下，誤差降低約 8.6 倍；Trunk 損失達 10^-7（VAN 停滯於 10^-4），Branch 損失達 10^-6。"
+limitations:
+  - 第一階段係數矩陣 $A$ 的尺寸為 $(N+1) \times K$，當訓練樣本數 $K$ 極大且超出 Branch 參數量 $|\theta|$ 時，第一階段的記憶體與最佳化維度可能反而不具優勢。
+  - 理論與實作要求輸出快照在同一組輸出查詢點 $\{y_j\}_{j=1}^{m_y}$ 上排列成矩陣 $\mathbf{U}$ 以執行 QR 分解，若每個訓練樣本的輸出感測位置完全不重疊（非結構化離散），則無法直接建構矩陣 $\boldsymbol{\Phi}(\mu)$ 並正交化。
+  - 本質仍屬於線性基底展開架構，雖徹底改善訓練與基底條件數，但未能突破低秩線性重建在移動不連續問題上的 Kolmogorov $n$-width 下界。
+extensions:
+  - 結合 SVD（而非僅 QR）進行基底截斷與正交化，已被後續工作（如 Kontolati et al. 2024 Table 2）證實可進一步將測試誤差由 QR 的 $2.12 \times 10^{-4}$ 降至 $7.1 \times 10^{-5}$。
+  - 將兩階段訓練與物理資訊損失（Physics-Informed DeepONet）或動態增量資料更新（僅擴增係數矩陣 $A$ 的行數）結合，提升大型 PDE 代理模型之訓練穩定性。
+matrixAttributes:
+  inputRepresentation: Fixed sensor evaluations (branch) + continuous coordinates (QR-orthonormalized trunk)
+  discretizationInvariant: Query-only
+  complexGeometry: Native
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: "Step 1: O(m_y N^2) QR + trunk opt; Step 2: O(K N) regression"
+  primaryPdes:
+    - Nonlinear Darcy flow (forward)
+    - Heterogeneous Darcy flow (inverse)
+    - Multi-input nonlinear Darcy flow
+pdeDemoIds:
+  - antiderivative_1d

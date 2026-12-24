@@ -1,0 +1,106 @@
+id: wang2022improved
+shortName: "Modified DeepONet"
+title: "Improved architectures and training algorithms for deep operator networks"
+authors:
+  - "Sifan Wang"
+  - "Hanwen Wang"
+  - "Paris Perdikaris"
+year: 2022
+venue: "Journal of Scientific Computing"
+track: foundation-theory
+tags:
+  - modified-deeponet
+  - ntk-weighting
+  - gradient-flow
+  - physics-informed
+  - gated-architecture
+links:
+  arxiv: "https://arxiv.org/abs/2110.01654"
+  doi: "https://doi.org/10.1007/s10915-022-01881-0"
+  code: "https://github.com/PredictiveIntelligenceLab/ImprovedDeepONets"
+  project: null
+bibtex: |
+  @article{wang2022improved,
+    title={Improved architectures and training algorithms for deep operator networks},
+    author={Wang, Sifan and Wang, Hanwen and Perdikaris, Paris},
+    journal={Journal of Scientific Computing},
+    volume={92},
+    number={2},
+    pages={35},
+    year={2022},
+    publisher={Springer},
+    doi={10.1007/s10915-022-01881-0}
+  }
+summary: "透過神經切線核（NTK）理論剖析 DeepONet 的訓練病態，提出結合雙編碼器隱藏層門控耦合的 Modified DeepONet 架構與 NTK 自適應樣本權重演算法，在多項無監督物理資訊算子基準上將預測誤差大幅降低 10–50 倍。"
+problemBackground: |
+  在訓練資料驅動或物理資訊 DeepONet（PI-DeepONet）時，研究者發現兩個關鍵瓶頸：（1）從 NTK 動態分析可見，標準梯度下降偏向優先擬合振幅較大的輸出函數樣本，且邊界/初始條件損失與 PDE 殘差損失的梯度量級嚴重失衡；（2）傳統 DeepONet 的 Branch Net 與 Trunk Net 在最後一層內積之前完全獨立前向傳播，缺乏跨分支特徵互動，深層 MLP 易遭遇梯度消失與表達能力受限，導致對流、低黏滯 Burgers 與 2D Stokes 等多尺度問題完全難以收斂。
+mathFormulation:
+  equation: "\\mathbf{H}_u^{(l+1)} = (1 - \\mathbf{Z}_u^{(l)}) \\odot \\mathbf{U} + \\mathbf{Z}_u^{(l)} \\odot \\mathbf{V}, \\quad \\mathbf{H}_y^{(l+1)} = (1 - \\mathbf{Z}_y^{(l)}) \\odot \\mathbf{U} + \\mathbf{Z}_y^{(l)} \\odot \\mathbf{V}, \\quad \\lambda_k = \\left(\\frac{\\|\\mathbf{H}\\|_\\infty}{\\mathrm{diag}(\\mathbf{H}_{kk})}\\right)^\\alpha"
+  explanation: "Modified DeepONet 先透過兩個獨立編碼器 U = φ(W_u u + b_u) 與 V = φ(W_y y + b_y) 將輸入函數與查詢座標嵌入高維特徵空間；隨後於 Branch 與 Trunk 的每一隱藏層 l = 1, …, L−1，以門控線性組合 (1 − Z^(l)) ⊙ U + Z^(l) ⊙ V 讓兩個子網路逐層交換資訊並強化非線性乘法表達，最終仍以末層特徵內積 ⟨H_u^(L), H_y^(L)⟩ 輸出。訓練端則依據完全解耦損失之 NTK 對角元素動態更新各樣本與物理殘差權重 λ_k，以平衡反向傳播梯度尺度。"
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - branch
+    - trunk
+  vanillaFormula: "\\mathbf{H}_u^{(l+1)} = \\phi(\\mathbf{W}_u^{(l)}\\mathbf{H}_u^{(l)} + \\mathbf{b}_u^{(l)}), \\quad \\mathbf{H}_y^{(l+1)} = \\phi(\\mathbf{W}_y^{(l)}\\mathbf{H}_y^{(l)} + \\mathbf{b}_y^{(l)}), \\quad \\mathcal{G}_\\theta(u)(y) = \\langle \\mathbf{H}_u^{(L)}, \\mathbf{H}_y^{(L)} \\rangle"
+  variantFormula: "\\mathbf{H}_u^{(l+1)} = (1 - \\mathbf{Z}_u^{(l)}) \\odot \\mathbf{U} + \\mathbf{Z}_u^{(l)} \\odot \\mathbf{V}, \\quad \\mathbf{H}_y^{(l+1)} = (1 - \\mathbf{Z}_y^{(l)}) \\odot \\mathbf{U} + \\mathbf{Z}_y^{(l)} \\odot \\mathbf{V}, \\quad \\mathcal{G}_\\theta(u)(y) = \\langle \\mathbf{H}_u^{(L)}, \\mathbf{H}_y^{(L)} \\rangle"
+  blockAnnotations:
+    branch:
+      changeType: modified
+      title: "Branch 雙編碼器門控隱藏層"
+      delta: "新增輸入函數編碼器 U，並在 Branch 每一隱藏層以 (1 - Z_u^(l)) ⊙ U + Z_u^(l) ⊙ V 融入座標編碼 V，緩解深層梯度消失並提升非線性互動。"
+    trunk:
+      changeType: modified
+      title: "Trunk 跨分支特徵融合隱藏層"
+      delta: "新增查詢座標編碼器 V，並在 Trunk 每一隱藏層同樣以 (1 - Z_y^(l)) ⊙ U + Z_y^(l) ⊙ V 注入輸入函數編碼 U，打破原本直到末層內積前零互動的瓶頸。"
+  deeponetContrast: null
+theoryGuarantees: |
+  在無限寬度 NTK 理論框架下，推導出 DeepONet 與 PI-DeepONet 訓練殘差的連續時間梯度流微分方程，證明總 NTK 矩陣特徵值決定各樣本與各物理約束項的收斂速率；並揭示無加權訓練會天然偏向大振幅函數（magnitude bias）。透過依據局部 NTK 對角項進行權重縮放 λ_k = (‖H‖_∞ / diag(H_kk))^α，可使各樣本之收斂速率趨於一致。
+benchmarks:
+  - pde: "1D Linear Advection Equation (Parametric IC, PI-DeepONet)"
+    metric: "Mean Relative L2 Error"
+    result: "0.95% ± 0.23% (vs Vanilla MLP 6.39% ± 1.76%)"
+    source: "Table 4, arXiv:2110.01654"
+    notes: "採用 Modified DeepONet 搭配局部 NTK 權重（α=1/2）；無權重時 Modified DeepONet 亦由 6.39% 降至 1.78% ± 0.42%。"
+  - pde: "1D Viscous Burgers' Equation (ν = 10⁻³, PI-DeepONet)"
+    metric: "Mean Relative L2 Error"
+    result: "3.69% ± 3.63% (vs Vanilla MLP 26.91% ± 12.26%)"
+    source: "Table 5, arXiv:2110.01654"
+    notes: "無配對內部標註資料之純物理殘差訓練；Modified DeepONet + NTK（α=1/2）誤差約為原始架構的 1/7。"
+  - pde: "1D Viscous Burgers' Equation (Multi-Viscosity ν = 10⁻², 10⁻³, 10⁻⁴)"
+    metric: "Mean Relative L2 Error"
+    result: "1.03% ± 1.35% (ν=10⁻²), 3.69% ± 3.63% (ν=10⁻³), 7.95% ± 5.29% (ν=10⁻⁴)"
+    source: "Table 6, arXiv:2110.01654"
+    notes: "對照組 Plain PI-DeepONet 分別為 3.48% ± 3.79%、26.91% ± 12.26% 與 29.21% ± 12.38%，在低黏滯陡峭梯度的穩定性顯著提升。"
+  - pde: "2D Parametric Stokes Flow (Lid-Driven Cavity, PI-DeepONet)"
+    metric: "Mean Relative L2 Error (u, v, p)"
+    result: "1.69% ± 0.34% (u), 6.05% ± 1.31% (v), 3.83% ± 1.89% (p)"
+    source: "Table 7, arXiv:2110.01654"
+    notes: "採用 Modified DeepONet + NTK（α=1）；對照組無權重 Vanilla MLP PI-DeepONet 完全失敗（u: 73.53%, v: 93.17%, p: 100.00%）。"
+limitations:
+  - "因為每一隱藏層都將編碼器 U(u) 與 V(y) 進行逐元素耦合，推論與訓練時 Branch 與 Trunk 不再完全分離，犧牲了 Vanilla DeepONet 針對同一輸入 u 快速批次查詢多組座標 y 的部分計算優勢。"
+  - "逐樣本 NTK 矩陣對角項估算需額外計算反向傳播梯度，相較純 MLP 訓練時間顯著增加（Appendix Table 4）。"
+  - "仍依賴固定輸入感測點，並未解決複雜非結構化幾何上的輸入編碼問題。"
+extensions:
+  - "Long-Time Integration PI-DeepONet（Wang & Perdikaris, 2023）：將 Modified DeepONet 作為時間推進器用於長時程演化 PDE。"
+  - "Random Weight Factorization（Wang et al., 2022）：進一步改善深層連續表徵與算子網路的最佳化地貌。"
+  - "後續眾多變體（如 Geom-DeepONet、Variational DeepONet）皆將 Modified DeepONet 的雙編碼器門控結構作為標準預設骨幹。"
+matrixAttributes:
+  inputRepresentation: "Fixed sensors u(x₁), …, u(xₘ)"
+  discretizationInvariant: "Query-only"
+  complexGeometry: "Moderate"
+  physicsInformed: true
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "Low / Zero interior"
+  complexity: "O(N_c · L · AD_cost + NTK_update)"
+  primaryPdes:
+    - "Advection"
+    - "Burgers"
+    - "Stokes"
+    - "Antiderivative"
+pdeDemoIds:
+  - advection_1d
+  - burgers_1d

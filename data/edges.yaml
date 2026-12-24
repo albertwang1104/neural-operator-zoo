@@ -1,0 +1,212 @@
+edges:
+  # ── 1. Theory & Foundations Backbone ───────────────────────────────────────
+  - source: chen1995universal
+    target: lu2021deeponet
+    relation: extends
+    label: 將單隱層算子通用逼近定理推廣至深度 Branch–Trunk 網路（DeepONet）
+  - source: lu2021deeponet
+    target: lanthaler2022error
+    relation: extends
+    label: 建立 DeepONet 無窮維逼近誤差分解與 Kolmogorov n-width 下界理論
+  - source: lu2021deeponet
+    target: deng2022approximation
+    relation: extends
+    label: 推導 DeepONet 於對流–擴散方程之定量收斂逼近率
+  - source: lu2021deeponet
+    target: wang2022improved
+    relation: extends
+    label: 於 Branch–Trunk 隱層引入特徵交互融合與梯度平衡權重
+  - source: lu2021deeponet
+    target: kovachki2023neural
+    relation: contrasts_with
+    label: 於統一神經算子理論框架中對比 DeepONet 與積分核神經算子
+
+  # ── 2. Physics-Informed & Weak Form Lineage ────────────────────────────────
+  - source: lu2021deeponet
+    target: wang2021pideeponet
+    relation: adds_physics
+    label: 透過 Trunk 自動微分引入強形式 PDE 物理殘差正則化
+  - source: wang2021pideeponet
+    target: wang2022improved
+    relation: extends
+    label: 以改良交互架構與 NTK 自適應權重改善 PI-DeepONet 梯度病態
+  - source: lu2021deeponet
+    target: cai2021deepmmnet
+    relation: adds_physics
+    label: 串接預訓練 DeepONet 模組並以物理殘差耦合多物理場
+  - source: wang2021pideeponet
+    target: goswami2022variational
+    relation: adds_physics
+    label: 以最小位能變分能量泛函取代強形式高階導數 PDE 殘差
+  - source: goswami2022variational
+    target: patel2024varmion
+    relation: adds_physics
+    label: 將弱變分 Galerkin 有限元離散結構直接內嵌為擬態網路拓撲
+  - source: jin2022mionet
+    target: patel2024varmion
+    relation: contrasts_with
+    label: 以弱形式逆剛度矩陣乘加取代 MIONet Hadamard 乘積，嚴格保持線性疊加性
+  - source: wang2021pideeponet
+    target: mandl2025separable
+    relation: replaces_trunk
+    label: 以低秩可分離一維 Trunk 搭配前向自動微分突破高維配點瓶頸
+
+  # ── 3. Basis Expressivity & n-Width Breakthroughs ──────────────────────────
+  - source: lu2021deeponet
+    target: lu2022comprehensive
+    relation: replaces_trunk
+    label: 以訓練資料 POD 正交主模態取代可學習 Trunk 網路並與 FNO 公平比較
+  - source: li2021fno
+    target: lu2022comprehensive
+    relation: contrasts_with
+    label: 於 16 項遵循 FAIR 原則之基準任務系統對比 FNO 與 DeepONet 家族
+  - source: lu2022comprehensive
+    target: lee2024twostep
+    relation: replaces_trunk
+    label: 先訓練並以 QR 正交化 Trunk 基底再解線性回歸，擺脫固定 POD 與聯合非凸最佳化
+  - source: lanthaler2022error
+    target: hadorn2022shift
+    relation: overcomes_nwidth
+    label: 以輸入相依座標平移與縮放動態調變 Trunk，克服不連續輸出的線性 n-width 限制
+  - source: lu2021deeponet
+    target: hadorn2022shift
+    relation: replaces_trunk
+    label: 引入分支驅動座標變換模組將標準 DeepONet 擴展至激波與不連續場
+  - source: lanthaler2022error
+    target: seidman2022nomad
+    relation: overcomes_nwidth
+    label: 以非線性流形解碼器取代線性內積，理論與實證突破 Kolmogorov n-width 下界
+  - source: seidman2022nomad
+    target: kontolati2024latent
+    relation: overcomes_nwidth
+    label: 結合多層非線性自編碼器於低維壓縮潛在空間進行高維多尺度算子學習
+  - source: lu2021deeponet
+    target: zhang2023belnet
+    relation: generalizes
+    label: 以無網格自適應感測器基底與可變位置編碼解除固定感測點限制
+
+  # ── 4. Multi-Input, Multi-Fidelity & Uncertainty Quantification ────────────
+  - source: chen1995universal
+    target: jin2022mionet
+    relation: generalizes
+    label: 將單一 Banach 空間算子通用逼近定理推廣至多空間張量積乘積空間
+  - source: lu2021deeponet
+    target: jin2022mionet
+    relation: generalizes
+    label: 擴展為多獨立 Branch 網路與哈達瑪積融合，處理多輸入函數算子
+  - source: lu2021deeponet
+    target: howard2023multifidelity
+    relation: extends
+    label: 串聯低保真與線性／非線性殘差子網路實現資料與物理多保真融合
+  - source: wang2021pideeponet
+    target: howard2023multifidelity
+    relation: adds_physics
+    label: 支援於多保真殘差架構中疊加物理殘差損失以降低高保真模擬成本
+  - source: lu2021deeponet
+    target: lin2023bdeeponet
+    relation: extends
+    label: 以加速副本交換隨機梯度朗之萬動力學（m-reSGLD）賦予 DeepONet 貝氏 UQ 能力
+  - source: lu2021deeponet
+    target: pickering2022extreme
+    relation: extends
+    label: 結合集成 DeepONet 不確定度與貝氏實驗設計主動探索極端事件尾部機率
+  - source: lu2021deeponet
+    target: goswami2022transfer
+    relation: extends
+    label: 凍結預訓練特徵並微調高層權重，實現條件分佈偏移下之跨幾何與跨物理遷移
+
+  # ── 5. Geometry-Aware & Hybrid Architectures ───────────────────────────────
+  - source: lu2021deeponet
+    target: kissas2022loca
+    relation: replaces_trunk
+    label: 以核耦合注意力（KCA）取代獨立 Trunk 基底以捕捉跨空間位置相關性
+  - source: kissas2022loca
+    target: seidman2022nomad
+    relation: contrasts_with
+    label: 指出 LOCA 仍屬線性輸出解碼範式並以非線性流形解碼突破其表現極限
+  - source: lu2021deeponet
+    target: zhu2023fourierdeeponet
+    relation: hybrids_with
+    label: 結合 DeepONet 多輸入編碼與 FNO 頻域卷積解碼求解全波形反演
+  - source: li2021fno
+    target: zhu2023fourierdeeponet
+    relation: hybrids_with
+    label: 引入 U-FNO 傅立葉頻域層作為解碼主幹以捕捉多尺度地震波場
+  - source: lu2021deeponet
+    target: sun2023deepgraphonet
+    relation: hybrids_with
+    label: 將訊息傳遞 GNN 嵌入 Branch 網路以處理非結構化圖拓撲動態系統
+  - source: li2020gno
+    target: sun2023deepgraphonet
+    relation: hybrids_with
+    label: 借鏡圖神經算子於非結構化節點拓撲之訊息傳遞機制結合連續時間查詢
+  - source: wang2022improved
+    target: he2024geomdeeponet
+    relation: hybrids_with
+    label: 承襲中層逐元素特徵融合並於 Trunk 引入 SDF 與 SIREN 編碼三維參數化幾何
+  - source: jin2022mionet
+    target: diab2024udeeponet
+    relation: hybrids_with
+    label: 採用多分支 2D U-Net 編碼異質空間場與注入參數並結合時間 Trunk 取代高昂 3D 卷積
+
+  # ── 6. Operator Baselines & Foundation Models ──────────────────────────────
+  - source: li2020gno
+    target: li2021fno
+    relation: extends
+    label: 將圖域局部核積分改寫為傅立葉頻域全域乘法，實現準線性 O(N log N) 複雜度
+  - source: li2020gno
+    target: kovachki2023neural
+    relation: generalizes
+    label: 將圖核網路形式化為一般迭代積分核神經算子理論框架
+  - source: li2021fno
+    target: kovachki2023neural
+    relation: generalizes
+    label: 納入傅立葉神經算子為積分核參數化特例並完備無窮維逼近理論
+  - source: li2021fno
+    target: raonic2023cno
+    relation: contrasts_with
+    label: 於帶限函數空間中以抗混疊卷積與 U-Net 結構取代全域 FFT 濾波
+  - source: lu2021deeponet
+    target: li2023oformer
+    relation: contrasts_with
+    label: 以交叉注意力解碼取代固定 Branch–Trunk 內積，實現離散不變查詢解碼
+  - source: li2021fno
+    target: li2023oformer
+    relation: contrasts_with
+    label: 以線性注意力編碼器取代規則網格 FFT，將算子學習拓展至一般非結構化網格
+  - source: li2023oformer
+    target: hao2023gnot
+    relation: extends
+    label: 引入異質正規化注意力（HNA）與幾何門控 MoE 支援多輸入函數與多尺度場
+  - source: jin2022mionet
+    target: hao2023gnot
+    relation: contrasts_with
+    label: 以異質交叉注意力取代多 Branch 張量積，統一處理不規則網格上的多輸入函數
+  - source: hao2023gnot
+    target: wu2024transolver
+    relation: extends
+    label: 以可學習物理狀態切片注意力（Physics-Attention）壓縮大型工業網格複雜度
+  - source: li2023oformer
+    target: yang2023icon
+    relation: foundation_evolution
+    label: 將算子 Transformer 推展至無需更新權重之少樣本情境式算子基礎模型（ICON）
+  - source: lu2021deeponet
+    target: yang2023icon
+    relation: foundation_evolution
+    label: 從單任務 DeepONet 算子擬合躍升為跨多物理算子的統一情境提示學習範式
+  - source: yang2023icon
+    target: liu2024prose
+    relation: foundation_evolution
+    label: 結合符號方程樹與數值軌跡實現多模態算子預測與方程符號反演
+  - source: li2021fno
+    target: hao2024dpot
+    relation: foundation_evolution
+    label: 以傅立葉注意力混合器結合自迴歸去噪預訓練擴展至十億參數級多 PDE 基礎模型
+  - source: hao2023gnot
+    target: hao2024dpot
+    relation: foundation_evolution
+    label: 從單任務 GNOT 算子轉換器演進為大規模多資料集自迴歸去噪預訓練基礎模型
+  - source: raonic2023cno
+    target: herde2024poseidon
+    relation: foundation_evolution
+    label: 承襲 CNO 多尺度連續算子設計並融合 SwinV2 視窗注意力與時間調節建構 PDE 基礎模型

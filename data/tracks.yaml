@@ -1,0 +1,37 @@
+tracks:
+  - id: foundation-theory
+    titleZh: 理論與基礎架構
+    titleEn: Theory & Foundations
+    color: "#2B5B84"
+    darkColor: "#7CB4E8"
+    description: 涵蓋非線性算子通用逼近定理（Chen & Chen 1995）、標準 DeepONet 與改良殘差架構、無窮維誤差界估計、對流擴散逼近率與統一神經算子理論框架。
+  - id: physics-weak
+    titleZh: 物理資訊與弱形式
+    titleEn: Physics-Informed & Weak Form
+    color: "#2E6F5E"
+    darkColor: "#6AD0B4"
+    description: 將強形式 PDE 物理殘差、最小位能變分能量泛函、Galerkin 有限元弱變分擬態結構、多物理場耦合求解與高維可分離自動微分引入 DeepONet。
+  - id: basis-nwidth
+    titleZh: 基底表達與 n-width 突破
+    titleEn: Basis Expressivity & n-Width
+    color: "#9C4A2D"
+    darkColor: "#F09673"
+    description: 剖析線性 Trunk 解碼器的 Kolmogorov n-width 瓶頸，匯整 POD 正交基底、兩階段 QR 分治訓練、座標平移變換、非線性流形解碼（NOMAD）、潛在空間壓縮與無網格自適應基底（BelNet）。
+  - id: multi-uq
+    titleZh: 多輸入、多保真與 UQ
+    titleEn: Multi-Input, Multi-Fidelity & UQ
+    color: "#6D4C91"
+    darkColor: "#B99CE0"
+    description: 拓展算子學習至多 Banach 空間乘積輸入（MIONet）、複合多保真資料融合、貝氏副本交換 SGLD 不確定度量化、極端事件主動學習與條件偏移跨任務遷移。
+  - id: geometry-hybrid
+    titleZh: 幾何適應與混合架構
+    titleEn: Geometry-Aware & Hybrids
+    color: "#9E6B1E"
+    darkColor: "#EAB866"
+    description: 融合符號距離函數與點雲隱式表示、傅立葉頻域卷積解碼、2D U-Net 空間分支、訊息傳遞圖神經網路與核耦合注意力，攻克複雜三維幾何與多尺度異質場。
+  - id: operator-baselines
+    titleZh: 算子學習對照與基礎模型
+    titleEn: Operator Baselines & Foundation Models
+    color: "#4A5568"
+    darkColor: "#A0AEC0"
+    description: 收錄與 DeepONet 平行演進的核心算子家族（GNO、FNO、CNO）、算子 Transformer（OFormer、GNOT、Transolver）與多 PDE 預訓練基礎模型（ICON、PROSE、DPOT、Poseidon）。

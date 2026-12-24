@@ -1,0 +1,152 @@
+id: goswami2022transfer
+shortName: TL-DeepONet
+title: "Deep transfer operator learning for partial differential equations under conditional shift"
+authors:
+  - Somdatta Goswami
+  - Katiana Kontolati
+  - Michael D. Shields
+  - George Em Karniadakis
+year: 2022
+venue: "Nature Machine Intelligence, 4(12), 1155–1164"
+track: multi-uq
+tags:
+  - transfer-learning
+  - conditional-shift
+  - rkhs
+  - ceod-loss
+  - few-shot
+  - geometry-transfer
+  - uncertainty-quantification
+links:
+  arxiv: "https://arxiv.org/abs/2204.09810"
+  doi: "https://doi.org/10.1038/s42256-022-00569-2"
+  code: "https://github.com/katiana22/TL-DeepONet"
+  project: null
+bibtex: |
+  @article{goswami2022transfer,
+    title={Deep transfer operator learning for partial differential equations under conditional shift},
+    author={Goswami, Somdatta and Kontolati, Katiana and Shields, Michael D. and Karniadakis, George Em},
+    journal={Nature Machine Intelligence},
+    volume={4},
+    number={12},
+    pages={1155--1164},
+    year={2022},
+    publisher={Nature Publishing Group},
+    doi={10.1038/s42256-022-00569-2}
+  }
+summary: >
+  TL-DeepONet 提出一套針對「條件分佈偏移（conditional shift）」情境的深度遷移算子學習框架，使預訓練於來源 PDE 任務的
+  DeepONet 能在幾何域形狀、材料特性、非線性動力學或邊界條件發生劇烈變化時，僅憑極少量目標域標註資料快速完成遷移。
+  該方法凍結來源模型前端的域不變特徵層並僅微調任務特定全連接層，同時引入再生核希爾伯特空間（RKHS）中的條件嵌入算子差異
+  （CEOD）與相對 $L_2$ 監督誤差組成之對抗式混合損失，利用無標註目標樣本對齊條件分佈，將訓練時間縮短一個數量級以上並大幅壓低小樣本誤差。
+problemBackground: >
+  儘管 DeepONet 能加速 PDE 求解與不確定度傳播（UQ），為每一個新幾何域（如含不同裂縫缺口的結構）、新物理參數或新動力學體制
+  （如從阻尼振盪切換至週期極限環）從頭收集數千筆高保真數值模擬並重新訓練代理模型，在工程上極不切實際。
+  此類物理遷移問題往往呈現「條件偏移」——亦即輸入分佈相同或相似，但輸入至解的條件分佈 $P(Y \mid X)$ 發生顯著變化。
+  傳統僅使用少量目標標註資料進行單純權重微調（vanilla fine-tuning）的作法，在高偏移情境下容易嚴重過擬合且無法捕捉目標域的全域條件統計結構。
+mathFormulation:
+  equation: >
+    \begin{aligned}
+    \mathcal{L}(\theta^T) &= \lambda_1 \frac{\|f_T(\mathbf{x}^{tL}) - \mathbf{y}^{tL}\|_2}{\|\mathbf{y}^{tL}\|_2} + \lambda_2 \left\|\hat{\mathcal{C}}_{Y_{tL} \mid X_{tL}} - \hat{\mathcal{C}}_{Y_{tU} \mid X_{tU}}\right\|_{HS}^2 \\
+    \hat{\mathcal{C}}_{Y \mid X} &= \Phi(\mathbf{K} + \lambda N \mathbf{I})^{-1}\Upsilon^\top
+    \end{aligned}
+  explanation: >
+    給定已於來源域 $\mathcal{D}_s$ 訓練完成之 DeepONet 參數 $\theta^{S*}$，TL-DeepONet 複製相同架構並凍結域不變前端層，
+    僅微調 Branch Net 的全連接層 $\{f_{b_1}^l, \dots, f_{b_m}^l\}$ 與 Trunk Net 的最後一層 $f_t^l$（待更新參數為 $\theta^T$）。
+    為克服條件分佈偏移，目標域同時利用極少量標註資料 $\mathcal{D}_t^L = \{(\mathbf{x}_{b_1,i}^{tL}, \mathbf{y}_i^{tL})\}_{i=1}^{N_t}$
+    與大量無標註輸入預測對 $\mathcal{D}_t^U = \{(\mathbf{x}_{b_1,i}^{tU}, f_T(\mathbf{x}_i^{tU}))\}_{i=1}^{N_u}$（其中 $\mathbf{x}_{b_1}$
+    為 Branch 首層全連接輸出特徵），在再生核希爾伯特空間（RKHS）中透過高斯核格拉姆矩陣 $\mathbf{K}$ 計算經驗條件嵌入算子
+    $\hat{\mathcal{C}}_{Y \mid X}$，並以 Hilbert–Schmidt 範數平方度量條件嵌入算子差異（CEOD）
+    $D_{\text{CEOD}} = \|\hat{\mathcal{C}}_{Y_{tL}|X_{tL}} - \hat{\mathcal{C}}_{Y_{tU}|X_{tU}}\|_{HS}^2$。
+    微調期間採最小–最大更新：對網路參數 $\theta^T$ 最小化混合損失 $\mathcal{L}(\theta^T)$，同時對可訓練權重 $\lambda_2$（初始化為 10，
+    $\lambda_1 = 1$）極大化損失，以漸進強化條件分佈對齊。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - branch
+    - trunk
+    - loss
+    - geometry
+  vanillaFormula: >
+    \mathcal{L}(\theta) = \frac{\|f_\theta(\mathbf{x}) - \mathbf{y}\|_2}{\|\mathbf{y}\|_2} \quad (\text{train all parameters from scratch})
+  variantFormula: >
+    \min_{\theta^T_{\text{task}}} \max_{\lambda_2} \left( \lambda_1 \frac{\|f_T(\mathbf{x}^{tL}) - \mathbf{y}^{tL}\|_2}{\|\mathbf{y}^{tL}\|_2} + \lambda_2 \left\|\hat{\mathcal{C}}_{Y_{tL}\mid X_{tL}} - \hat{\mathcal{C}}_{Y_{tU}\mid X_{tU}}\right\|_{HS}^2 \right)
+  blockAnnotations:
+    branch:
+      changeType: modified
+      title: 來源權重遷移＋卷積層凍結＋全連接層微調
+      delta: >
+        完整載入來源域預訓練權重 $\theta^{S*}$ 作為初始化，凍結 Branch CNN 前端萃取通用特徵的卷積層，
+        僅微調任務特定全連接層 $\{f_{b_1}^l, \dots, f_{b_m}^l\}$，並抽取首層全連接特徵 $\mathbf{x}_{b_1}$ 作為 CEOD 條件對齊之表徵輸入。
+    trunk:
+      changeType: modified
+      title: 凍結基底表徵＋僅微調末端輸出層
+      delta: >
+        保留來源域 Trunk Net 已學得的空間／時空基底網路參數並凍結除最後一層外的所有隱藏層，
+        僅微調最後一層 $f_t^l$ 以極少參數量重新組合基底適應新幾何域或新演化行為，避免稀少樣本過擬合。
+    loss:
+      changeType: modified
+      title: 混合相對 L2＋對抗式 RKHS 條件嵌入算子差異（CEOD）損失
+      delta: >
+        在監督相對 $L_2$ 損失之上引入 CEOD 條件分佈統計距離項，並於反向傳播時對權重 $\lambda_2$ 執行極大化更新；
+        消融實驗（Table 3）證實移除 $\mathcal{L}_{\text{CEOD}}$ 會使 TL3 在 $N_t=5$ 時誤差從 $12.28\%$ 暴增至 $66.27\%$。
+    geometry:
+      changeType: modified
+      title: 跨幾何拓樸與缺口域遷移能力
+      delta: >
+        透過條件嵌入對齊與共享底層空間表徵，使預訓練於規則方形域的算子得以用 $N_t = 5\text{–}250$ 筆稀少標註樣本，
+        高效遷移至等邊三角形、直角三角形、含單一垂直凹槽三角形與雙水平凹槽方形域等異質複雜幾何。
+  deeponetContrast: null
+theoryGuarantees: >
+  方法植基於 Song et al. (2009, 2013) 的希爾伯特空間條件均值嵌入算子理論與 Liu et al. (2021) 的條件嵌入算子差異（CEOD）。
+  當核函數對應之 RKHS 具特徵性（characteristic kernel，如高斯核）時，條件嵌入算子 $\mathcal{C}_{Y|X} = \mathcal{C}_{YX}\mathcal{C}_{XX}^{-1}$
+  唯一表徵條件機率分佈 $P(Y \mid X)$，故最小化經驗估計量間之 Hilbert–Schmidt 範數距離可保證無標註預測分佈在全局統計意義上
+  收斂至真實目標條件分佈；論文亦建議在大型資料集上可透過不完全 Cholesky 分解進行低秩格拉姆矩陣近似以控管計算複雜度。
+benchmarks:
+  - pde: "2D Darcy Flow Geometry Transfer (TL1: Square->Equilateral Triangle; TL2: ->Right Triangle; TL3: ->Notched Triangle; TL4: 1-Notch->2-Notch Square)"
+    metric: "Relative L2 error (%) & training time (s) at N_t=250 (and N_t=5)"
+    result: "N_t=250: TL1 3.74±0.07% (531s) vs. scratch 9.50±0.10%; TL2 3.46±0.27% (528s) vs. 8.32±0.09%; TL3 4.92±0.15% (586s) vs. 11.75±0.22% (w/o CEOD: 26.45±0.17%); TL4 3.34±0.09% (305s) vs. 9.22±0.04%"
+    source: "Tables 1, 2 & 3, arXiv:2204.09810"
+    notes: "極端少樣本 N_t=5 時，TL-DeepONet 誤差為 10.46%–12.28%（10–83 秒），大幅勝過從頭訓練的 25.53%–51.70%；消融實驗（Table 3）顯示 TL3 缺乏 CEOD 損失時 N_t=5 誤差高達 66.27%。"
+  - pde: "2D Nonlinear Elasticity Transfer (TL5: material/geometry shift, 2D displacement u(x), v(x))"
+    metric: "Relative L2 error (%) for (u, v) & training time (s)"
+    result: "N_t=5: TL-DeepONet (8.17±0.05%, 11.31±1.36%, 53s) vs. scratch (198.36±34.4%, 296.0±45.90%, 5980s); N_t=250: TL (3.56±0.05%, 4.33±0.05%, 515s) vs. scratch (5.98±0.05%, 7.16±0.86%, 8997s)"
+    source: "Table 4, arXiv:2204.09810"
+    notes: "在 N_t=5 條件下誤差降低超過 20 倍且訓練加速逾 110 倍；在強非線性載荷偏移 TL6（Table 5）中 N_t=20 時亦達 (17.30%, 23.90%, 148s) 對比從頭訓練 (131.36%, 149.66%, 9368s)。"
+  - pde: "2D Brusselator Reaction-Diffusion Dynamics Transfer (TL7: damped->overdamped; TL8: damped->periodic limit cycle)"
+    metric: "Relative L2 error (%) & training time (s); UQ moment L2 error vs. MCS"
+    result: "N_t=50: TL7 2.41±0.02% (188s) vs. scratch 26.22±0.42% (1251s); N_t=250: TL7 2.02±0.04% (229s) vs. 7.46±0.10% (1201s); TL8 3.78±0.16% (345s) vs. 10.56±0.34% (3019s)"
+    source: "Tables 6 & 7, arXiv:2204.09810"
+    notes: "在 UQ 動差傳播（Table 7）上，TL-DeepONet 對全場均值 μ 與變異數 σ^2 與蒙地卡羅模擬（MCS）之 L2 誤差分別僅 0.030 與 0.257，與使用大量標註從頭訓練之目標模型接近。"
+  - pde: "1D Viscous Burgers' Equation Viscosity Shift (TL13: ν1 = 0.2 smooth -> ν2 = 0.001/π sharp shock)"
+    metric: "Relative L2 error (%) at t=1 & training time (s)"
+    result: "N_t=150: TL-DeepONet 5.11±0.51% (61s) vs. scratch 14.82±0.33% (1230s); N_t=250: TL 3.57±0.22% (79s) vs. scratch 10.85±0.23% (1240s)"
+    source: "Table 16 (SI Table S8), arXiv:2204.09810"
+    notes: "當 N_t=5 時因源域光滑解遷移至強激波非線性極具挑戰，TL 誤差為 150.64%（反映凍結前端層在劇烈非線性驟變時的極限），但當 N_t >= 20 後即顯著優於從頭訓練並提速逾 15 倍。"
+limitations:
+  - "因為僅微調 Branch 全連接層與 Trunk 末端層，當來源域與目標域之間出現極端非線性體制跳變（如 TL6 $N_t=5$ 或 TL13 Burgers $\\nu=0.2 \\to 0.001/\\pi$ 於 $N_t=5$）時，特徵凍結可能限制模型表達力而發生負遷移，需較多標註樣本（$N_t \\ge 20$–$150$）或解凍更多層。"
+  - "CEOD 損失須計算核格拉姆矩陣之反矩陣 $(\\mathbf{K} + \\lambda N \\mathbf{I})^{-1}$，在標註／無標註批次樣本數很大時計算複雜度為 $\\mathcal{O}(N^3)$，實務須搭配不完全 Cholesky 低秩近似或小批次估計。"
+  - "要求目標域與來源域沿用完全相同的 DeepONet 網路架構與輸入感測結構，無法直接跨異質網格維度進行零樣本架構遷移。"
+extensions:
+  - "結合物理資訊損失（PI-TL-DeepONet），在目標域完全缺乏標註資料時以 PDE 殘差輔助條件分佈遷移。"
+  - "延伸至多算子預訓練與基礎模型（如 PROSE、Poseidon、M2NO），將單對單來源–目標遷移推廣為多任務大規模預訓練與少樣本微調。"
+  - "將 CEOD 條件嵌入對齊推廣至多保真度算子學習與非線性系統之域適應（domain adaptation）。"
+matrixAttributes:
+  inputRepresentation: "Source-pretrained DeepONet + few labeled & unlabeled target domain samples (RKHS conditional embedding)"
+  discretizationInvariant: Query-only
+  complexGeometry: Native
+  physicsInformed: false
+  multiInput: false
+  uqSupport: true
+  dataRequirement: Pretrain + Few-shot
+  complexity: "O(Fine-tune task layers + O(N_t^3 + N_u^3) RKHS CEOD Gram inversion per step; 10×–100× faster than scratch)"
+  primaryPdes:
+    - 2D Darcy Flow (Varying Geometries)
+    - 2D Nonlinear Elasticity
+    - 2D Brusselator Reaction-Diffusion
+    - 1D Viscous Burgers
+pdeDemoIds:
+  - darcy_2d
+  - burgers_1d
