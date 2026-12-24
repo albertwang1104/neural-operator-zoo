@@ -104,12 +104,12 @@ function resolveTrunkModes(
 }
 
 export function BranchTrunkLab({
-  initialProblemId = 'antiderivative_1d',
+  initialProblemId,
   initialDatasets,
   onProblemChange,
 }: BranchTrunkLabProps) {
   const [activeProblemId, setActiveProblemId] =
-    useState<BranchTrunkProblemId>(initialProblemId);
+    useState<BranchTrunkProblemId>(initialProblemId ?? 'antiderivative_1d');
   const [fetchedDatasets, setFetchedDatasets] = useState<
     Partial<Record<BranchTrunkProblemId, PdeDataset1D>>
   >({});
@@ -128,9 +128,11 @@ export function BranchTrunkLab({
   const [hoveredModeIdx, setHoveredModeIdx] = useState<number | null>(null);
   const [syncHoverX, setSyncHoverX] = useState<number | null>(null);
 
-  // Sync external initialProblemId updates
+  // Sync external initialProblemId updates only when explicitly provided
   useEffect(() => {
-    setActiveProblemId(initialProblemId);
+    if (initialProblemId) {
+      setActiveProblemId(initialProblemId);
+    }
   }, [initialProblemId]);
 
   const activeDataset: PdeDataset1D | undefined =

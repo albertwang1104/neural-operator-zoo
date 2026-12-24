@@ -321,9 +321,11 @@ function PdeView1DSpacetime({
             <button
               key={model.id}
               type="button"
+              disabled={!pred}
               aria-pressed={isActive}
+              title={!pred ? '此樣本未包含該模型預測' : undefined}
               onClick={() => onSelectModel(model.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 isActive
                   ? 'border-accent bg-accent text-white dark:text-slate-950'
                   : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle/70'
@@ -337,7 +339,7 @@ function PdeView1DSpacetime({
                 aria-hidden="true"
               />
               <span>{model.name}</span>
-              {pred && (
+              {pred ? (
                 <span
                   className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
                     isActive
@@ -347,6 +349,10 @@ function PdeView1DSpacetime({
                 >
                   {(pred.relL2 * 100).toFixed(2)}%
                 </span>
+              ) : (
+                <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                  無此樣本預測
+                </span>
               )}
             </button>
           );
@@ -354,7 +360,7 @@ function PdeView1DSpacetime({
       </div>
 
       {/* Synchronized 3-panel spatiotemporal heatmaps */}
-      {activePred && (
+      {activePred ? (
         <div className="grid gap-4 md:grid-cols-3">
           <ScientificCanvas2D
             data={sample.groundTruth}
@@ -404,6 +410,17 @@ function PdeView1DSpacetime({
             showExport={!compact}
             compact={compact}
           />
+        </div>
+      ) : (
+        <div
+          role="status"
+          data-testid="missing-prediction-notice"
+          className="editorial-card flex items-center gap-2 rounded-xl border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            目前樣本未提供模型 <strong>{activeModel.name}</strong> 的時空預測場，請切換其他具預測資料之模型。
+          </span>
         </div>
       )}
 
@@ -544,9 +561,11 @@ function PdeView2D({
             <button
               key={model.id}
               type="button"
+              disabled={!pred}
               aria-pressed={isActive}
+              title={!pred ? '此樣本未包含該模型預測' : undefined}
               onClick={() => onSelectModel(model.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 isActive
                   ? 'border-accent bg-accent text-white dark:text-slate-950'
                   : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle/70'
@@ -560,7 +579,7 @@ function PdeView2D({
                 aria-hidden="true"
               />
               <span>{model.name}</span>
-              {pred && (
+              {pred ? (
                 <span
                   className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
                     isActive
@@ -569,6 +588,10 @@ function PdeView2D({
                   }`}
                 >
                   {(pred.relL2 * 100).toFixed(2)}%
+                </span>
+              ) : (
+                <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                  無此樣本預測
                 </span>
               )}
             </button>
@@ -611,7 +634,7 @@ function PdeView2D({
       </div>
 
       {/* Synchronized 4-Panel 2D Heatmaps */}
-      {activePred && (
+      {activePred ? (
         <div
           className={`grid gap-4 ${
             compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-4'
@@ -679,6 +702,17 @@ function PdeView2D({
             showExport={!compact}
             compact={compact}
           />
+        </div>
+      ) : (
+        <div
+          role="status"
+          data-testid="missing-prediction-notice"
+          className="editorial-card flex items-center gap-2 rounded-xl border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            目前樣本未提供模型 <strong>{activeModel.name}</strong> 的 2D 預測場，請切換其他具預測資料之模型。
+          </span>
         </div>
       )}
 
@@ -980,20 +1014,31 @@ export function PdeBenchmarkExplorer({
 
   const activeModelId = useMemo(() => {
     if (!activeDataset) return '';
+    const activeSample =
+      activeDataset.samples[activeSampleIdx] ?? activeDataset.samples[0];
+    const samplePredictions = activeSample?.predictions ?? {};
+    const modelsWithPrediction = activeDataset.models.filter((m) =>
+      Boolean(samplePredictions[m.id]),
+    );
+    const candidateModels =
+      modelsWithPrediction.length > 0
+        ? modelsWithPrediction
+        : activeDataset.models;
+
     const stored = modelIdByTab[activeTabId];
-    if (stored && activeDataset.models.some((m) => m.id === stored)) {
+    if (stored && candidateModels.some((m) => m.id === stored)) {
       return stored;
     }
-    // Prefer a strong physics/POD/FNO model by default if present, else first model
+    // Prefer a strong physics/POD/FNO model with available prediction by default
     const preferred =
-      activeDataset.models.find(
+      candidateModels.find(
         (m) =>
           m.id === 'pi_deeponet' ||
           m.id === 'pod_deeponet' ||
           m.id === 'shift_deeponet',
-      ) ?? activeDataset.models[0];
+      ) ?? candidateModels[0];
     return preferred?.id ?? '';
-  }, [activeDataset, modelIdByTab, activeTabId]);
+  }, [activeDataset, activeSampleIdx, modelIdByTab, activeTabId]);
 
   const handleSelectTab = (tabId: string, isLocal: boolean) => {
     setSelectedTabId(tabId);

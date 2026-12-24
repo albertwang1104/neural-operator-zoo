@@ -415,6 +415,64 @@ describe('PdeBenchmarkExplorer', () => {
       screen.queryByRole('tab', { name: /使用者自訂算子/i }),
     ).not.toBeInTheDocument();
   });
+
+  it('automatically selects a model with an available prediction when a 2D dataset omits predictions for the default preferred model', async () => {
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <CorpusProvider initialCorpus={corpus}>
+            <MemoryRouter initialEntries={['/studio?tab=lab']}>
+              <PdeBenchmarkExplorer
+                preloadedManifest={manifestFixture}
+                preloadedDatasets={allPreloadedDatasets}
+                initialProblemId="antiderivative_1d"
+              />
+            </MemoryRouter>
+          </CorpusProvider>
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    // Construct a valid 2D dataset where pod_deeponet is declared in models[]
+    // (normally preferred by default) but sample.predictions only includes fno_2d
+    const partialDarcy: PdeDataset2D = {
+      ...darcyFixture,
+      id: 'partial_darcy_2d',
+      title: 'Partial Prediction 2D Darcy',
+      titleZh: '部分模型預測 2D Darcy',
+      samples: darcyFixture.samples.map((s) => ({
+        ...s,
+        predictions: {
+          fno_2d: s.predictions.fno_2d,
+        },
+      })),
+    };
+    const file = new File(
+      [JSON.stringify(partialDarcy)],
+      'partial_darcy_2d.json',
+      { type: 'application/json' },
+    );
+
+    fireEvent.change(screen.getByTestId('local-json-input'), {
+      target: { files: [file] },
+    });
+
+    await waitFor(() => {
+      const darcyView = screen.getByTestId('pde-view-2d');
+      expect(darcyView).toBeInTheDocument();
+      expect(
+        within(darcyView).getAllByTestId('canvas2d-plot-area'),
+      ).toHaveLength(4);
+      const fnoBtn = within(darcyView).getByRole('button', {
+        name: /^2D FNO/i,
+      });
+      expect(fnoBtn).toHaveAttribute('aria-pressed', 'true');
+      const podBtn = within(darcyView).getByRole('button', {
+        name: /POD-DeepONet/i,
+      });
+      expect(podBtn).toBeDisabled();
+    });
+  });
 });
 
 describe('StudioPage & PaperDetailPage integration', () => {
@@ -463,6 +521,77 @@ describe('StudioPage & PaperDetailPage integration', () => {
       expect(loc).toContain('tab=diff');
       expect(loc).toContain('paper=wang2021pideeponet');
     });
+  });
+
+  it('does not reset BranchTrunkLab away from advection_1d when switching PdeBenchmarkExplorer to burgers_1d or darcy_2d', async () => {
+    mockPdeFetch();
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <CorpusProvider initialCorpus={corpus}>
+            <MemoryRouter initialEntries={['/studio?tab=lab&pde=advection_1d']}>
+              <Routes>
+                <Route
+                  path="/studio"
+                  element={
+                    <>
+                      <StudioPage />
+                      <LocationProbe />
+                    </>
+                  }
+                />
+                <Route path="/paper/:id" element={<div>Detail</div>} />
+              </Routes>
+            </MemoryRouter>
+          </CorpusProvider>
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    const labSection = screen.getByTestId('branch-trunk-lab');
+    const explorerSection = screen.getByTestId('pde-benchmark-explorer');
+
+    // Confirm BranchTrunkLab starts on 1D Advection
+    await waitFor(() => {
+      expect(
+        within(labSection).getByRole('button', { name: /1D Advection/i }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      expect(
+        within(explorerSection).getByRole('tab', { name: /Burgers/i }),
+      ).toBeInTheDocument();
+    });
+
+    // Switch PdeBenchmarkExplorer to Burgers 1D -> URL becomes pde=burgers_1d, BranchTrunkLab stays on 1D Advection
+    fireEvent.click(
+      within(explorerSection).getByRole('tab', { name: /Burgers/i }),
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('location-probe').textContent).toContain(
+        'pde=burgers_1d',
+      );
+      expect(
+        within(explorerSection).getByTestId('pde-view-1d-spacetime'),
+      ).toBeInTheDocument();
+    });
+    expect(
+      within(labSection).getByRole('button', { name: /1D Advection/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    // Switch PdeBenchmarkExplorer to Darcy 2D -> BranchTrunkLab still stays on 1D Advection
+    fireEvent.click(
+      within(explorerSection).getByRole('tab', { name: /Darcy/i }),
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('location-probe').textContent).toContain(
+        'pde=darcy_2d',
+      );
+      expect(
+        within(explorerSection).getByTestId('pde-view-2d'),
+      ).toBeInTheDocument();
+    });
+    expect(
+      within(labSection).getByRole('button', { name: /1D Advection/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('embeds compact PdeBenchmarkExplorer in PaperDetailPage for papers with pdeDemoIds', async () => {

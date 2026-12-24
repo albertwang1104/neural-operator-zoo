@@ -12,8 +12,11 @@ type StudioTab = 'diff' | 'lab';
 
 function resolveLabProblemId(
   pdeParam: string | undefined,
-): BranchTrunkProblemId {
-  return pdeParam === 'advection_1d' ? 'advection_1d' : 'antiderivative_1d';
+): BranchTrunkProblemId | undefined {
+  if (pdeParam === 'advection_1d' || pdeParam === 'antiderivative_1d') {
+    return pdeParam;
+  }
+  return undefined;
 }
 
 export function StudioPage() {
