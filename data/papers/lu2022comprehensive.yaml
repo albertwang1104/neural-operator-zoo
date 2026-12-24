@@ -1,0 +1,131 @@
+id: lu2022comprehensive
+shortName: POD-DeepONet
+title: "A comprehensive and fair comparison of two neural operators (with practical extensions) based on FAIR data"
+authors:
+  - Lu Lu
+  - Xuhui Meng
+  - Shengze Cai
+  - Zhiping Mao
+  - Somdatta Goswami
+  - Zhongqiang Zhang
+  - George Em Karniadakis
+year: 2022
+venue: "Computer Methods in Applied Mechanics and Engineering, Vol. 393, 114778"
+track: basis-nwidth
+tags:
+  - POD-DeepONet
+  - Proper Orthogonal Decomposition
+  - Basis Precomputation
+  - Variance Rescaling
+  - FAIR Benchmark
+links:
+  arxiv: https://arxiv.org/abs/2111.05512
+  doi: https://doi.org/10.1016/j.cma.2022.114778
+  code: https://github.com/lu-group/deeponet-fno
+  project: null
+bibtex: |
+  @article{lu2022comprehensive,
+    title={A comprehensive and fair comparison of two neural operators (with practical extensions) based on FAIR data},
+    author={Lu, Lu and Meng, Xuhui and Cai, Shengze and Mao, Zhiping and Goswami, Somdatta and Zhang, Zhongqiang and Karniadakis, George Em},
+    journal={Computer Methods in Applied Mechanics and Engineering},
+    volume={393},
+    pages={114778},
+    year={2022},
+    publisher={Elsevier},
+    doi={10.1016/j.cma.2022.114778}
+  }
+summary: >-
+  針對 DeepONet 與 FNO 在 16 項多物理與複雜幾何基準問題上進行遵循 FAIR 原則的系統比較，並提出 POD-DeepONet 與基於二階動差分析的輸出變異數縮放策略。透過以訓練資料的 Proper Orthogonal Decomposition (POD) 正交模態取代可訓練的 Trunk 網路，大幅降低學習輸出基底的難度，在多數基準（特別是複雜幾何 Darcy 流、對流與高超音速 Euler 方程）上顯著優於原始 DeepONet 與 FNO。
+problemBackground: >-
+  在原始 DeepONet 中，Branch 網路與 Trunk 網路需同時聯合訓練以學習係數與輸出基底函數，不僅最佳化問題維度高且容易陷入次優局部極小值，同時當 Branch 與 Trunk 輸出在內積融合時，若未經適當尺度縮放，輸出變異數會隨基底數量 p 增長而破壞初始化穩定性。此外，學界長期缺乏涵蓋平滑、不連續、多物理與不規則幾何的公平比較基準，難以釐清 DeepONet 與 FNO 各自的適用邊界與改進方向。
+mathFormulation:
+  equation: >-
+    \mathcal{G}(v)(\xi) = \sum_{k=1}^{p} b_k(v)\,\phi_k(\xi) + \phi_0(\xi)
+  explanation: >-
+    先對訓練集輸出函數 u(\xi) 計算空間均值函數 \phi_0(\xi)，再對去均值後的快照矩陣執行 Proper Orthogonal Decomposition (POD) 以求得前 p 個最佳 L^2 正交基底模態 \{\phi_1(\xi), \dots, \phi_p(\xi)\}。POD-DeepONet 直接以這組預計算的固定正交基底取代 Trunk 網路，僅訓練 Branch 網路來預測對應係數 b_k(v)；此外，論文並透過二階動差分析推導出需對 Branch-Trunk 內積施以 1/\sqrt{\operatorname{Var}(\sum_{k=1}^p b_k t_k)}（實務中如 1/p）之尺度縮放，以避免初始化變異數爆炸或消失。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - trunk
+    - fusion
+  vanillaFormula: >-
+    \mathcal{G}_{\mathrm{DON}}(v)(\xi) = \sum_{k=1}^{p} b_k(v)\,t_k(\xi) + b_0
+  variantFormula: >-
+    \mathcal{G}_{\mathrm{POD}}(v)(\xi) = \frac{1}{s_p}\sum_{k=1}^{p} b_k(v)\,\phi_k(\xi) + \phi_0(\xi)
+  blockAnnotations:
+    trunk:
+      changeType: replaced
+      title: 預計算 POD 正交基底取代 Trunk 網路
+      delta: 以訓練資料去均值後經 POD/SVD 分解取得的前 p 個最優正交模態 \phi_k(\xi) 取代可訓練的 Trunk 神經網路，消除聯合學習基底函數的最佳化困難。
+    fusion:
+      changeType: modified
+      title: 均值偏移與二階動差尺度縮放
+      delta: 將常數偏置 b_0 改為空間相依的訓練均值函數 \phi_0(\xi)，並依據二階動差變異數分析於內積輸出引入尺度因子 1/s_p（如 s_p = p），穩定反向傳播梯度尺度。
+  deeponetContrast: null
+theoryGuarantees: >-
+  論文第 3 節系統對比了 DeepONet（廣義算子萬能逼近定理，Chen & Chen 1995; Lu et al. 2021）與 FNO（Kovachki et al. 2021）的理論框架，並針對 1D Burgers 方程的解算子誤差估計進行對比；同時於第 2.2 節基於 Glorot/He 初始化假設建立 Branch-Trunk 內積的二階動差（變異數）解析分析，證明未縮放內積會使輸出變異數隨基底數 p 失衡。由於 POD 基底在 L^2 意義下為給定秩 p 的最佳線性子空間逼近，POD-DeepONet 達到該線性子空間（Kolmogorov n-width / 經驗共變異數譜截斷）之最佳重構誤差下界。
+benchmarks:
+  - pde: 1D Burgers' equation (viscosity ν = 0.1)
+    metric: Relative L2 error (%)
+    result: "1.94 ± 0.07%"
+    source: "arXiv:2111.05512 / CMAME 2022, Table 3"
+    notes: "POD-DeepONet（1/p 縮放）；未縮放時為 3.46 ± 0.06%，標準 DeepONet（含正規化）為 2.15 ± 0.09%，FNO（含正規化）為 1.93 ± 0.04%。"
+  - pde: 2D Darcy flow on rectangular domain (Piecewise constant / Continuous)
+    metric: Relative L2 error (%)
+    result: "2.32 ± 0.03% (PWC) / 1.26 ± 0.07% (Cont.)"
+    source: "arXiv:2111.05512 / CMAME 2022, Table 4"
+    notes: "對比 DeepONet（含正規化）2.98 ± 0.03% / 1.36 ± 0.12% 與 FNO（含正規化）2.41 ± 0.03% / 1.19 ± 0.05%。"
+  - pde: 2D Darcy flow in complex geometries (Pentagram / Triangular / Notch)
+    metric: Relative L2 error (%)
+    result: "0.82 ± 0.05% / 0.18 ± 0.02% / 1.00 ± 0.00%"
+    source: "arXiv:2111.05512 / CMAME 2022, Table 5"
+    notes: "顯著優於 DeepONet（1.19% / 0.43% / 2.64%）與 dgFNO+（3.34% / 1.00% / 7.82%）；原始 FNO 無法直接套用於非矩形複雜幾何。"
+  - pde: 2D Multiphysics electroconvection
+    metric: Relative L2 error (%)
+    result: "0.14 ± 0.03%"
+    source: "arXiv:2111.05512 / CMAME 2022, Table 6"
+    notes: "優於 DeepONet（0.26 ± 0.04%）與 FNO（含正規化 0.43 ± 0.01%）。"
+  - pde: 1D Linear Advection (Cases I / II / III)
+    metric: Relative L2 error (%)
+    result: "0.04 ± 0.00% / 0.08 ± 0.00% / 0.40 ± 0.00%"
+    source: "arXiv:2111.05512 / CMAME 2022, Table 7"
+    notes: "對比 DeepONet（0.22% / 0.27% / 0.32%）與 FNO（0.66% / 54.4% / 47.7%）。"
+  - pde: 2D Navier-Stokes (vorticity-velocity form)
+    metric: Relative L2 error (%)
+    result: "1.71 ± 0.03%"
+    source: "arXiv:2111.05512 / CMAME 2022, Table 9"
+    notes: "優於 DeepONet（含正規化 1.78 ± 0.02%）與 FNO（含正規化 1.81 ± 0.02%）。"
+  - pde: 2D Regularized cavity flows (Steady / Unsteady I / Unsteady II)
+    metric: Relative L2 error (%)
+    result: "0.33 ± 0.08% / 0.18 ± 0.02% / 1.51 ± 0.27%"
+    source: "arXiv:2111.05512 / CMAME 2022, Table 10"
+    notes: "Unsteady I（90 筆訓練）與 Unsteady II（10 筆訓練）搭配特徵擴展；顯著優於 DeepONet（1.20% / 0.51% / 2.24%）與 dFNO+（0.63% / 0.56% / 1.78%）。"
+limitations:
+  - 預計算 POD 基底綁定於訓練快照的離散網格點，喪失原始 Trunk 網路在任意離散外連續座標直接解析查詢與對輸出座標自動微分的能力。
+  - 本質仍屬線性基底展開，面對 Kolmogorov n-width 緩慢衰減的高頻振盪或移動不連續問題（如表 7 高速邊界層不穩定波誤差達 20.8%，劣於 DeepONet 的 8.90%）時表現受限。
+  - 若僅靠純物理殘差而無足夠輸出快照資料，無法預先計算可靠的 POD 模態。
+extensions:
+  - 結合連續神經網路擬合 POD 模態（如 SVD-DeepONet）或採用兩階段 QR 正交化訓練（Two-Step DeepONet），以在保留正交基底優勢的同時恢復任意座標查詢能力。
+  - 在輸入與輸出特徵端結合特徵擴展（feature expansion）、邊界條件硬約束或與 dFNO+/gFNO+ 混合以處理多尺度與不規則幾何問題。
+matrixAttributes:
+  inputRepresentation: Fixed sensor evaluations (branch net) + precomputed POD modes on output grid
+  discretizationInvariant: Mesh-dependent
+  complexGeometry: Native
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: "O(N_y p) inference; offline SVD O(min(K, N_y)^2 max(K, N_y))"
+  primaryPdes:
+    - Burgers' equation
+    - Darcy flow (complex geometry)
+    - Advection equation
+    - Electroconvection
+    - Compressible Euler
+    - Navier-Stokes
+    - Cavity flow
+pdeDemoIds:
+  - antiderivative_1d
+  - darcy_2d

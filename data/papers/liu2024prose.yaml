@@ -1,0 +1,108 @@
+id: liu2024prose
+shortName: PROSE
+title: "PROSE: Predicting Multiple Operators and Symbolic Expressions using Multimodal Transformers"
+authors:
+  - Yuxuan Liu
+  - Zecheng Zhang
+  - Hayden Schaeffer
+year: 2024
+venue: "Neural Networks, 180:106707 (arXiv:2309.16816)"
+track: operator-baselines
+tags:
+  - foundation-model
+  - multimodal-transformer
+  - multi-operator-learning
+  - symbolic-regression
+  - polish-notation
+  - cross-attention
+  - chaotic-odes
+links:
+  arxiv: "https://arxiv.org/abs/2309.16816"
+  doi: "https://doi.org/10.1016/j.neunet.2024.106707"
+  code: "https://github.com/felix-lyx/prose"
+  project: null
+bibtex: |
+  @article{liu2024prose,
+    title={{PROSE}: Predicting multiple operators and symbolic expressions using multimodal transformers},
+    author={Liu, Yuxuan and Zhang, Zecheng and Schaeffer, Hayden},
+    journal={Neural Networks},
+    volume={180},
+    pages={106707},
+    year={2024},
+    publisher={Elsevier},
+    doi={10.1016/j.neunet.2024.106707},
+    eprint={2309.16816},
+    archivePrefix={arXiv}
+  }
+summary: |
+  PROSE（Predicting Multiple Operators and Symbolic Expressions）開創了「多模態輸入 → 多模態輸出（Multimodal-to-Multimodal）」的微分方程基礎模型架構：使用單一端對端多模態 Transformer，同時接收數值軌跡觀測與（可能含噪、缺漏或結構錯誤的）符號控制方程猜測，經由階層注意力特徵融合後，雙軌並輸出：(1) 任意未來查詢時刻的數值解算子預測（透過查詢獨立的交叉注意力 Data Decoder）；(2) 修正後的精確控制方程符號表達式（以波蘭表示法自回歸生成的 Symbol Decoder）。實驗於 15 類多維混沌與多尺度非線性 ODE 系統驗證，多模態互補機制不僅在方程錯誤、係數未知與 2% 觀測雜訊下維持 3%–5% 級預測誤差與 >99.9% 合法公式生成率，更展現顯著的參數分布外（OOD）泛化能力。
+problemBackground: |
+  科學機器學習中存在兩條長期分立的技術路線：一是神經算子（DeepONet、FNO 等），從數值資料直接學習黑箱解算子卻無法產出可解釋的控制方程、且多數模型僅限單一算子；二是符號回歸與方程發現（如 SINDy、符號 Transformer），雖能從資料推斷控制方程，但直接對推斷出的近似方程做數值積分在混沌系統中容易因微小係數誤差而迅速發散（如論文 Table 3 所示誤差達 14.69%）。PROSE 指出數值場與符號表達式實為同一底層物理系統的互補表徵，透過單一多模態 Transformer 同時學習「多算子預測」與「符號方程修正／發現」，可讓兩種模態在潛在特徵空間相互增強。
+mathFormulation:
+  equation: |
+    \mathcal{L} = \alpha\,\mathcal{L}_{d}\!\big(\hat{\mathbf{u}}(\mathbf{t}_q),\, \mathbf{u}(\mathbf{t}_q)\big) + \beta\,\mathcal{L}_{s}\!\big(\hat{\mathbf{s}},\, \mathbf{s}\big), \quad
+    \hat{\mathbf{u}}(t_q) = \operatorname{Dec}_{\text{data}}\!\big(t_q,\; \operatorname{Fuse}(\operatorname{Enc}_d(\mathbf{u}_{0:n}),\, \operatorname{Enc}_s(\mathbf{s}_{\text{in}}))\big)
+  explanation: |
+    PROSE 由五大端對端模組構成（Section 3.1 & Appendix A）：(1) Data Encoder 以線性層結合時間位置編碼與 2 層自注意力編碼離散觀測軌跡 $\mathbf{u}(t_0),\dots,\mathbf{u}(t_n)$；(2) Symbol Encoder 將波蘭表示法（Polish Notation，將運算子、正負號、尾數與指數標記化）的符號方程輸入以 4 層自注意力編碼；(3) Feature Fusion 採用「多流轉單流（Multi-stream to One-stream）」階層 8 層自注意力，並附加可學習模態類型嵌入（Modality-type Embedding）實現數值與符號深度互動；(4) Data Decoder 採 8 層無查詢間自注意力的交叉注意力，使各查詢時刻 $t_q$ 彼此獨立評估（對查詢數呈線性複雜度）；(5) Symbol Decoder 採 8 層自回歸解碼器逐詞生成合法數學符號序列。總損失結合相對平方誤差（Relative Squared Error）$\mathcal{L}_d$ 與符號交叉熵損失 $\mathcal{L}_s$（論文取 $\alpha = 6.0, \beta = 1.0$），以平衡不同動力系統數值幅度的差異。
+architectureDiff:
+  family: foundation
+  baseDiagram: foundation
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \mathbf{H}_{\text{fused}} = \operatorname{SelfAttn}_{\text{fusion}}\!\big([\operatorname{Enc}_d(\mathbf{u});\, \operatorname{Enc}_s(\mathbf{s}_{\text{in}})] + \mathbf{E}_{\text{mod}}\big), \quad
+    \hat{\mathbf{u}}(t_q) = \operatorname{CrossAttn}\!\big(W_q t_q,\, \mathbf{H}_{\text{fused}}^{(d)}\big)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      DeepONet 屬於「純數值、單算子」的 Branch–Trunk 內積架構；PROSE 則首創「數值＋符號雙模態融合、雙頭解碼」的「多算子（Multi-Operator）」基礎模型，將單一網路同時作為多個參數化微分方程族的解算子集合與符號方程修正器。論文 Section 3.1 亦明確對照指出：PROSE 的 Data Decoder 讓各查詢位置 $t_q$ 獨立以交叉注意力檢索融合特徵，在哲學上呼應並推廣了 DeepONet 的 Branch–Trunk 查詢解耦思想。
+    inputHandling: |
+      DeepONet 僅能接收單一數值函數向量；PROSE 同時接收數值軌跡採樣點序列 $\{(\mathbf{u}(t_i), t_i)\}$ 與波蘭前序符號方程 Token 序列（允許係數未知以佔位符代替、甚至隨機增刪 15% 錯誤項或留空），透過模態嵌入與階層自注意力動態對齊兩者。
+    discretization: |
+      PROSE 的 Data Decoder 不對查詢點執行自注意力，對輸出時間查詢座標 $t_q$ 具備完全獨立、線性複雜度與任意位置求值能力（Token-based），並可透過統一維度編碼跨 3D/4D/5D 不同維度系統共享同一模型；DeepONet 則受限於固定系統維度與單一方程族。
+    strengthsVsDeepONet:
+      - 單一模型同時嵌入 15 種不同混沌／多尺度非線性動力系統（3D、4D、5D 混合）的解算子家族，且透過符號模態輔助顯著提升數值預測精度與參數 OOD 泛化。
+      - 不僅預測未來數值解，還能同步輸出可讀、合法率逾 99.94% 且表達式相對誤差僅約 1.88%–2.11% 的完整控制方程，提供純黑箱 DeepONet 所欠缺的符號可解釋性。
+      - 實驗證實 Data Decoder 直接數值輸出誤差（4.59%）遠低於先預測方程再以 BDF 數值求解器積分（14.69%），展現神經算子融合符號先驗的獨特優勢。
+    tradeoffsVsDeepONet:
+      - 原論文主要驗證於 15 類多維常微分方程（ODE）軌跡，尚未如 DeepONet 或後續 PROSE-PDE / PROSE-FD 般直接涵蓋高維複雜空間幾何邊值 PDE。
+      - 需要龐大合成多方程預訓練資料（512K 訓練樣本、於 2×RTX 4090 訓練約 19 小時）與完整的波蘭符號詞彙表／資料管線，實作複雜度遠高於輕量 DeepONet。
+theoryGuarantees: |
+  本文主要為實證與方法論研究（未提出正式萬能逼近定理），從架構上分析並驗證兩項核心性質：(1) 查詢獨立性與線性查詢複雜度——由於 Data Decoder 移除查詢間自注意力，評估單一時刻 $t_i$ 不受 $t_j$ 影響，使算子求值滿足良定性且隨查詢點數呈線性擴展；(2) 多模態互補與穩健性——於實驗中系統驗證對 2% 數值雜訊、未知係數佔位符、15% 機率隨機刪減／錯加方程項及擴展參數區間 $\lambda \in \{0.15, 0.20\}$ 的 OOD 抗干擾能力。
+benchmarks:
+  - pde: "12–15 Chaotic & Multiscale Nonlinear ODE Systems (Known / Skeleton / Unknown 3D / Unknown Multi-D)"
+    metric: "Relative prediction error (%) on [2,4] & [2,6] / Relative expression error (%) / Valid expressions (%)"
+    result: "Known: 2.74%, 2.94% (Expr 0.00%, Valid 100.00%); Skeleton: 3.39%, 4.59% (2.10%, 99.98%); Unknown 3D: 3.43%, 4.63% (2.11%, 99.95%); Unknown Multi-D: 3.95%, 5.66% (1.88%, 99.94%)"
+    source: "Table 2, arXiv:2309.16816"
+    notes: "輸入為 [0,2] 區間 64 點含 2% 高斯雜訊之觀測軌跡，預測 [2,4] 與 [2,6] 未來解及正確符號方程（涵蓋 12 個 3D、2 個 4D、1 個 5D 系統，測試集 102,400 筆）。"
+  - pde: "Unknown (3D) ODEs: Data Decoder vs Symbol Decoder + BDF Numerical Solver"
+    metric: "Relative prediction error (%) over [2,6] (10K test samples)"
+    result: "Data decoder output: 4.59% (99.96% valid) vs Symbol decoder + BDF solver: 14.69%"
+    source: "Table 3, arXiv:2309.16816"
+    notes: "證實端對端融合符號特徵的 Data Decoder 較單純兩階段「符號回歸 + 數值積分」誤差降低逾三倍。"
+  - pde: "Out-of-Distribution Parameter Range Extrapolation (λ = 0.10 In-dist vs 0.15, 0.20 OOD)"
+    metric: "Relative prediction error (%) on [2,4], [2,6] / Expression error (%) / Valid (%)"
+    result: "λ=0.10: 3.43%, 4.63% (2.11%, 99.95%); λ=0.15: 3.89%, 5.71% (3.21%, 99.44%); λ=0.20: 4.94%, 7.66% (4.83%, 97.89%)"
+    source: "Table 4, arXiv:2309.16816"
+    notes: "當參數抽樣區間擴張至訓練區間兩倍（±20%）時，仍維持低於 7.7% 預測誤差與近 98% 合法方程生成率。"
+limitations:
+  - 本作僅聚焦於多維常微分方程（3D/4D/5D ODE）時間序列，尚未處理具空間偏導數的高維 PDE 場。
+  - 符號表示依賴固定波蘭前序詞彙表與單一參數化形式，面對完全超出詞彙運算子或高維複雜邊界條件時表達受限。
+  - 符號解碼採貪婪解碼（Greedy Search），在極端 OOD（如 $\lambda=0.20$）下仍存在約 2.1% 的非法或偏差符號表達式，必要時需搭配 BFGS 等數值參數精修。
+extensions:
+  - PROSE-PDE (Sun, Liu, Zhang & Schaeffer, Phys. Rev. E 2025)：將 PROSE 多模態符號－數值算子學習擴展至多家族 1D/時空偏微分方程與方程外推。
+  - PROSE-FD (Liu et al., 2024, arXiv:2409.09811)：擴展為大規模 2D 流體力學多模態 PDE 基礎模型，融合偏微分方程符號與多物理場流體預測。
+matrixAttributes:
+  inputRepresentation: "數值軌跡時間序列 {(u(t_i), t_i)} + 波蘭表示法符號方程 Token 序列"
+  discretizationInvariant: "Token-based"
+  complexGeometry: "Limited"
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "Pretrain + Few-shot"
+  complexity: "O((L_d + L_s)² · d + N_q · L_d · d)"
+  primaryPdes:
+    - "3D/4D/5D Chaotic & Multiscale Nonlinear ODEs (Lorenz, Rössler, Duffing, Lorenz-96, Double Pendulum)"
+pdeDemoIds: []

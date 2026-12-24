@@ -1,0 +1,153 @@
+id: howard2023multifidelity
+shortName: Multifidelity DeepONet
+title: "Multifidelity deep operator networks for data-driven and physics-informed problems"
+authors:
+  - Amanda A. Howard
+  - Mauro Perego
+  - George Em Karniadakis
+  - Panos Stinis
+year: 2023
+venue: "Journal of Computational Physics, 493, 112462"
+track: multi-uq
+tags:
+  - multifidelity
+  - physics-informed
+  - composite-network
+  - linear-nonlinear-correlation
+  - modified-deeponet
+  - ice-sheet-modeling
+links:
+  arxiv: "https://arxiv.org/abs/2204.09157"
+  doi: "https://doi.org/10.1016/j.jcp.2023.112462"
+  code: null
+  project: null
+bibtex: |
+  @article{howard2023multifidelity,
+    title={Multifidelity deep operator networks for data-driven and physics-informed problems},
+    author={Howard, Amanda A. and Perego, Mauro and Karniadakis, George Em and Stinis, Panos},
+    journal={Journal of Computational Physics},
+    volume={493},
+    pages={112462},
+    year={2023},
+    publisher={Elsevier},
+    doi={10.1016/j.jcp.2023.112462}
+  }
+summary: >
+  Howard 等人提出同時適用於資料驅動（data-driven）與物理資訊（physics-informed）問題的複合式多保真度深度算子網路
+  （Multifidelity DeepONet）。該架構透過三個聯合訓練的 DeepONet 子網路——低保真子網路 $\mathcal{F}_{LF}$、
+  無激活函數的線性關聯子網路 $\mathcal{F}_l$ 與修正型非線性關聯子網路 $\mathcal{F}_{nl}$——同時學習大量廉價低保真資料與
+  稀少高保真資料（或無高保真標註的 PDE 物理殘差）之間的線性與非線性跨保真映射，在多解析度與多階數冰川動力學及高雷諾數
+  黏性 Burgers 方程上大幅優於單保真與純物理資訊 DeepONet。
+problemBackground: >
+  在冰川動力學、流體力學與多尺度工程模擬中，產生高保真度（高解析度網格或高階物理近似如 MOLHO）的訓練資料極為昂貴，
+  導致單保真 DeepONet 在高保真樣本稀缺時嚴重過擬合；另一方面，純物理資訊 DeepONet（PI-DeepONet）雖不需內部解標註，
+  卻在低黏度或急劇梯度（如黏性 Burgers 方程 $\nu = 10^{-4}$）下極難收斂且誤差居高不下。
+  如何有效融合大量廉價但具系統偏差或雜訊的低保真資料（如粗網格或零階淺冰架近似 SSA）與少量高保真資料或控制 PDE，
+  是多保真度算子學習亟待解決的核心難題。
+mathFormulation:
+  equation: >
+    \mathcal{G}_{HF}^{\theta}(\mathbf{u})(\mathbf{x}) = \mathcal{F}_{l}^{\theta}\!\bigl(\mathcal{F}_{LF}^{\theta}(\mathbf{u})\bigr)(\mathbf{x}) + \mathcal{F}_{nl}^{\theta}\!\bigl(\mathbf{u},\, \mathcal{F}_{LF}^{\theta}(\mathbf{u})\bigr)(\mathbf{x})
+  explanation: >
+    複合式多保真度 DeepONet 由三組聯合訓練的參數 $\theta = (\theta_{LF}, \theta_l, \theta_{nl})$ 構成：
+    (1) 低保真區塊 $\mathcal{F}_{LF}^{\theta}$ 為採用 Wang et al. (2021) 雙編碼器凸組合（modified DeepONet）架構的網路，
+    負責擬合低保真資料集 $\{(\mathbf{u}_L^j, y_L)\}_{j=1}^{N_L}$；
+    (2) 線性區塊 $\mathcal{F}_l^{\theta}$ 為不含非線性激活函數的標準 DeepONet，其 Branch 僅接收低保真預測向量
+    $[\mathcal{F}_{LF}^\theta(\mathbf{u})(\mathbf{x}_1), \dots, \mathcal{F}_{LF}^\theta(\mathbf{u})(\mathbf{x}_{P_H})]$，
+    專責捕捉高低保真之間的線性相關；
+    (3) 非線性區塊 $\mathcal{F}_{nl}^{\theta}$ 為每層皆含激活函數的 modified DeepONet，其 Branch 同時接收原始輸入與低保真預測之串接
+    $[\mathbf{u}(\mathbf{x}_1), \dots, \mathbf{u}(\mathbf{x}_{M_H}), \mathcal{F}_{LF}^\theta(\mathbf{u})(\mathbf{x}_1), \dots, \mathcal{F}_{LF}^\theta(\mathbf{u})(\mathbf{x}_{Q_H})]^T$。
+    在資料驅動模式下最小化 $\mathcal{L}_{DD} = \lambda_1 \mathcal{L}_{HF} + \lambda_2 \mathcal{L}_{LF} + \lambda_3(\sum w_{nl}^2 + \sum b_{nl}^2) + \lambda_4(\sum w_{LF}^2 + \sum b_{LF}^2)$；
+    在物理資訊模式下則將 $\mathcal{L}_{HF}$ 替換為高保真 PDE 殘差 $\mathcal{L}_{\text{physics}}$ 與初邊值損失 $\lambda_5 \mathcal{L}_{IC} + \lambda_6 \mathcal{L}_{BC}$，
+    利用自動微分直接對 $\mathcal{F}_l^\theta + \mathcal{F}_{nl}^\theta$ 施加物理約束。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+    - fusion
+    - loss
+  vanillaFormula: >
+    \mathcal{G}_{SF}^{\theta}(\mathbf{u})(\mathbf{x}) = \sum_{k=1}^{p} b_k(\mathbf{u})\, t_k(\mathbf{x})
+  variantFormula: >
+    \mathcal{G}_{HF}^{\theta}(\mathbf{u})(\mathbf{x}) = \mathcal{F}_{l}^{\theta}\!\bigl(\mathcal{F}_{LF}^{\theta}(\mathbf{u})\bigr)(\mathbf{x}) + \mathcal{F}_{nl}^{\theta}\!\bigl(\mathbf{u},\, \mathcal{F}_{LF}^{\theta}(\mathbf{u})\bigr)(\mathbf{x})
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: 非成對多保真度資料與物理配置點輸入
+      delta: >
+        輸入端整合大量低保真樣本集 $\{(\mathbf{u}_L^j, y_L)\}_{j=1}^{N_L}$ 與極少量高保真樣本集 $\{(\mathbf{u}_H^k, y_H)\}_{k=1}^{N_H}$
+        （或在物理資訊模式下為零高保真標註的內部配置點與邊界點），且高低保真輸入函數無須取自同一集合或同一空間網格。
+    branch:
+      changeType: added
+      title: 三子網路複合式（低保真＋線性＋非線性）分支架構
+      delta: >
+        在單一 DeepONet 之外新增線性與非線性跨保真修正子網路：$\mathcal{F}_{LF}$ 與 $\mathcal{F}_{nl}$ 採用具雙編碼器
+        $\mathbf{U}, \mathbf{V}$ 門控凸組合的 modified DeepONet，而 $\mathcal{F}_l$ 為無激活函數之線性 DeepONet；
+        若已有現成低保真數值求解器，亦可取代 $\mathcal{F}_{LF}$ 構成非複合式（non-composite）架構。
+    fusion:
+      changeType: modified
+      title: 線性與非線性跨保真雙路疊加融合
+      delta: >
+        高保真算子輸出由線性關聯輸出 $\mathcal{F}_l^\theta$ 與非線性修正輸出 $\mathcal{F}_{nl}^\theta$ 相加融合，
+        使模型在線性相關主導時能透過對 $\mathcal{F}_{nl}$ 施加強 $L_2$ 正則化自動退化為簡潔線性關聯，
+        並在高度非線性相關（甚至跳躍不連續或不同物理階數）時啟動非線性補償。
+    loss:
+      changeType: modified
+      title: 多保真資料／物理資訊聯合正則化損失
+      delta: >
+        聯合最佳化低保真 MSE、高保真資料 MSE（或自動微分 PDE 殘差 $\mathcal{L}_{\text{physics}}$ 與初邊值損失
+        $\mathcal{L}_{IC}, \mathcal{L}_{BC}$），以及針對 $\mathcal{F}_{nl}$ 權重的正則項 $\lambda_3(\sum w_{nl}^2+\sum b_{nl}^2)$
+        與 $\mathcal{F}_{LF}$ 權重的正則項 $\lambda_4(\sum w_{LF}^2+\sum b_{LF}^2)$，以抑制低保真雜訊過擬合並優先學習低複雜度線性關係。
+  deeponetContrast: null
+theoryGuarantees: >
+  論文並未建立獨立的多保真收斂率定理，而是承襲 DeepONet 通用逼近性質與 Meng & Karniadakis (2020) 複合多保真神經網路
+  的線性／非線性分解結構 $\mathcal{G}_{HF} = \mathcal{F}_l(\mathcal{F}_{LF}) + \mathcal{F}_{nl}(\mathbf{u}, \mathcal{F}_{LF})$；
+  理論上，因 $\mathcal{F}_l$ 與 $\mathcal{F}_{nl}$ 對輸出座標 $\mathbf{x}$ 皆為連續可微，得以透過自動微分精確計算任意階偏導數，
+  確保物理資訊殘差在無高保真標註數據時仍具數學良態性。此外，論文透過敏感度分析（Tables 1–2）驗證超參數 $\lambda_1/\lambda_2$
+  與 $\lambda_3/\lambda_2$ 在多數量級範圍內對非線性與跳躍函數跨保真學習的穩健性。
+benchmarks:
+  - pde: "2D Multiresolution Ice-Sheet Dynamics (Shallow Shelf Approximation, coarse 11×11 LF vs. fine 41×41 HF)"
+    metric: "Mean relative L2 error & Mean MSE (50 HF test sets)"
+    result: "Multifidelity (N_H=20, N_L=100): rel L2 = 0.0312 (MSE 0.71) vs. Single-fidelity (N_H=20): rel L2 = 0.0479 (MSE 1.26), Single-fidelity (N_H=50): rel L2 = 0.0455 (MSE 1.13)"
+    source: "Table 3, Section 3.4.1, arXiv:2204.09157"
+    notes: "僅用 20 筆高解析度模擬搭配 100 筆廉價粗網格模擬，即超越使用 2.5 倍高保真資料量（N_H=50）的單保真 DeepONet。"
+  - pde: "2D Multiorder Ice-Sheet Dynamics on Humboldt Glacier, Greenland (SSA zeroth-order LF vs. MOLHO higher-order HF)"
+    metric: "Mean relative L2 error (5 HF test simulations on nonuniform 1426-node mesh)"
+    result: "Multifidelity (N_H=20 MOLHO, N_L=80 SSA): 0.3676 vs. Single-fidelity (N_H=20 MOLHO): 1.1005"
+    source: "Section 3.4.2, arXiv:2204.09157"
+    notes: "不同物理近似階數的跨模型多保真學習（非僅網格解析度差異），誤差較單保真降低 66.6%。"
+  - pde: "1D Viscous Burgers' Equation (Physics-Informed Multifidelity, ν = 10^-4, N_H = 1000 collocation, N_L = 1000 LF)"
+    metric: "Mean relative L2 error (± std)"
+    result: "Multifidelity PI: 7.05 ± 3.01% (with noisy LF: 7.03 ± 3.10%) vs. Physics-only PI-DeepONet: 23.63 ± 10.22%, Data-only: 7.64 ± 2.66% (noisy: 10.63 ± 5.54%)"
+    source: "Table 4, Section 4.2, arXiv:2204.09157"
+    notes: "在極低黏度 ν=10^-4 且無高保真標註數據下，加入低保真資料使物理資訊預測誤差大幅降低逾 3 倍，且當 N_L 降至 200 且含雜訊時，多保真仍維持 10.16 ± 5.55%（遠勝純資料含雜訊之 26.11 ± 15.38%）。"
+  - pde: "1D Viscous Burgers' Equation (Physics-Informed Multifidelity, ν = 10^-2 & ν = 10^-3, N_L = 1000)"
+    metric: "Mean relative L2 error (± std)"
+    result: "ν=10^-2: Multifidelity PI 2.81 ± 1.81% vs. Physics-only 3.97 ± 5.71%; ν=10^-3: Multifidelity PI 6.25 ± 2.20% vs. Physics-only 8.66 ± 6.47%"
+    source: "Table 4, Section 4.2, arXiv:2204.09157"
+    notes: "在所有黏度層級上，多保真物理資訊訓練皆穩定優於純物理資訊 DeepONet 且對低保真資料雜訊高度不敏感。"
+limitations:
+  - "同時訓練三個 DeepONet 子網路（特別是包含雙編碼器的 modified DeepONet）增加記憶體與訓練時間開銷，如 Burgers 案例需高於單純資料驅動之計算時數（Table 13）。"
+  - "損失函數包含多達 4 至 6 個權重超參數（$\\lambda_1, \\dots, \\lambda_6$），針對不同線性／非線性關聯強度與雜訊程度仍須手動調整，尚未原生整合自適應加權策略。"
+  - "目前架構僅針對雙層保真度（LF 與 HF）設計，若擴展至三層以上保真度階梯需額外串接堆疊架構（後續衍生出 Stacked Multifidelity DeepONet）。"
+extensions:
+  - "Stacked Multifidelity PINNs / PI-DeepONets（Howard et al., 2024）將多保真串接推廣為漸進式網路堆疊，克服高頻與多尺度物理資訊訓練瓶頸。"
+  - "結合連續學習（Continual Learning）與多保真 KAN（Multifidelity DeepOKAN），延伸至跨任務與非平滑物理系統。"
+  - "與低保真數值求解器直接結合的非複合式多保真 DeepONet，應用於線上加速與實驗資料同化。"
+matrixAttributes:
+  inputRepresentation: "Unpaired LF/HF branch sensor vectors (with LF prediction augmented into HF branches) + query coordinates x"
+  discretizationInvariant: Query-only
+  complexGeometry: Native
+  physicsInformed: true
+  multiInput: true
+  uqSupport: false
+  dataRequirement: Low / Zero interior
+  complexity: "O(3 × Modified-DeepONet forward/backward + AD PDE residual cost in PI mode)"
+  primaryPdes:
+    - 2D Ice-Sheet Dynamics (SSA / MOLHO)
+    - 1D Viscous Burgers
+    - 1D/2D Nonlinear Multifidelity Benchmarks
+pdeDemoIds:
+  - burgers_1d

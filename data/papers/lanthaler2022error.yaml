@@ -1,0 +1,99 @@
+id: lanthaler2022error
+shortName: "DeepONet Error Theory"
+title: "Error estimates for DeepONets: a deep learning framework in infinite dimensions"
+authors:
+  - "Samuel Lanthaler"
+  - "Siddhartha Mishra"
+  - "George Em Karniadakis"
+year: 2022
+venue: "Transactions of Mathematics and Its Applications"
+track: foundation-theory
+tags:
+  - error-bounds
+  - curse-of-dimensionality
+  - kolmogorov-nwidth
+  - generalization-error
+  - approximation-theory
+links:
+  arxiv: "https://arxiv.org/abs/2102.09618"
+  doi: "https://doi.org/10.1093/imatrm/tnac001"
+  code: null
+  project: null
+bibtex: |
+  @article{lanthaler2022error,
+    title={Error estimates for DeepONets: a deep learning framework in infinite dimensions},
+    author={Lanthaler, Samuel and Mishra, Siddhartha and Karniadakis, George E},
+    journal={Transactions of Mathematics and Its Applications},
+    volume={6},
+    number={1},
+    pages={tnac001},
+    year={2022},
+    doi={10.1093/imatrm/tnac001}
+  }
+summary: "建立無窮維空間中 DeepONet 的首套完整誤差分析框架，將總誤差分解為編碼、逼近與重建三項，推導出與共變異算子特徵值衰減掛鉤的上下界，並嚴格證明 DeepONet 對多類重要 PDE 解算子可打破維度災難，同時揭示線性重建在震波問題上的下界瓶頸。"
+problemBackground: |
+  儘管 Chen & Chen (1995) 與 Lu et al. (2021) 確立了 DeepONet 的通用逼近存在性，卻未回答最核心的定量問題：為了達到給定精度 ε，DeepONet 所需的感測點數 m、基底秩 p、網路參數量與訓練樣本數 N 究竟如何隨 1/ε 增長？由於輸入與輸出皆為無窮維函數空間，逼近一般 Lipschitz 連續算子原則上會遭遇指數級的「維度災難（curse of dimensionality）」。為何 DeepONet 在實務上對多數物理 PDE 卻能高效學習？又在何種方程下存在本質理論下界？
+mathFormulation:
+  equation: "\\widehat{\\mathcal{E}} \\le \\mathrm{Lip}_\\alpha(\\mathcal{G})\\,\\mathrm{Lip}(\\mathcal{R}\\circ\\mathcal{P})\\,(\\widehat{\\mathcal{E}}_{\\mathcal{E}})^\\alpha + \\mathrm{Lip}(\\mathcal{R})\\,\\widehat{\\mathcal{E}}_{\\mathcal{A}} + \\widehat{\\mathcal{E}}_{\\mathcal{R}}, \\qquad \\sqrt{\\sum_{k>p} \\lambda_k} \\le \\widehat{\\mathcal{E}}_{\\mathcal{R}} \\le \\widehat{\\mathcal{E}}"
+  explanation: "將 DeepONet 抽象分解為三個複合映射 N = R ∘ A ∘ E：編碼器 E（於 m 個感測點取樣輸入函數）、有限維逼近器 A（Branch 神經網路，將 ℝ^m 映射至 ℝ^p）與仿射重建器 R（Trunk 基底線性組合，將 ℝ^p 映射回 L²(U)）。定理 2 給出總 L²(μ) 誤差上界由編碼誤差 E_E、逼近誤差 E_A 與重建誤差 E_R 三項控制；定理 3 則給出不可逾越的下界，由推進測度 G_#μ 之共變異算子特徵值尾端和 √(∑_{k>p} λ_k) 決定。"
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: true
+  modifiedBlocks: []
+  vanillaFormula: "\\mathcal{N}(u)(y) = \\tau_0(y) + \\sum_{k=1}^{p} \\beta_k\\big(u(x_1), \\dots, u(x_m)\\big)\\,\\tau_k(y)"
+  variantFormula: "\\mathcal{N} = \\mathcal{R} \\circ \\mathcal{A} \\circ \\mathcal{E}, \\quad \\mathcal{E}: C(D)\\to\\mathbb{R}^m,\\; \\mathcal{A}: \\mathbb{R}^m\\to\\mathbb{R}^p,\\; \\mathcal{R}: \\mathbb{R}^p\\to L^2(U)"
+  blockAnnotations: {}
+  deeponetContrast: null
+theoryGuarantees: |
+  1. L²(μ) 通用逼近定理（Theorem 1）：將 Chen & Chen 的緊緻連續假設放寬至 Borel 可測算子 G ∈ L²(μ)，涵蓋含不連續震波之解算子。
+  2. 誤差上界與 PCA 下界（Theorems 2, 3, 5, 6）：證明線性仿射重建誤差受限於推進測度共變異算子的特徵值尾端和，並證明均勻隨機感測點幾乎達到最優編碼誤差。
+  3. 打破維度災難（Section 4）：對四類代表性系統（強迫重力擺 ODE、多維變係數橢圓 Darcy PDE、非線性拋物 Allen–Cahn PDE、純量雙曲守恆律），證明 DeepONet 僅需隨 1/ε 呈多項式（代數）增長之網路規模即可達精度 ε。
+  4. 雙曲震波下界（Theorems 4.21–4.23）：針對無黏 Burgers 方程證明任意線性 Trunk 秩 p 之 DeepONet 必然受限於 L² 誤差 ≥ C/√p（L¹ 誤差 ≥ C/p），嚴格量化線性子空間逼近的 Kolmogorov n-width 障礙。
+  5. 泛化誤差界（Theorem 5.3）：利用覆蓋數（covering number）給出有限樣本 N 下的統計泛化誤差上界 O(N⁻¹/² · (1 + C d_θ log(CB√N)^{2κ+1/2}))。
+benchmarks:
+  - pde: "Nonlinear Forced ODE (Gravity Pendulum)"
+    metric: "Theoretical L2(μ) Error Upper Bound"
+    result: "N/A (Theoretical)"
+    source: "Section 4.1, Eq. (4.6), arXiv:2102.09618"
+    notes: "證明總誤差滿足 E ≤ C e^(-c l m) + C m^(-k) + C p^(-r)，網路規模隨 1/ε 呈多項式增長，打破維度災難。"
+  - pde: "Multi-D Elliptic PDE (Variable-Coefficient Darcy Flow)"
+    metric: "Theoretical L2(μ) Error Upper Bound"
+    result: "N/A (Theoretical)"
+    source: "Section 4.2, Eq. (4.14), arXiv:2102.09618"
+    notes: "證明總誤差滿足 E ≤ C e^(-c l m^(1/d)) + C m^(-k) + C p^(-r)，Branch 規模 O(1 + p m log m log log m)，Trunk 規模 O(1 + p log² p)。"
+  - pde: "Nonlinear Parabolic PDE (Allen–Cahn Equation)"
+    metric: "Theoretical L2(μ) Error Upper Bound"
+    result: "N/A (Theoretical)"
+    source: "Section 4.3, Theorem 4.14, arXiv:2102.09618"
+    notes: "透過模擬有限差分格式建構網路，證明 E ≤ C exp(-c l m^(1/d)) + C p^(-4/d) + C m^(-1/d)（2D/3D 規模分別為 O(ε⁻⁶) 與 O(ε⁻⁸)）。"
+  - pde: "Nonlinear Hyperbolic PDE (1D Inviscid Burgers / Scalar Conservation Laws)"
+    metric: "Theoretical Lower & Upper Bounds"
+    result: "N/A (Theoretical)"
+    source: "Section 4.4, Theorems 4.21–4.23, arXiv:2102.09618"
+    notes: "證明 Lax–Friedrichs 模擬上界可打破維度災難，同時證明 L² 下界 E ≥ C/√p 與 L¹ 下界 E_L1 ≥ C/p，揭示線性 Trunk 展開的緩慢衰減極限。"
+limitations:
+  - "所有上界皆屬構造性存在證明，未刻畫實際梯度下降（SGD/Adam）最佳化過程是否能收斂至理論最優權重。"
+  - "泛化誤差界依賴參數維度 d_θ 與權重界 B，對高度過參數化（over-parameterized）深層網路仍偏保守。"
+  - "對於一般缺乏全純性或顯式數值格式結構的任意 Lipschitz 算子，仍無法避免理論上的維度災難。"
+extensions:
+  - "Shift-DeepONet（Hadorn, 2022）與 NOMAD（Seidman et al., 2022）：直接針對本文揭示的線性重建下界（√∑_{k>p} λ_k），引入非線性流形解碼器以突破 Kolmogorov n-width 瓶頸。"
+  - "FNO 誤差估計理論（Kovachki, Lanthaler & Mishra, 2021）：將同一三段誤差分解思想延伸至傅立葉神經算子。"
+  - "PCA-Net 複雜度上下界（Lanthaler, 2023）：進一步比較資料驅動 PCA 基底與神經網路 Trunk 基底的逼近最優性。"
+matrixAttributes:
+  inputRepresentation: "Fixed / random sensors u(x₁), …, u(xₘ)"
+  discretizationInvariant: "Query-only"
+  complexGeometry: "Moderate"
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "High"
+  complexity: "Algebraic in 1/ε (PDE-dependent)"
+  primaryPdes:
+    - "Gravity Pendulum ODE"
+    - "Darcy Flow"
+    - "Allen-Cahn"
+    - "Inviscid Burgers"
+pdeDemoIds:
+  - burgers_1d
+  - darcy_2d

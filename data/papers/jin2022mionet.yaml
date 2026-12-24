@@ -1,0 +1,139 @@
+id: jin2022mionet
+shortName: MIONet
+title: "MIONet: Learning Multiple-Input Operators via Tensor Product"
+authors:
+  - Pengzhan Jin
+  - Shuai Meng
+  - Lu Lu
+year: 2022
+venue: "SIAM Journal on Scientific Computing, 44(6), A3490–A3514"
+track: multi-uq
+tags:
+  - multi-input
+  - tensor-product
+  - universal-approximation
+  - hadamard-fusion
+  - banach-space
+  - inductive-bias
+links:
+  arxiv: "https://arxiv.org/abs/2202.06137"
+  doi: "https://doi.org/10.1137/22M1477751"
+  code: "https://github.com/lu-group/mionet"
+  project: null
+bibtex: |
+  @article{jin2022mionet,
+    title={MIONet: Learning Multiple-Input Operators via Tensor Product},
+    author={Jin, Pengzhan and Meng, Shuai and Lu, Lu},
+    journal={SIAM Journal on Scientific Computing},
+    volume={44},
+    number={6},
+    pages={A3490--A3514},
+    year={2022},
+    publisher={SIAM},
+    doi={10.1137/22M1477751}
+  }
+summary: >
+  MIONet（Multiple-Input Operator Network）首次將神經算子從單一 Banach 空間輸入推廣至多個 Banach 空間的乘積空間，
+  並證明多輸入連續算子的通用逼近定理。基於張量積空間分解與低秩近似，MIONet 採用多個獨立的 Branch Net 分別編碼各輸入函數
+  （如初始條件、邊界條件、變係數場與外力源項），再與單一 Trunk Net 進行 Hadamard 逐元素乘積並求和，
+  在相同參數量下大幅超越將多輸入直接串接的標準 DeepONet，且可自然嵌入線性與週期性等物理先驗知識。
+problemBackground: >
+  在實際的偏微分方程（PDE）與常微分方程（ODE）系統中，解算子通常同時依賴多個獨立的函數輸入——例如時變系統同時取決於
+  初始條件、邊界條件、空間變化的擴散係數場與源項函數，且這些輸入函數往往定義於不同維度或不同的空間域。
+  既有的 DeepONet 與 FNO 均僅針對單一 Banach 空間輸入 $\mathcal{G}: X \to Y$ 設計；若強行將多個不同網格或不同物理意義的
+  輸入函數串接（concatenate）為單一向量送入 DeepONet 的單一 Branch Net，不僅缺乏多空間乘積的理論逼近保證，
+  還會破壞各輸入間的結構分離性並造成高維參數膨脹與泛化效能退化。
+mathFormulation:
+  equation: >
+    \tilde{\mathcal{G}}(v_1, \dots, v_n)(y) = \mathcal{S}\!\left( \tilde{\mathbf{g}}_1(\varphi_{q_1}^1(v_1)) \odot \cdots \odot \tilde{\mathbf{g}}_n(\varphi_{q_n}^n(v_n)) \odot \tilde{\mathbf{f}}(y) \right) + b
+  explanation: >
+    設 $X_1, \dots, X_n$ 與 $Y = C(K_0)$ 為具 Schauder 基底的 Banach 空間，$K_i \subset X_i$ 為緊緻集，欲學習多輸入連續算子
+    $\mathcal{G}: K_1 \times \cdots \times K_n \to Y$。每個輸入函數 $v_i \in K_i$ 先經由正則座標投影
+    $\varphi_{q_i}^i: X_i \to \mathbb{R}^{q_i}$（實務上為 $q_i$ 個感測點上的函數值）離散化，再由第 $i$ 個獨立的 Branch Net
+    $\tilde{\mathbf{g}}_i: \mathbb{R}^{q_i} \to \mathbb{R}^p$ 編碼；輸出座標 $y \in K_0 \subset \mathbb{R}^d$ 則由 Trunk Net
+    $\tilde{\mathbf{f}}: \mathbb{R}^d \to \mathbb{R}^p$ 編碼。高秩張量積版本需輸出 $p_1 \times \cdots \times p_n$ 階張量，計算代價過高；
+    預設的低秩 MIONet 依據 Corollary 2.6（Eq. 3.2 / `eq:MIONet_low`）改採所有分支與 Trunk 輸出向量的 Hadamard 逐元素乘積
+    $\odot$，經分量求和算子 $\mathcal{S}(\mathbf{z}) = \sum_{j=1}^p z_j$ 並加上可學習偏置 $b \in \mathbb{R}$ 得到最終預測。
+    當 $n=1$ 時，MIONet 嚴格退化為標準 DeepONet。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+    - fusion
+  vanillaFormula: >
+    \mathcal{G}_\theta(v)(y) = \sum_{k=1}^{p} b_k\bigl(v(x_1), \dots, v(x_m)\bigr)\, t_k(y) + b_0
+  variantFormula: >
+    \tilde{\mathcal{G}}(v_1, \dots, v_n)(y) = \sum_{k=1}^{p} \left( \prod_{i=1}^{n} \tilde{g}_{k}^{i}\bigl(\varphi_{q_i}^i(v_i)\bigr) \right) \tilde{f}_k(y) + b
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: 多 Banach 空間乘積輸入離散化
+      delta: >
+        由單一輸入函數 $v \in X$ 擴充為 $n$ 個位於不同 Banach 空間（甚至不同定義域）的輸入函數組
+        $(v_1, \dots, v_n) \in K_1 \times \cdots \times K_n$，各自透過獨立的 Schauder 基底投影 $\varphi_{q_i}^i(v_i)$
+        離散為不同感測維度 $q_i$ 的向量，免除強制同網格串接的限制。
+    branch:
+      changeType: replaced
+      title: $n$ 路獨立平行 Branch Nets
+      delta: >
+        以 $n$ 個結構獨立的分支網路 $\tilde{\mathbf{g}}_1, \dots, \tilde{\mathbf{g}}_n$ 取代單一 Branch Net，
+        各自專責編碼一個輸入函數（可依輸入維度選用 FNN、ResNet 或 CNN）；若算子對第 $i$ 個輸入具線性性（如線性 PDE 的源項），
+        依 Corollary 2.11 僅需以線性網路參數化 $\tilde{\mathbf{g}}_i$ 即可嚴格保持線性歸納偏置。
+    fusion:
+      changeType: modified
+      title: 低秩張量積（Hadamard 逐元素乘積）融合
+      delta: >
+        將雙向內積推廣為 $(n+1)$ 路向量的逐元素 Hadamard 乘積再求和
+        $\mathcal{S}(\tilde{\mathbf{g}}_1 \odot \cdots \odot \tilde{\mathbf{g}}_n \odot \tilde{\mathbf{f}}(y)) + b$，
+        作為張量積空間 $C(K_1)\check{\otimes}_\epsilon \cdots \check{\otimes}_\epsilon C(K_n) \check{\otimes}_\epsilon Y$ 的低秩（CP 分解式）近似，
+        顯著壓低 Trunk 輸出參數規模並支援在 Trunk 嵌入週期層（periodic layer）等先驗約束。
+  deeponetContrast: null
+theoryGuarantees: >
+  論文利用 Banach 空間的內射張量積（injective tensor product）$C(K_1 \times \cdots \times K_n, Y) \cong
+  C(K_1) \check{\otimes}_\epsilon \cdots \check{\otimes}_\epsilon C(K_n) \check{\otimes}_\epsilon Y$ 與 Schauder 基底正則投影，
+  建立了多輸入算子的通用逼近定理（Theorem 2.5 與低秩等價形式 Corollary 2.6），並於 Theorem 2.7 給出包含截斷投影誤差
+  $M\sum_{i=1}^n L_i^\epsilon(q_i)$ 的顯式逼近誤差界（當各感測點數 $q_i \to \infty$ 時 $L_i^\epsilon(q_i) \to 0$）。
+  此外，Corollary 2.8 證明加入標量偏置 $b$ 可將誤差係數 $M$ 降至振幅的一半；Corollary 2.10 將理論擴展至多輸出算子；
+  Corollary 2.11 證明當算子對輸入 $v_i$ 為線性時，對應分支僅需線性映射即具通用逼近能力。
+benchmarks:
+  - pde: "Nonlinear ODE system (du1/dt = u2, du2/dt = -f1(t)sin(u1) + f2(t); G: (f1, f2) -> u1)"
+    metric: "Relative L2 error (5 trials)"
+    result: "MIONet (161K params): 1.69 ± 0.13% vs. DeepONet same-size (161K): 2.41 ± 0.27%, DeepONet best (151K): 2.26 ± 0.14%"
+    source: "Table 1, Section 4.1, arXiv:2202.06137"
+    notes: "f1, f2 採自 GRF (l=0.2)，1000 筆訓練／1000 筆測試樣本，各 100 等距感測點，ReLU + Adam 訓練 100,000 epochs。"
+  - pde: "1D Nonlinear Diffusion-Reaction PDE (du/dt = d/dx(D(x) du/dx) + k u^2 + g(x); G: (D, g) -> u)"
+    metric: "Relative L2 error (5 trials)"
+    result: "MIONet (161K params): 1.97 ± 0.11% vs. DeepONet same-size (161K): 5.25 ± 0.38%, DeepONet best (242K): 5.18 ± 0.11%"
+    source: "Table 2, Section 4.2, arXiv:2202.06137"
+    notes: "D(x) = 0.01(|f(x)|+1), k = 0.01；1000 筆訓練／5000 筆測試樣本，100×100 時空網格。MIONet 誤差較 DeepONet 降低逾 60%。"
+  - pde: "1D Advection-Diffusion PDE with periodic BC (du/dt + d/dx(a(x)u) = d/dx(D(x) du/dx); G: (u0, a, D) -> u)"
+    metric: "Relative L2 error (5 trials)"
+    result: "MIONet (422K): 1.98 ± 0.07%; MIONet (periodic, 422K): 1.29 ± 0.09% vs. DeepONet same-size (424K): 7.83 ± 0.49%, DeepONet best (332K): 7.70 ± 0.69%"
+    source: "Table 3, Section 4.3, arXiv:2202.06137"
+    notes: "三輸入算子學習；於 Trunk Net 嵌入週期層（periodic layer）後誤差進一步降至 1.29%，較最佳 DeepONet 精準近 6 倍。"
+limitations:
+  - "低秩 Hadamard 乘積假設在各輸入空間之間存在極強非線性高秩耦合時，可能需要較大的潛在寬度 $p$ 才能充分逼近完整張量積。"
+  - "輸入函數仍依賴固定感測點投影 $\\varphi_{q_i}^i(v_i)$，輸入端不具離散化不變性，若變更輸入取樣網格須重新插值或重新訓練。"
+  - "隨輸入函數數量 $n$ 增加，各分支皆須維護獨立網路且高秩版本參數呈指數成長 $\\prod_{i=1}^n p_i$，實務僅能仰賴低秩版本。"
+extensions:
+  - "Fourier-MIONet（Jiang et al., 2024）將 MIONet 多分支機制與 FNO 頻譜層結合，應用於地質碳封存多相流高維模擬。"
+  - "結合變形映射與線性保持 MIONet（Xiao et al., 2024; Hu & Jin, 2024）發展變幾何域算子學習與混合迭代 PDE 求解器。"
+  - "與物理資訊損失結合構成 PI-MIONet，在減少標註資料的同時處理多初始／邊界條件與多係數場 PDE。"
+matrixAttributes:
+  inputRepresentation: "Multiple discretized sensor vectors φ_q^i(v_i) across product Banach spaces + query coordinates y"
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: "O(Σ_i q_i p + n·p·N_q) per forward pass (low-rank Hadamard fusion)"
+  primaryPdes:
+    - Nonlinear ODE system
+    - 1D Diffusion-Reaction
+    - 1D Advection-Diffusion
+pdeDemoIds:
+  - advection_1d

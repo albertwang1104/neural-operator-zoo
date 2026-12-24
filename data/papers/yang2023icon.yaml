@@ -1,0 +1,111 @@
+id: yang2023icon
+shortName: ICON
+title: "In-Context Operator Learning with Data Prompts for Differential Equation Problems"
+authors:
+  - Liu Yang
+  - Siting Liu
+  - Tingwei Meng
+  - Stanley J. Osher
+year: 2023
+venue: "Proceedings of the National Academy of Sciences (PNAS), 120(39):e2310142120"
+track: operator-baselines
+tags:
+  - foundation-model
+  - in-context-learning
+  - data-prompts
+  - encoder-decoder-transformer
+  - few-shot-operator-learning
+  - forward-and-inverse-problems
+links:
+  arxiv: "https://arxiv.org/abs/2304.07993"
+  doi: "https://doi.org/10.1073/pnas.2310142120"
+  code: "https://github.com/LiuYangMage/in-context-operator-networks"
+  project: null
+bibtex: |
+  @article{yang2023context,
+    title={In-context operator learning with data prompts for differential equation problems},
+    author={Yang, Liu and Liu, Siting and Meng, Tingwei and Osher, Stanley J.},
+    journal={Proceedings of the National Academy of Sciences},
+    volume={120},
+    number={39},
+    pages={e2310142120},
+    year={2023},
+    doi={10.1073/pnas.2310142120},
+    eprint={2304.07993},
+    archivePrefix={arXiv}
+  }
+summary: |
+  情境式算子網路（In-Context Operator Networks, ICON）開創了科學計算中「無需更新權重的情境式算子學習（In-Context Operator Learning）」基礎模型範式。受大型語言模型少樣本提示（Few-shot Prompting）的啟發，ICON 僅訓練單一約 3,000 萬參數的編碼器－解碼器 Transformer 作為「算子學習器（Operator Learner）」；在推論階段，只需將未知微分方程的數組範例條件－關注量配對（Condition–QoI demos）與待求問題條件組成資料提示（Data Prompt）送入網路，模型即可在單次前向傳播中隱式辨識該未知算子並對任意查詢點預測解值，無需任何微調或重新訓練，且可同時統一處理正問題與反問題。
+problemBackground: |
+  傳統神經算子（如 DeepONet、FNO、GNO、CNO）皆遵循「一個算子、一個網路」的範式：網路權重僅能逼近單一特定微分方程與固定參數（或固定參數族）對應的解算子，一旦面對新參數、新邊界條件、新方程形式，或是從正問題切換為反問題，就必須重新收集大量資料並從頭訓練或微調權重。如何借鑒大語言模型的情境學習（In-Context Learning）能力，訓練單一通用的「算子元學習器」以資料提示即時適應新物理算子，成為 PDE 基礎模型的重要里程碑。
+mathFormulation:
+  equation: |
+    \hat{v}_q(y) = \mathcal{T}_\theta\!\Big(\underbrace{\{(c_j, v_j)\}_{j=1}^{K}}_{\text{Demo Pairs}},\; \underbrace{c_q}_{\text{Question Condition}};\; y\Big), \quad
+    \mathcal{L}(\theta) = \mathbb{E}_{\mathcal{G},\, \{(c_j,v_j)\},\, (c_q, y)}\!\left[\big\|\mathcal{T}_\theta(\text{Prompt}; y) - \mathcal{G}(c_q)(y)\big\|_2^2\right]
+  explanation: |
+    每個函數（條件 $c$ 或關注量 QoI $v$）均表示為一組無序的鍵值對集合 $\{(k_i, u(k_i))\}$，其中鍵（key）編碼時空座標與項次標籤（term, time, space），值（value）為函數觀測值，並附加獨熱索引向量 $\mathbf{e}_j$（條件）與 $-\mathbf{e}_j$（QoI）以區分不同範例（Table 1）。編碼器為標準多頭自注意力 Transformer，將 $K$ 組範例對（$K \in \{1,\dots,5\}$）與待求問題條件 $c_q$ 拼接為提示矩陣 $\text{Prompt}$，透過自注意力跨範例歸納出當前未知算子 $\mathcal{G}$ 與問題條件的聯合表徵；解碼器採用「無自注意力」的純交叉注意力（Cross-Attention）Transformer，接收任意數量查詢座標 $y$ 並相互獨立地並行輸出預測值 $\hat{v}_q(y)$。訓練資料涵蓋 19 類 ODE/PDE/平均場控制（MFC）正反問題、共 19,000 個獨立算子。
+architectureDiff:
+  family: foundation
+  baseDiagram: foundation
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \hat{v}_q(y) = \operatorname{Dec}_{\text{CrossAttn}}\!\Big(W_q y,\; \operatorname{Enc}_{\text{SelfAttn}}\!\big(\{(c_j, v_j)\}_{j=1}^{K} \cup \{c_q\}\big)\Big)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      DeepONet 學習的是單一固定的函數對函數映射 $\mathcal{G}_\theta: u \mapsto \mathcal{G}(u)$；ICON 則將學習層級提升一階至「算子學習器（Meta-Operator Learner）」範式，輸入為包含範例對與問題條件的資料提示，透過單次前向注意力推理在情境中即時學出未知算子並套用於新條件，全程零梯度更新。
+    inputHandling: |
+      DeepONet 僅接收單一待測輸入函數於固定感測點的向量；ICON 將所有範例條件、範例 QoI 與待求條件統一表示為置換不變的鍵值對 Token 矩陣（每條函數可具不同採樣數與採樣位置），天然統一多類正問題、反問題與 1D/2D 時空域映射。
+    discretization: |
+      由於編碼器對 Token 排列具置換不變性且解碼器移除自注意力（查詢點彼此獨立），ICON 同時對範例採樣數（支援少至 10 點或多至 500 點的超解析／次解析度泛化）與輸出查詢座標具備彈性離散無關性（Token-based）；DeepONet 則受限於固定輸入感測網格。
+    strengthsVsDeepONet:
+      - 單一 30M 參數模型即可零梯度更新（Zero Weight Update）同時求解 19 類截然不同的 ODE、PDE 與平均場控制（MFC）正反問題，而 DeepONet 需為每一個方程與參數重訓獨立模型。
+      - 具備跨分布算子外推（OOD Operator）與隨訓練方程多樣性擴展而湧現的新方程形式泛化能力（Fig. 7–8）。
+      - 透過鍵值對 Token 表示原生支援任意採樣解析度（從訓練的 41–50 點零微調泛化至 10–500 點，MFC 問題收斂至 <1% 誤差）。
+    tradeoffsVsDeepONet:
+      - 推論階段必須額外提供 1–5 組同算子的真實「條件－解」範例作為資料提示（Data Prompt），若完全沒有範例數據則無法運作；DeepONet 訓練後僅需待求輸入即可推論。
+      - 提示矩陣將所有範例鍵值對拼接後送入標準自注意力（$O(L_{\text{prompt}}^2)$），難以直接擴展至高解析度 2D/3D 稠密流場網格（數萬空間點 × 多範例將導致序列過長）。
+theoryGuarantees: |
+  本文未提出正式萬能逼近定理，而是透過結構分析與系統性控制實驗建立情境式算子學習的運作機制：(1) 論證無自注意力解碼器確保任意查詢點 $y$ 的輸出嚴格互不干擾，對應於良好定義的連續函數求值；(2) 透過置換不變鍵值對編碼解釋為何 Transformer 能無微調執行超／次解析度推論；(3) 藉由逐步擴增 ODE 方程家族多樣性的消融實驗（Section 4.5, Fig. 8），實證驗證預訓練任務多樣性是湧現未知方程形式泛化能力的關鍵條件。
+benchmarks:
+  - pde: "19 Differential Equation Problems (ODE 1–3, Damped Oscillator, Poisson, Linear/Nonlinear Reaction-Diffusion, MFC Forward & Inverse)"
+    metric: "Average relative L1 error (in-distribution, 1–5 demos)"
+    result: "< 6% with 1 demo (one-shot); ~2% for the majority of 19 problems with 5 demos"
+    source: "Section 4.2 & Fig. 5, PNAS 120(39):e2310142120 / arXiv:2304.07993"
+    notes: "單一 30M 參數 ICON 模型於 19,000 個算子預訓練；每類問題測試 500 筆情境任務（100 個新算子 × 5 例），所有 19 類問題誤差隨範例數由 1 增至 5 單調下降。"
+  - pde: "Problem 17: Mean-Field Control (MFC) g-parameter 2D→2D (Super/Sub-resolution Generalization)"
+    metric: "Average relative error (10 to 500 key-value pairs)"
+    result: "Converges below 1% as key-value pairs increase to 500 (even with 1 demo / one-shot)"
+    source: "Section 4.3 & Fig. 6, PNAS 120(39):e2310142120 (PMC10523630)"
+    notes: "僅於每函數 41–50 個鍵值對上訓練，零微調直接泛化至 10–500 個隨機採樣鍵值對。"
+  - pde: "Out-of-Distribution Operators (Problems 5, 6 ODE 3 & Problems 11, 12 Linear Reaction-Diffusion)"
+    metric: "Average relative error over expanded parameter grid"
+    result: "Accurate prediction maintained beyond training parameter box (5 demos, qualitative/heatmap Fig. 7)"
+    source: "Section 4.4 & Fig. 7, PNAS 120(39):e2310142120 (PMC10523630)"
+    notes: "論文將此處結果以參數網格熱圖（Fig. 7A–D）呈現，未另列數值表格，顯示在訓練參數範圍外仍保持低誤差。"
+limitations:
+  - 主要驗證於 1D ODE、1D 邊值 PDE 與 1D+1D 平均場控制問題（每函數 41–50 個鍵值對，最大提示長度 550），受限於標準自注意力的二次序列長度複雜度，難以直接處理高解析度 2D/3D 稠密流場。
+  - 推論時必須仰賴至少 1–5 組目標算子的已解範例對作為資料提示，在極端冷啟動（零範例）情境下無法直接使用。
+  - 當目標方程形式與預訓練方程家族差異過大時（例如僅以 ODE 2 訓練無法泛化至新 ODE，Section 4.5），情境泛化能力會明顯受限。
+extensions:
+  - ICON-LM (Yang et al., 2023/2024)：引入因果掩碼（Causal Masking）類大語言模型單一解碼器架構，提升多任務情境提示效率與擴展性。
+  - Multimodal ICON / PROSE (Liu et al., 2024)：進一步結合自然語言或符號方程表達式作為多模態提示，降低純資料範例的需求。
+  - VICON (Cao et al., 2025/2026)：將視覺 Patch Token 引入情境算子網路，將 ICON 範式擴展至高維 2D 多物理場流體力學預測。
+matrixAttributes:
+  inputRepresentation: "範例條件－解鍵值對與待求條件拼接之 Data Prompt 矩陣"
+  discretizationInvariant: "Token-based"
+  complexGeometry: "Moderate"
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "Pretrain + Few-shot"
+  complexity: "O(L_prompt² · d + N_query · L_prompt · d)"
+  primaryPdes:
+    - "1D Forward & Inverse ODEs"
+    - "1D Poisson & Reaction-Diffusion"
+    - "1D+1D Mean-Field Control (MFC)"
+pdeDemoIds:
+  - antiderivative_1d

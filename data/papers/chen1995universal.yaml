@@ -1,0 +1,77 @@
+id: chen1995universal
+shortName: "Chen & Chen UAT"
+title: "Universal approximation to nonlinear operators by neural networks with arbitrary activation functions and its application to dynamical systems"
+authors:
+  - "Tianping Chen"
+  - "Hong Chen"
+year: 1995
+venue: "IEEE Transactions on Neural Networks"
+track: foundation-theory
+tags:
+  - universal-approximation
+  - tauber-wiener
+  - operator-theory
+  - dynamical-systems
+  - shallow-network
+links:
+  arxiv: null
+  doi: "https://doi.org/10.1109/72.392253"
+  code: null
+  project: null
+bibtex: |
+  @article{chen1995universal,
+    title={Universal approximation to nonlinear operators by neural networks with arbitrary activation functions and its application to dynamical systems},
+    author={Chen, Tianping and Chen, Hong},
+    journal={IEEE Transactions on Neural Networks},
+    volume={6},
+    number={4},
+    pages={911--917},
+    year={1995},
+    doi={10.1109/72.392253}
+  }
+summary: "首度將神經網路通用逼近定理從有限維函數推廣至無限維 Banach 空間之間的連續非線性算子，並以雙線性內積結構奠定 DeepONet 的理論原點。"
+problemBackground: |
+  1989 年前後 Cybenko 與 Hornik 等人證明了單隱藏層神經網路可均勻逼近有限維緊緻集合上的任意連續函數，但物理與控制工程中的動態系統識別（dynamical system identification）本質上是「輸入函數（訊號）映射至輸出函數（軌跡）」的無窮維非線性算子映射。傳統有限維神經網路無法直接回答：究竟何種激活函數與雙分支網路結構，才能在任意給定精度下均勻逼近整個函數空間上的非線性泛函（functional）與非線性算子（operator）？
+mathFormulation:
+  equation: "\\left| G(u)(y) - \\sum_{k=1}^{p} \\left( \\sum_{i=1}^{n} c_i^k \\sigma\\!\\left( \\sum_{j=1}^{m} \\xi_{ij}^k u(x_j) + \\theta_i^k \\right) \\right) \\sigma(w_k \\cdot y + \\zeta_k) \\right| < \\epsilon"
+  explanation: "定理 5（算子通用逼近定理）：設 σ 為連續非多項式之 Tauber–Wiener（TW）函數，V ⊂ C(K₁) 與 K₂ ⊂ ℝ^d 為緊緻集合，G : V → C(K₂) 為連續非線性算子。對任意 ε > 0，皆存在有限感測點 {x_j}_{j=1}^m、係數分支項（單隱藏層網路，對應後世 Branch Net）與座標基底項（單層網路，對應後世 Trunk Net）之內積展開，在所有 u ∈ V 與 y ∈ K₂ 上均勻達到小於 ε 的誤差。"
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: true
+  modifiedBlocks: []
+  vanillaFormula: "\\mathcal{G}(u)(y) = \\sum_{k=1}^{p} b_k\\big(u(x_1), \\dots, u(x_m)\\big)\\, \\tau_k(y) + b_0"
+  variantFormula: "\\mathcal{G}_{\\text{CC}}(u)(y) = \\sum_{k=1}^{p} \\sum_{i=1}^{n} c_i^k \\sigma\\!\\left(\\sum_{j=1}^{m} \\xi_{ij}^k u(x_j) + \\theta_i^k\\right) \\sigma(w_k \\cdot y + \\zeta_k)"
+  blockAnnotations: {}
+  deeponetContrast: null
+theoryGuarantees: |
+  1. 刻畫 Tauber–Wiener（TW）激活函數類：對任意緩增分布空間 S'(ℝ) 中的連續函數 σ，其屬於 TW 類的充要條件為 σ 非多項式。
+  2. 證明單隱藏層網路對緊緻 Banach 空間子集上連續非線性泛函與連續非線性算子的均勻逼近存在性（Theorem 4 & Theorem 5）。
+  3. 證明神經網路可將動態系統之輸入訊號整體映射至輸出函數軌跡，而非僅在單一時間點逼近。
+benchmarks:
+  - pde: "General Continuous Nonlinear Operators & Dynamical Systems"
+    metric: "Uniform Supremum Error (sup_{u∈V, y∈K₂} |G(u)(y) - G_N(u)(y)|)"
+    result: "N/A (Theoretical)"
+    source: "Theorem 5, IEEE Trans. Neural Networks 6(4):911–917 (1995); verbatim statement verified via Lu et al. (2021) Theorem 1"
+    notes: "純理論存在性證明（且 IEEE 原文為付費牆文獻），未包含數值 PDE 基準誤差表；其定理 5 構造直接成為 DeepONet 雙網路內積架構之數學原型。"
+limitations:
+  - "僅提供單隱藏層淺層網路的存在性（existence）證明，未給出網路寬度 p、n 與感測點數 m 隨誤差 ε 增長的定量逼近速率（可能遭遇維度災難）。"
+  - "並未討論實際訓練演算法、最佳化誤差或有限樣本下的泛化誤差。"
+  - "要求輸入空間 V ⊂ C(K₁) 為緊緻集合且感測點 {x_j} 固定，未能直接處理不連續算子或任意變化網格。"
+extensions:
+  - "DeepONet（Lu et al., 2021）：將單隱藏層構造推廣至深層 Branch–Trunk 神經網路並提出參數共享的 Unstacked 架構。"
+  - "DeepONet 誤差估計理論（Lanthaler et al., 2022）：建立編碼、逼近、重建三段誤差分解，並證明特定 PDE 可打破維度災難。"
+  - "神經算子積分核框架（Kovachki et al., 2023）：將通用逼近推廣至離散化不變的無限維積分核神經算子。"
+matrixAttributes:
+  inputRepresentation: "Fixed sensors u(x₁), …, u(xₘ)"
+  discretizationInvariant: "Query-only"
+  complexGeometry: "Moderate"
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "High"
+  complexity: "Theoretical (shallow width p·n)"
+  primaryPdes:
+    - "Dynamical Systems"
+    - "Continuous Nonlinear Operators"
+pdeDemoIds: []

@@ -1,0 +1,106 @@
+id: he2024geomdeeponet
+shortName: Geom-DeepONet
+title: "Geom-DeepONet: A point-cloud-based deep operator network for field predictions on 3D parameterized geometries"
+authors:
+  - Junyan He
+  - Seid Koric
+  - Diab Abueidda
+  - Ali Najafi
+  - Iwona Jasiuk
+year: 2024
+venue: "Computer Methods in Applied Mechanics and Engineering (CMAME), 429:117130"
+track: geometry-hybrid
+tags:
+  - 3D Parameterized Geometry
+  - Point Cloud
+  - Signed Distance Function (SDF)
+  - SIREN
+  - Intermediate Fusion
+  - Solid Mechanics
+links:
+  arxiv: "https://arxiv.org/abs/2403.14788"
+  doi: "https://doi.org/10.1016/j.cma.2024.117130"
+  code: null
+  project: null
+bibtex: |
+  @article{he2024geomdeeponet,
+    title = {Geom-DeepONet: A point-cloud-based deep operator network for field predictions on 3D parameterized geometries},
+    author = {He, Junyan and Koric, Seid and Abueidda, Diab and Najafi, Ali and Jasiuk, Iwona},
+    journal = {Computer Methods in Applied Mechanics and Engineering},
+    volume = {429},
+    pages = {117130},
+    year = {2024},
+    doi = {10.1016/j.cma.2024.117130}
+  }
+summary: >
+  Geom-DeepONet 針對可變三維參數化幾何（3D parameterized geometries）上的場量預測問題，將符號距離函數（SDF）與正弦隱式神經表示網路（SIREN）引入 DeepONet 的 Trunk 網路，並搭配 Branch–Trunk 中間層逐元素融合與彈性點雲維度設計。該架構可在不同節點數與不同網格拓撲的 3D 幾何上直接預測純量與向量物理場（如 von Mises 應力與 3D 位移場），相較隱式有限元素模擬達成逾 10^5 倍推理加速，且精度與記憶體效率均大幅優於 PointNet 與 Vanilla DeepONet。
+problemBackground: >
+  工程設計與最佳化流程經常需要在持續變動的 3D 幾何形狀上反覆進行高成本的有限元素（FE）模擬，且不同設計樣本通常具有相異的網格節點數與元素拓撲。既有的 PointNet 代理模型要求訓練與推理階段固定點雲數量（如 5000 點）且 GPU 記憶體消耗高昂；而傳統 Vanilla DeepONet 的 Trunk 網路僅輸入空間座標 (x, y, z)，當幾何域隨設計參數改變時，同一座標在不同幾何中可能位於內部或外部邊界附近，導致網路無法辨識節點相對於幾何邊界的位置關係，泛化誤差顯著惡化。
+mathFormulation:
+  equation: '\hat{\mathcal{G}}(\mathbf{P})(\mathbf{X}, \mathrm{SDF})_{i c} = \sum_{h=1}^{H} B^{\beta}_{h c}\!\left(\mathbf{P}\right) \, T^{\beta}_{i h c}\!\left(\mathbf{X}_i, \mathrm{SDF}_i, \mathbf{F}_i\right), \quad F_{i h} = B^{\alpha}_{h}(\mathbf{P}) \, T^{\alpha}_{i h}(\mathbf{X}_i, \mathrm{SDF}_i)'
+  explanation: >
+    其中 $\mathbf{P} \in \mathbb{R}^n$ 為定義 3D 參數化幾何與載荷條件的輸入參數向量，$\mathbf{X}_i = (x_i, y_i, z_i)$ 與 $\mathrm{SDF}_i \le 0$ 分別代表第 $i$ 個點雲節點的空間座標及至外部表面的符號距離函數（外表面為 $0$，內部為負值）。Branch 網路與結合 SIREN 層的 Trunk 網路先於中間層產生編碼 $B^\alpha$ 與 $T^\alpha$，透過愛因斯坦縮併（Einstein summation）執行中間資料融合 $F_{ih} = B^\alpha_h T^\alpha_{ih}$ 後送入後續網路，最終將末層輸出 $B^\beta$ 與 $T^\beta$ 沿隱維度 $h = 1,\dots,H$（基準設定 $H=32$）縮併，同時輸出 $c$ 個向量場分量（例如 $c=1$ 為 von Mises 應力，$c=4$ 為應力與三軸位移）。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - geometry
+    - trunk
+    - fusion
+  vanillaFormula: '\hat{\mathcal{G}}(\mathbf{P})(\mathbf{X})_{i} = \sum_{h=1}^{H} B_{h}(\mathbf{P})\, T_{i h}(\mathbf{X}_i)'
+  variantFormula: 'F_{i h} = B^{\alpha}_{h}(\mathbf{P})\, T^{\alpha}_{i h}(\mathbf{X}_i, \mathrm{SDF}_i), \quad \hat{\mathcal{G}}(\mathbf{P})(\mathbf{X}, \mathrm{SDF})_{i c} = \sum_{h=1}^{H} B^{\beta}_{h c}\, T^{\beta}_{i h c}'
+  blockAnnotations:
+    geometry:
+      changeType: added
+      title: "點雲重取樣與 SDF 幾何增強"
+      delta: "在 3D 網格節點座標 (x, y, z) 之外計算各節點至外部幾何表面的符號距離函數 SDF，同時於訓練階段隨機重取樣固定點數以支援批次訓練，推理階段則保留任意節點數維度。"
+    trunk:
+      changeType: replaced
+      title: "SDF 增強之 SIREN Trunk 網路"
+      delta: "將 Trunk 後半段全連接層替換為正弦激活函數的 SIREN（Sinusoidal Representation Network）區塊，並同時接收顯式座標 (x, y, z) 與隱式幾何距離 SDF 作為輸入。"
+    fusion:
+      changeType: modified
+      title: "中間層逐元素融合與向量場張量縮併"
+      delta: "於 Branch 與 Trunk 末層內積之前引入基於 einsum 的中間逐元素乘積融合 F_{ih} = B^alpha_h T^alpha_{ih}，並將末端點積擴展至多分量輸出維度 c 以聯合預測向量物理場。"
+  deeponetContrast: null
+theoryGuarantees: >
+  本文屬以幾何表達與工程代理建模為導向的架構創新研究，未建立新的泛函逼近定理或收斂速率證明；其理論基礎繼承自 DeepONet 的算子萬能逼近架構，並結合隱式神經表示（SDF 與 SIREN 週期激活函數對高頻幾何細節的表達能力）以及 Wang et al. (2022) 所提出的中間層融合機制，藉此提升可變幾何域上的資訊耦合與泛化性能。
+benchmarks:
+  - pde: "3D Parameterized Beam with Circular Hole (Elastoplastic von Mises Stress)"
+    metric: "Stress MAE (MPa) / Training Time / GPU Memory"
+    result: "MAE 1.55 MPa (subset) & 1.57 MPa (all mesh nodes); 591 s training; 1.20 GB GPU memory"
+    source: "Table 3, arXiv:2403.14788"
+    notes: "對照組 Vanilla DeepONet 為 6.96 / 6.98 MPa (347 s, 0.96 GB)；PointNet 為 3.35 MPa (7450 s, 37.93 GB)，單顆 NVIDIA A100 GPU、batch size 16。"
+  - pde: "3D Cuboid with Randomly Oriented Ellipsoidal Void (Stress + 3D Displacement Vector Field)"
+    metric: "Stress MAE & Rel. Err / Displacement MAE & Rel. Err"
+    result: "Larger model: Stress 6.16 MPa (4.28%), Disp. 1.39e-4 mm (7.87%); Baseline: 7.25 MPa (5.05%), 1.68e-4 mm (9.14%)"
+    source: "Table 4, arXiv:2403.14788"
+    notes: "同時預測 4 個輸出分量（von Mises 應力與 u_x, u_y, u_z 位移），Baseline 訓練時間 4636 s，Larger model 為 5604 s。"
+  - pde: "3D Multi-Mesh Zero-Shot Generalization (M1–M3, 47,962 to 1,684,604 nodes)"
+    metric: "Inference Time vs Implicit FE / Stress MAE / Displacement MAE"
+    result: "M3 (1,684,604 nodes): 35.58 ms vs FE 3742 s (>10^5x speedup), Stress MAE 5.20 MPa, Disp. MAE 1.66e-4 mm"
+    source: "Table 5, arXiv:2403.14788"
+    notes: "同一已訓練模型可直接於不同網格解析度推理：M1 (57,408 nodes) 2.03 ms / 5.52 MPa；M2 (325,726 nodes) 7.68 ms / 5.14 MPa。"
+limitations:
+  - "僅適用於可由有限維參數向量完整定義的參數化 3D 幾何（parameterized geometries），無法直接處理拓撲任意變化的非參數化 CAD 幾何。"
+  - "預先計算每個 3D 節點的符號距離函數（SDF）需額外前處理成本，對複雜自由曲面可能成為瓶頸。"
+  - "純資料驅動訓練仍存在一定程度的光譜偏差（spectral bias），對極端高梯度應力集中區域的捕捉精度尚有改進空間。"
+  - "不同節點數的網格在推理時若不進行重取樣或補齊，需逐一推論而無法直接批次並行。"
+extensions:
+  - "Point-DeepONet（Park & Kang, 2024/2025）進一步以 PointNet 編碼任意非參數化 3D 點雲幾何，突破參數化幾何限制。"
+  - "可結合物理資訊損失（Physics-Informed Loss）或深層能量法（Deep Energy Method）以降低 3D 有限元素訓練資料需求。"
+  - "引入多尺度傅立葉特徵或可調頻率 SIREN 初始化，以進一步緩解高應力梯度區域的光譜偏差。"
+matrixAttributes:
+  inputRepresentation: "3D geometric/load parameter vector (Branch) + nodal 3D coordinates & SDF point cloud (Trunk)"
+  discretizationInvariant: Query-only
+  complexGeometry: Native
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: "O(N_nodes · H) per 3D geometry inference; 25.6k–38.3k trainable parameters"
+  primaryPdes:
+    - "3D Elastoplasticity (von Mises Stress & Displacement)"
+    - "Solid Mechanics on Variable 3D Geometries"
+pdeDemoIds: []

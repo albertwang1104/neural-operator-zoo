@@ -1,0 +1,107 @@
+id: hadorn2022shift
+shortName: Shift-DeepONet
+title: "Shift-DeepONet: Extending Deep Operator Networks for Discontinuous Output Functions"
+authors:
+  - Patrik Simon Hadorn
+year: 2022
+venue: "ETH Zurich, Seminar for Applied Mathematics (Master's Thesis)"
+track: basis-nwidth
+tags:
+  - Shift-DeepONet
+  - Nonlinear Reconstruction
+  - Kolmogorov n-Width
+  - Discontinuous PDEs
+  - Hyperbolic Conservation Laws
+links:
+  arxiv: null
+  doi: null
+  code: null
+  project: https://arxiv.org/abs/2210.01074
+bibtex: |
+  @mastersthesis{hadorn2022shift,
+    title={Shift-DeepONet: Extending Deep Operator Networks for Discontinuous Output Functions},
+    author={Hadorn, Patrik Simon},
+    year={2022},
+    school={ETH Zurich, Seminar for Applied Mathematics}
+  }
+summary: >-
+  針對原始 DeepONet 在學習具移動不連續面與激波之雙曲型 PDE 解算子時受限於線性重建（Kolmogorov n-width 緩慢衰減）的根本瓶頸，提出 Shift-DeepONet。此架構引入依賴輸入函數的 Scale-Net 與 Shift-Net，在查詢座標進入 Trunk 網路前動態施加仿射平移與縮放變換，使基底函數能隨輸入條件追蹤移動波前與不連續面；其後續由同團隊（Lanthaler, Molinaro, Hadorn & Mishra, arXiv:2210.01074 / ICLR 2023 Oral）完成嚴謹逼近理論證明與完整基準驗證。
+problemBackground: >-
+  許多雙曲守恆律與對流主導型 PDE（如線性對流、無黏 Burgers 激波與可壓縮 Euler 方程）的解包含隨初始條件移動的不連續面或劇烈梯度。理論分析顯示，任何採用固定基底線性重建的模型（如標準 DeepONet、POD-DeepONet 或 PCA-Net），其逼近誤差受限於輸出推前測度共變異數譜尾端和或 Kolmogorov n-width；在移動方波或激波問題中，線性基底數 p 必須隨誤差容許度 \epsilon^{-1} 線性增長，導致網路參數量急劇膨脹而難以有效學習尖銳不連續特徵。
+mathFormulation:
+  equation: >-
+    \mathcal{N}^{\mathrm{sDON}}(\bar{u})(y) = \sum_{k=1}^{p} \beta_k(\bar{u})\,\tau_k\!\left(\mathcal{A}_k(\bar{u})\cdot y + \gamma_k(\bar{u})\right)
+  explanation: >-
+    輸入函數 \bar{u} 透過 m 個感測器編碼為 \mathcal{E}(\bar{u}) \in \mathbb{R}^m。除保留原有的 Branch 係數網路 \beta_k: \mathbb{R}^m \to \mathbb{R} 與 Trunk 基底網路 \tau_k: \mathbb{R}^{d'} \to \mathbb{R} 外，Shift-DeepONet 新增依賴輸入函數的 Scale-Net \mathcal{A}_k: \mathbb{R}^m \to \mathbb{R}^{d'\times d'} 與 Shift-Net \gamma_k: \mathbb{R}^m \to \mathbb{R}^{d'}。透過在 Trunk 輸入端執行依賴輸入的座標仿射變換 y \mapsto \mathcal{A}_k(\bar{u})\cdot y + \gamma_k(\bar{u})，使基底函數本身成為輸入函數的非線性函數，從而打破固定子空間線性重建的限制；當 \mathcal{A}_k \equiv \mathbf{I} 且 \gamma_k \equiv \mathbf{0} 時退化回標準 DeepONet。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - branch
+    - trunk
+    - fusion
+  vanillaFormula: >-
+    \mathcal{N}^{\mathrm{DON}}(\bar{u})(y) = \sum_{k=1}^{p} \beta_k(\bar{u})\,\tau_k(y)
+  variantFormula: >-
+    \mathcal{N}^{\mathrm{sDON}}(\bar{u})(y) = \sum_{k=1}^{p} \beta_k(\bar{u})\,\tau_k\!\left(\mathcal{A}_k(\bar{u})\cdot y + \gamma_k(\bar{u})\right)
+  blockAnnotations:
+    branch:
+      changeType: modified
+      title: 增設輸入相依 Scale-Net 與 Shift-Net
+      delta: 除原 Branch 輸出係數 \beta_k(\bar{u}) 外，另由輸入感測向量 \mathcal{E}(\bar{u}) 透過額外子網路預測每個基底對應的縮放矩陣 \mathcal{A}_k(\bar{u}) 與平移向量 \gamma_k(\bar{u})。
+    trunk:
+      changeType: modified
+      title: 動態仿射變換查詢座標輸入
+      delta: 查詢座標 y 不再直接輸入固定 Trunk，而是先經 \mathcal{A}_k(\bar{u})\cdot y + \gamma_k(\bar{u}) 映射至對齊波前或激波位置的移動參考座標系，大幅減少表徵不連續面所需的基底數 p。
+    fusion:
+      changeType: modified
+      title: 由線性重建躍升為非線性重建
+      delta: 雖然外層仍以 \sum_{k=1}^p \beta_k \tau_k 形式加權求和，但因 \tau_k 透過座標變換非線性依賴輸入 \bar{u}，整體解碼器已跳脫固定線性子空間，不受線性 Kolmogorov n-width 下界制約。
+  deeponetContrast: null
+theoryGuarantees: >-
+  在 Hadorn (2022) 提出架構後，其與同組學者於配套論文 Lanthaler, Molinaro, Hadorn & Mishra (2022, arXiv:2210.01074 / ICLR 2023 Oral) 建立了嚴謹的上下界理論：針對一維方波線性對流算子，定理 3.1 證明任何 DeepONet 皆滿足下界 \mathbb{E}[\|\mathcal{G}_{\mathrm{adv}}(\bar{u}) - \mathcal{N}^{\mathrm{DON}}(\bar{u})\|_{L^1}] \ge C / \min(m,p)，故達誤差 \epsilon 至少需 \mathrm{size} \gtrsim \epsilon^{-2}；反之定理 3.2 證明 Shift-DeepONet 僅需均勻有界之基底數 p \le C 與 \mathrm{size} \le C\epsilon^{-1} 即可達誤差 \le \epsilon。針對無黏 Burgers 方程（T > \pi 產生激波），定理 3.4 證明 DeepONet 需 \mathrm{size} \ge p \gtrsim \epsilon^{-1}，而定理 3.5 證明 Shift-DeepONet 僅需 p \le C、m = 3 與對數多項式參數量 \mathrm{size} \le C\log(\epsilon^{-1})^2 即可逼近至任意精度 \epsilon。
+benchmarks:
+  - pde: 1D Linear Advection Equation (discontinuous square waves, T = 0.25)
+    metric: Relative median L1 error (128 test samples)
+    result: "2.76% (IQR: 1.4%–5.4%)"
+    source: "Lanthaler, Molinaro, Hadorn & Mishra (2022, arXiv:2210.01074 / ICLR 2023), Table 1 & Table 11"
+    notes: "原 Hadorn (2022) 碩士論文無公開 arXiv 預印本，此處採用同作者團隊正式發表的配套論文基準：Shift-DeepONet（2.76%）相較標準 DeepONet（7.95%，IQR 4.9%–13.8%）誤差降低逾 2.8 倍；同期 FNO 為 0.71%。"
+  - pde: 1D Inviscid Burgers' Equation (shock formation)
+    metric: Relative median L1 error (128 test samples)
+    result: "7.83% (IQR: 6.7%–9.6%)"
+    source: "Lanthaler, Molinaro, Hadorn & Mishra (2022, arXiv:2210.01074 / ICLR 2023), Table 1 & Table 11"
+    notes: "相較標準 DeepONet（28.5%，IQR 25.4%–32.4%）誤差降低約 3.6 倍；ResNet 為 20.16%，FCNN 為 23.23%，FNO 為 1.57%。"
+  - pde: 1D Lax-Sod Shock Tube (Compressible Euler)
+    metric: Relative median L1 error (128 test samples)
+    result: "2.76% (IQR: 2.0%–3.75%)"
+    source: "Lanthaler, Molinaro, Hadorn & Mishra (2022, arXiv:2210.01074 / ICLR 2023), Table 1 & Table 11"
+    notes: "優於 DeepONet（4.22%）、ResNet（4.47%）與 FCNN（8.83%）；FNO 為 1.56%。"
+  - pde: 2D Four-Quadrant Riemann Problem (Compressible Euler)
+    metric: Relative median L1 error (128 test samples)
+    result: "0.12% (IQR: 0.10%–0.15%)"
+    source: "Lanthaler, Molinaro, Hadorn & Mishra (2022, arXiv:2210.01074 / ICLR 2023), Table 1 & Table 11"
+    notes: "誤差較標準 DeepONet（0.89%，IQR 0.77%–1.1%）降低逾 7 倍，與 FNO（0.12%，IQR 0.10%–0.14%）並列最佳。"
+limitations:
+  - 每個基底模態 k 均需對應獨立的縮放矩陣 \mathcal{A}_k(\bar{u}) \in \mathbb{R}^{d'\times d'} 與平移向量 \gamma_k(\bar{u}) \in \mathbb{R}^{d'}，在高維空間與較大基底數 p 下會顯著增加參數量與訓練成本（如 2D Riemann 基準中 Shift-DeepONet 達 6.85M 參數，高於 DeepONet 的 0.61M）。
+  - 僅能透過仿射座標變換對齊特徵，對於拓撲結構劇變或多重複雜交互激波，表現仍遜於具全層非線性頻域／卷積重構能力之 FNO（如 1D 對流與 Burgers 基準）。
+  - 輸入函數編碼仍依賴固定感測點 \mathcal{E}(\bar{u})，對輸入網格變化不具備離散不變性。
+extensions:
+  - 啟發了 flexDeepONet（以共用 Pre-Net 預測剛體旋轉、縮放與平移，降低參數量）與 R-adaptive DeepONet（引入自適應網格重分佈映射處理多重激波）。
+  - 可被視為 HyperDeepONet 的特例（僅透過輸入函數調變 Trunk 第一層仿射權重與偏置），後續延伸至以超網路調變全層目標網路參數。
+matrixAttributes:
+  inputRepresentation: Fixed sensor evaluations + input-dependent affine coordinate warp (scale & shift nets)
+  discretizationInvariant: Query-only
+  complexGeometry: Native
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: "O(p d'^2) per query point for per-mode affine transform + branch/trunk eval"
+  primaryPdes:
+    - Linear advection (discontinuous)
+    - Inviscid Burgers' equation
+    - Lax-Sod shock tube (1D Euler)
+    - 2D Riemann problem (compressible Euler)
+pdeDemoIds:
+  - advection_1d

@@ -1,0 +1,125 @@
+id: hao2024dpot
+shortName: DPOT
+title: "DPOT: Auto-Regressive Denoising Operator Transformer for Large-Scale PDE Pre-Training"
+authors:
+  - Zhongkai Hao
+  - Chang Su
+  - Songming Liu
+  - Julius Berner
+  - Chengyang Ying
+  - Hang Su
+  - Anima Anandkumar
+  - Jian Song
+  - Jun Zhu
+year: 2024
+venue: "ICML 2024 (Proceedings of the 41st International Conference on Machine Learning, PMLR 235:17616-17635)"
+track: operator-baselines
+tags:
+  - foundation-model
+  - pde-pretraining
+  - autoregressive-denoising
+  - fourier-attention
+  - scaling-law
+  - multi-pde
+links:
+  arxiv: "https://arxiv.org/abs/2403.03542"
+  doi: null
+  code: "https://github.com/thu-ml/DPOT"
+  project: "https://proceedings.mlr.press/v235/hao24d.html"
+bibtex: |
+  @inproceedings{hao2024dpot,
+    title={{DPOT}: Auto-Regressive Denoising Operator Transformer for Large-Scale {PDE} Pre-Training},
+    author={Hao, Zhongkai and Su, Chang and Liu, Songming and Berner, Julius and Ying, Chengyang and Su, Hang and Anandkumar, Anima and Song, Jian and Zhu, Jun},
+    booktitle={Proceedings of the 41st International Conference on Machine Learning (ICML)},
+    series={Proceedings of Machine Learning Research},
+    volume={235},
+    pages={17616--17635},
+    year={2024},
+    eprint={2403.03542},
+    archivePrefix={arXiv}
+  }
+summary: |
+  去噪預訓練算子轉換器（Auto-Regressive Denoising Operator Transformer, DPOT）提出針對大規模多 PDE 預訓練的基礎模型框架，成功將神經算子規模從 7M 擴展至 0.5B 與 1.03B 參數，並於超過 10 個 PDE 資料集、逾 10 萬條軌跡上聯合預訓練。DPOT 結合三大關鍵設計：(1) 在輸入歷史幀注入高斯雜訊並預測下一幀的「自回歸去噪（Auto-Regressive Denoising）」預訓練目標，有效抑制長軌跡展開的累積誤差並提升跨分布穩健性；(2) 以多頭傅立葉注意力層（Fourier Attention / Block-diagonal Spectral MLP）搭配時間傅立葉特徵聚合層構成高擴展性骨幹；(3) 統一通道填充、幾何遮罩與平衡資料採樣。DPOT 在 PDEBench、PDEArena 與 CFDBench 上刷新 SOTA（最高降低 52% 誤差），並能零樣本與微調遷移至 3D PDE、高解析度超分與穩態 PDE。
+problemBackground: |
+  單任務神經算子（如 FNO、DeepONet、GNOT）需為每個特定 PDE 重新收集昂貴數值模擬資料並從頭訓練，在資料稀缺的工程場景中成本過高。然而，將大語言模型與視覺預訓練範式遷移至 PDE 面臨根本困難：不同物理系統在維度、解析度、變數通道數、幾何形狀與數值尺度上高度異質；此外，單純使用單步教師強制（Teacher-forcing）自回歸預訓練（如 MPP）在長軌跡推論時極易因誤差累積而發散，且標準自注意力難以在合理算力下擴展至十億參數與高解析度流場。
+mathFormulation:
+  equation: |
+    \boldsymbol{z}_{\operatorname{agg}} = \sum_{t=1}^{T} W_t \cdot \boldsymbol{z}_p^t\, e^{-i\boldsymbol{\gamma} t}, \quad
+    z_i^{l+1}(x) = \mathcal{F}^{-1}\!\Big[W_{2,i}\cdot \sigma\!\big(W_{1,i}\cdot \mathcal{F}[z_i^l] + b_{1,i}\big) + b_{2,i}\Big](x)
+  explanation: |
+    DPOT 先將異質 PDE 軌跡統一填充至固定最大通道數與空間尺寸（不規則幾何另加二值遮罩通道），並依平衡採樣機率 $p_k = w_k / (K|\mathcal{D}_k|\sum_j w_j)$ 抽樣以避免大資料集主導梯度。預訓練目標（Eq. 3）對歷史 $T$ 幀輸入施加雜訊擾動 $\tilde{\boldsymbol{u}}^{t} = \boldsymbol{u}^t + \boldsymbol{\epsilon}^t$，訓練算子 $\mathcal{G}_w$ 自回歸預測乾淨下一幀 $\boldsymbol{u}^T$。網路先以 Patch 嵌入加位置編碼得 $\boldsymbol{z}_p^t$，經複數指數權重時間聚合層（Eq. 6）將多步時間動態壓縮至空間潛在特徵 $\boldsymbol{z}_{\operatorname{agg}}$，再送入多層多頭傅立葉注意力層（Eq. 10–11）：對第 $i$ 個頭執行 FFT 後於頻域通過兩層非線性 MLP（比 AFNO 更強調通道與空間混合、並保留解析度無關性）再反變換回物理空間。
+architectureDiff:
+  family: foundation
+  baseDiagram: foundation
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \boldsymbol{u}^T = \mathcal{G}_w(\boldsymbol{u}^0+\boldsymbol{\epsilon}^0,\dots,\boldsymbol{u}^{T-1}+\boldsymbol{\epsilon}^{T-1}), \quad
+    \mathcal{L}_l(v) = v + M_l \circ \mathcal{F}^{-1} \circ K_l \circ \mathcal{F}(v)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      DPOT 是大規模「預訓練－微調（Pretrain–Finetune）」時空基礎算子模型，透過十億級參數的多頭頻域 Transformer 學習跨物理方程共享的通用時空演化表徵；DeepONet 則是以單一任務為主的輕量 Branch–Trunk 雙路基底分解架構。
+    inputHandling: |
+      DeepONet 針對單一特定 PDE 與固定輸入維度設計 Branch 網路；DPOT 透過統一通道補零（Data Padding）、實例正規化與幾何遮罩通道（Geometry Masking）將 10 餘種不同變數數與形狀的 2D PDE 統一編碼為規則張量 Patch 序列，並以時間聚合層整合歷史 $T$ 幀軌跡。
+    discretization: |
+      DPOT 結合 Patch 嵌入與頻域傅立葉混合層，在規則網格上展現良好跨解析度適應力（Table 9 顯示從 32 至 128 解析度誤差穩定維持在 0.0181–0.0190，屬 Token-based / 頻域混合）；DeepONet 則為查詢座標連續（Query-only）但受限於單一固定輸入網格。
+    strengthsVsDeepONet:
+      - 單一預訓練基礎模型（DPOT-H 1.03B / DPOT-L 509M）即可在 12+ 個異質 PDE 基準上零樣本大幅擊敗所有單任務從頭訓練模型（如 FNO-1e-5 誤差 0.0174 vs FNO 0.156，降低近 90%）。
+      - 自回歸去噪預訓練顯著抑制長軌跡誤差累積（Table 10：500 步展開誤差由從頭訓練的 0.0912 降至預訓練的 0.0385），且微調後可跨維度遷移至 3D PDEBench、穩態 CNO 基準與高雷諾數紊流超解析度。
+      - 展現清晰的模型參數規模縮放律（Scaling Law）：從 Tiny (7M) → Small (30M) → Medium (122M) → Large (509M) → Huge (1.03B) 誤差持續單調下降。
+    tradeoffsVsDeepONet:
+      - 預訓練與部署算力門檻極高（數千萬至十億參數、逾 10 萬條軌跡預訓練），遠不如 DeepONet 適合資源受限或僅有少量物理方程資訊的輕量場景。
+      - 依賴規則網格 Patch 化與 FFT 混合，處理複雜非結構三維表面網格時需仰賴遮罩或插值投影，不如 DeepONet / Transolver 原生支援任意連續查詢座標。
+theoryGuarantees: |
+  作者於 Section 3.5 與 Appendix C 證明了 Theorem 3.1（Universal Approximation by Fourier Attention Layers）：對任意 $s, s' > 0$、定義於 $d$ 維環面 $\mathbb{T}^d = [0, 2\pi]^d$ 上 Sobolev 空間之間的連續算子 $\mathcal{G}: H^s(\mathbb{T}^d; \mathbb{R}^{d_{\mathrm{in}}}) \to H^{s'}(\mathbb{T}^d; \mathbb{R}^{d_{\mathrm{out}}})$ 與緊子集 $K \subset H^s$，對任意容忍誤差 $\varepsilon > 0$，存在一個由提升算子 $\mathcal{R}$、多層傅立葉注意力層 $\mathcal{L}_l$ 與投影算子 $\mathcal{Q}$ 組成的 DPOT 神經算子 $\mathcal{N}$，滿足 $\sup_{v \in K} \|\mathcal{G}(v) - \mathcal{N}(v)\|_{L^2} \le \varepsilon$。
+benchmarks:
+  - pde: "2D Navier-Stokes (FNO-ν: 1e-5, 1e-4, 1e-3)"
+    metric: "Relative L2 error (L2RE)"
+    result: "DPOT-H (1.03B): 0.0174 (1e-5), 0.0131 (1e-4), 0.00229 (1e-3); DPOT-L (509M): 0.0550, 0.0274, 0.00528"
+    source: "Table 1 & Table 6, arXiv:2403.03542"
+    notes: "零樣本預訓練表現遠勝單任務 FNO (0.156 / 0.0834 / 0.0128)、GNOT (0.157 / 0.0443 / 0.0125) 與 OFormer (0.1705 / 0.0645 / 0.0104)。"
+  - pde: "PDEBench Compressible NS (M1, M0.1), Diffusion-Reaction (DR), Shallow Water (SWE)"
+    metric: "Relative L2 error (L2RE)"
+    result: "DPOT-H (1.03B): M1 0.0138, M0.1 0.00948, DR 0.0191, SWE 0.00199"
+    source: "Table 1 & Table 6, arXiv:2403.03542"
+    notes: "全面超越 MPP-L (400M: M1 0.0208, M0.1 0.0147, SWE 0.00220) 與所有單任務模型；在 M0.1 上較 FNO (0.265) 誤差降低逾 96%。"
+  - pde: "PDEArena (NS, NS-cond) & CFDBench"
+    metric: "Relative L2 error (L2RE)"
+    result: "DPOT-H: NS 0.0379, NS-cond 0.213, CFDBench 0.00749 (DPOT-L: 0.00650; DPOT-FT-Ti: 0.00537)"
+    source: "Table 1, arXiv:2403.03542"
+    notes: "顯著超越 FNO (0.0912 / 0.319 / 0.00761) 與 GNOT (0.172 / 0.325 / 0.00877)。"
+  - pde: "Downstream Fine-tuning: Out-of-Distribution Turbulence (PDB-turb), 3D PDEBench, Steady CNO*"
+    metric: "L2RE (PDB-turb, 3D PDB) / Relative median L1 (Steady CNO*)"
+    result: "DPOT-FT: PDB-turb 0.135; 3D PDB 0.226; Steady CNO* 0.0230"
+    source: "Table 2, arXiv:2403.03542"
+    notes: "大幅優於從頭訓練的 DPOT-Vanilla (0.167 / 0.262 / 0.0331)、(Geo-)FNO (0.193 / 0.410 / 0.0357) 與 MPP-FT (0.152 on PDB-turb)。"
+  - pde: "SuperBench Kraichnan Turbulence (Re=16000, ×8 Upsampling)"
+    metric: "Relative Frobenius Norm Error (RFNE %)"
+    result: "0.46% (DPOT-pretrained) vs 0.59% (DPOT-vanilla)"
+    source: "Table 11, arXiv:2403.03542"
+    notes: "遷移至超高雷諾數超解析度任務亦超越 SwinIR (0.80%)、WDSR (0.72%) 與 EDSR (0.57%)。"
+limitations:
+  - 主要預訓練於 2D 規則網格時變流體資料，遷移至 3D 或複雜非結構幾何仍需微調與輸入投影改寫（在 Poseidon Table 10 的低樣本外部下游評測中，遷移至強迫 Kolmogorov 流 FNS-KF 的樣本效率仍遜於 Poseidon）。
+  - 雜訊注入等級 $\varepsilon$ 具敏感性：過大雜訊（如 Table 4 中 $\varepsilon = 5\times 10^{-3}$ 或 $5\times 10^{-2}$）會使測試誤差急遽惡化至 0.0672 與 0.753。
+  - 自回歸推論依舊無法完全根除超長時程（數百至數千步）的統計漂移，後續研究多需結合資料同化或定期修正。
+extensions:
+  - 預訓練權重（7M 至 1.03B）開源於 HuggingFace，成為多數 2024–2026 PDE 基礎模型（如 Poseidon、Walrus、ETCH）的核心比較基準。
+  - 與物理回饋／事件觸發上下文修復（如 ETCH, 2026）結合，用於穩定長時程自回歸流場推論。
+matrixAttributes:
+  inputRepresentation: "統一通道填充與幾何遮罩之多幀規則網格張量序列"
+  discretizationInvariant: "Token-based"
+  complexGeometry: "Moderate"
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "Pretrain + Few-shot"
+  complexity: "O(N log N · d + N · d² / H)"
+  primaryPdes:
+    - "2D Incompressible & Compressible Navier-Stokes"
+    - "2D Diffusion-Reaction & Shallow Water"
+    - "CFDBench Fluid Flows"
+    - "3D PDEBench & Steady PDEs (Fine-tuning)"
+pdeDemoIds: []

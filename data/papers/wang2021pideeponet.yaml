@@ -1,0 +1,127 @@
+id: wang2021pideeponet
+shortName: PI-DeepONet
+title: Learning the solution operator of parametric partial differential equations with physics-informed DeepONets
+authors:
+  - Sifan Wang
+  - Hanwen Wang
+  - Paris Perdikaris
+year: 2021
+venue: Science Advances
+track: physics-weak
+tags:
+  - Physics-Informed
+  - Strong-Form PDE Residual
+  - Automatic Differentiation
+  - Unsupervised Operator Learning
+  - Modified MLP
+  - Fourier Features
+links:
+  arxiv: https://arxiv.org/abs/2103.10974
+  doi: https://doi.org/10.1126/sciadv.abi8605
+  code: https://github.com/PredictiveIntelligenceLab/Physics-informed-DeepONets
+  project: null
+bibtex: |
+  @article{wang2021learning,
+    title = {Learning the solution operator of parametric partial differential equations with physics-informed {DeepONets}},
+    author = {Wang, Sifan and Wang, Hanwen and Perdikaris, Paris},
+    journal = {Science Advances},
+    volume = {7},
+    number = {40},
+    pages = {eabi8605},
+    year = {2021},
+    doi = {10.1126/sciadv.abi8605}
+  }
+summary: |
+  PI-DeepONet 首次將物理資訊神經網路（PINN）的強形式偏微分方程（PDE）殘差約束引入 DeepONet 架構，利用對 Trunk 座標輸入的自動微分（Automatic Differentiation, AD）直接正則化運算元輸出，使其滿足底層微分方程、初始條件與邊界條件。此框架能在完全缺乏成對內部數值解標籤的情況下，以無監督方式學習參數化 PDE 的解運算元，並在測試集上將誤差降低 1 至 2 個數量級，同時於推論階段達成相較傳統譜方法最高達三個數量級的加速。
+problemBackground: |
+  標準資料驅動 DeepONet 雖具備理論上的泛用運算元逼近能力，但訓練過程嚴重依賴大量由高保真數值求解器產生的成對輸入–輸出函數資料，且其輸出僅擬合離散觀測點，無法保證滿足底層物理控制方程，導致在資料稀缺或分佈外推時易產生違反物理定律的預測。另一方面，傳統 PINN 僅針對單一初始條件、邊界條件或源項求解特定實例，每當輸入函數改變便須重新訓練。PI-DeepONet 透過在 DeepONet 輸出端施加自動微分物理殘差，結合兩者優勢：既消除對昂貴內部訓練資料的依賴，又能一次性學得涵蓋整族參數化 PDE 的連續解運算元。
+mathFormulation:
+  equation: |
+    \mathcal{L}(\boldsymbol{\theta}) = \mathcal{L}_{\mathrm{operator}}(\boldsymbol{\theta}) + \mathcal{L}_{\mathrm{physics}}(\boldsymbol{\theta}), \quad \mathcal{L}_{\mathrm{physics}}(\boldsymbol{\theta}) = \frac{1}{N Q m} \sum_{i=1}^{N} \sum_{j=1}^{Q} \sum_{k=1}^{m} \left| \mathcal{N}\!\left(u^{(i)}(\mathbf{x}_k),\, G_{\boldsymbol{\theta}}(\mathbf{u}^{(i)})(\mathbf{y}_j^{(i)})\right) \right|^2
+  explanation: |
+    其中 $G_{\boldsymbol{\theta}}(\mathbf{u})(\mathbf{y}) = \sum_{k=1}^{q} b_k(u(\mathbf{x}_1), \dots, u(\mathbf{x}_m))\, t_k(\mathbf{y})$ 為參數化 DeepONet 運算元，$\mathcal{N}(\mathbf{u}, \mathbf{s}) = 0$ 表示控制系統的參數化偏微分算子。總損失函數 $\mathcal{L}(\boldsymbol{\theta})$ 由兩項組成：$\mathcal{L}_{\mathrm{operator}}(\boldsymbol{\theta})$ 負責擬合已知的初始條件（IC）、邊界條件（BC）或少量觀測資料（於 $N$ 個輸入函數與 $P$ 個邊界/初始點上計算均方誤差）；$\mathcal{L}_{\mathrm{physics}}(\boldsymbol{\theta})$ 則透過對 Trunk 網路座標 $\mathbf{y}_j^{(i)}$ 執行自動微分，於 $Q$ 個配點（collocation points）上懲罰強形式 PDE 殘差。針對 1D Burgers 方程等非線性問題，文中進一步引入權重係數 $\lambda$ 以平衡初始條件項 $\lambda \mathcal{L}_{\mathrm{IC}}$、週期邊界項 $\mathcal{L}_{\mathrm{BC}}$ 與物理殘差項 $\mathcal{L}_{\mathrm{physics}}$ 的梯度尺度。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - branch
+    - trunk
+    - loss
+  vanillaFormula: |
+    G_{\boldsymbol{\theta}}(\mathbf{u})(\mathbf{y}) = \sum_{k=1}^{q} b_k\!\left(u(\mathbf{x}_1), \dots, u(\mathbf{x}_m)\right) t_k(\mathbf{y}), \quad \mathcal{L}(\boldsymbol{\theta}) = \mathcal{L}_{\mathrm{operator}}(\boldsymbol{\theta})
+  variantFormula: |
+    \mathcal{L}(\boldsymbol{\theta}) = \lambda_{\mathrm{IC}}\mathcal{L}_{\mathrm{IC}}(\boldsymbol{\theta}) + \mathcal{L}_{\mathrm{BC}}(\boldsymbol{\theta}) + \frac{1}{NQ}\sum_{i=1}^{N}\sum_{j=1}^{Q}\left|\mathcal{N}_{\mathbf{y}}\!\left(\mathbf{u}^{(i)},\, G_{\boldsymbol{\theta}}(\mathbf{u}^{(i)})(\mathbf{y}_j^{(i)})\right)\right|^2
+  blockAnnotations:
+    branch:
+      changeType: modified
+      title: Modified MLP 門控編碼骨幹
+      delta: 在 Burgers 方程等強非線性基準中，以具雙輸入編碼器（U, V）與門控殘差混合機制的 Modified MLP 取代標準全連接網路，抑制梯度病態並提升初始條件重建精度。
+    trunk:
+      changeType: modified
+      title: 可微分座標基底與 Fourier Feature 嵌入
+      delta: 採用平滑啟動函數（Tanh 或 ELU）以確保高階自動微分連續性，並針對不規則高頻輸入（如 l=0.01 之 GRF）在 Trunk 與 Branch 引入隨機 Fourier Feature 映射以克服頻譜偏差。
+    loss:
+      changeType: added
+      title: 自動微分強形式 PDE 殘差損失
+      delta: 於原本的資料擬合損失外新增對 Trunk 座標自動微分計算之 PDE 殘差項 L_physics 與加權 IC/BC 損失，使模型可在無內部成對解標籤下直接求解參數化 PDE。
+  deeponetContrast: null
+theoryGuarantees: |
+  PI-DeepONet 繼承 Chen & Chen (1995) 與 Lu et al. (2021) 的運算元泛用逼近定理（Universal Approximation Theorem for Operators），並利用神經網路對連續座標 $\mathbf{y}$ 的解析可微性，確保運算元輸出 $G_{\boldsymbol{\theta}}(\mathbf{u})(\mathbf{y})$ 在配點上同時逼近解函數及其各階偏導數。然而，作者於文中明確指出，強形式物理殘差之多目標最佳化仍面臨不同損失項之間梯度尺度失衡與頻譜偏差問題，尚未建立針對 PI-DeepONet 訓練收斂性與最佳損失權重 $\lambda$ 的嚴格先驗誤差界。
+benchmarks:
+  - pde: 1D Anti-derivative Operator
+    metric: Relative L2 Error (mean ± std, 1,000 test functions)
+    result: "2.49e-03 ± 2.74e-03 (output s); 6.29e-03 ± 3.65e-03 (recovered u)"
+    source: Table 1, arXiv:2103.10974
+    notes: 相較資料驅動 DeepONet (ReLU) 之 s 誤差 5.16e-03 ± 4.58e-03 與 u 誤差 1.39e-01 ± 5.58e-02，物理約束大幅改善導數一致性；Tanh 啟動之標準 DeepONet 誤差高達 1.89e-01。
+  - pde: 1D Parametric ODE (Regular GRF, l=0.2)
+    metric: Relative L2 Error (mean ± std, 1,000 test functions)
+    result: "3.25e-03 ± 3.19e-03 (output s); 6.97e-03 ± 3.95e-03 (recovered u)"
+    source: Table 2, arXiv:2103.10974
+    notes: 無內部配對解資料下，標準資料驅動 DeepONet 誤差達 8.80e-01 ± 4.72e-01，PI-DeepONet 誤差降低超過兩個數量級。
+  - pde: 1D Parametric ODE (Irregular GRF, l=0.01)
+    metric: Relative L2 Error (mean ± std, 1,000 test functions)
+    result: "8.45e-03 ± 6.65e-03 (Fourier Feature); 3.48e-01 ± 2.34e-01 (Standard MLP)"
+    source: Table 3, arXiv:2103.10974
+    notes: 驗證在低相關長度之高頻輸入下，加入隨機 Fourier Feature 嵌入可將相對 L2 誤差從 34.8% 降至 0.845%。
+  - pde: 1D Nonlinear Diffusion-Reaction PDE (D=0.01, k=0.01)
+    metric: Mean Relative L2 Error (1,000 test functions)
+    result: "0.45% ± 0.16% (zero interior labeled data)"
+    source: Section 4.2 & Fig. 9, arXiv:2103.10974
+    notes: 相較使用 10,000 組配對數值解訓練之標準 DeepONet (1.92% ± 1.12%)，PI-DeepONet 達成約 80% 精度提升並節省 100% 內部標註資料；V100 訓練時間 2.27 小時（Table 8）。
+  - pde: 1D Viscous Burgers' Equation (ν=0.01)
+    metric: Mean Relative L2 Error (1,000 test functions)
+    result: "1.38% (Modified MLP, λ=20); 2.80% (Standard MLP)"
+    source: Section 4.3 & Fig. 11, arXiv:2103.10974
+    notes: 最差測試樣本相對 L2 誤差由標準 MLP 的 1.71e-01 降至 Modified MLP (λ=20) 的 3.31e-02；單筆推論約 10 ms，較 Chebfun 譜方法加速達 1,000×（訓練時間 9.25 小時 on V100，Table 8）。
+  - pde: 2D Eikonal Equation (Parametric Circles)
+    metric: Mean Relative L2 Error (1,000 test circles)
+    result: "4.22e-03"
+    source: Section 4.4.1 & Table 8, arXiv:2103.10974
+    notes: 直接將封閉曲線座標作為 Branch 輸入以學習有號距離函數（SDF），單張 V100 GPU 訓練耗時 0.76 小時。
+limitations:
+  - 高階自動微分與大配點矩陣（N × Q）導致訓練時間與 GPU 記憶體消耗顯著高於純資料驅動 DeepONet（例如 Burgers 方程需 7.61–9.25 小時於 V100 上訓練），高維問題面臨維度災難。
+  - 多目標損失函數中初始條件、邊界條件與 PDE 殘差間存在梯度競爭，高度依賴手動調整權重係數 λ（如 Burgers 方程中 λ=20），否則易出現無法重建初始條件的失敗模式。
+  - 採用強形式微分殘差要求解函數具備高階平滑性，面對具間斷解、裂縫奇異性或非光滑係數之 PDE 時難以收斂。
+  - 長時間演化的時變 PDE（如長時間積分之對流或混沌系統）易累積誤差，需額外因果訓練（causality-respecting）或時間步進機制。
+extensions:
+  - 結合自適應損失加權與 Neural Tangent Kernel (NTK) 理論以自動平衡 IC、BC 與 PDE 殘差梯度（Wang et al., 2022 Improved PI-DeepONet）。
+  - 引入可分離 Trunk 架構與前向模式自動微分（Sep-PI-DeepONet, Mandl et al., 2025），突破高維配點之計算與記憶體瓶頸。
+  - 以變分能量泛函取代強形式殘差（V-DeepONet, Goswami et al., 2022），降低導數階數並處理含奇異性之脆性斷裂力學問題。
+  - 結合時間步進或序列分解框架實現長時間積分（Long-time Integration PI-DeepONets, Wang & Perdikaris, 2023）。
+matrixAttributes:
+  inputRepresentation: 固定感測器採樣點向量 [u(x_1), ..., u(x_m)]（亦可為參數化邊界曲線點集）
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: true
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Low / Zero interior
+  complexity: O(N · Q · L · W²) 反向自動微分訓練；單次前向推論 O(m·W + q·Q)
+  primaryPdes:
+    - 1D Anti-derivative & Parametric ODE
+    - 1D Nonlinear Diffusion-Reaction
+    - 1D Viscous Burgers' Equation
+    - 2D Eikonal Equation (SDF)
+pdeDemoIds:
+  - burgers_1d

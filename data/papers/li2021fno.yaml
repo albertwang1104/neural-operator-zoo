@@ -1,0 +1,116 @@
+id: li2021fno
+shortName: FNO
+title: "Fourier Neural Operator for Parametric Partial Differential Equations"
+authors:
+  - Zongyi Li
+  - Nikola Kovachki
+  - Kamyar Azizzadenesheli
+  - Burigede Liu
+  - Kaushik Bhattacharya
+  - Andrew Stuart
+  - Anima Anandkumar
+year: 2021
+venue: "ICLR 2021 (International Conference on Learning Representations)"
+track: operator-baselines
+tags:
+  - neural-operator
+  - fourier-neural-operator
+  - spectral-convolution
+  - fft
+  - zero-shot-super-resolution
+  - turbulence
+links:
+  arxiv: "https://arxiv.org/abs/2010.08895"
+  doi: null
+  code: "https://github.com/neuraloperator/neuraloperator"
+  project: null
+bibtex: |
+  @inproceedings{li2021fourier,
+    title={Fourier Neural Operator for Parametric Partial Differential Equations},
+    author={Li, Zongyi and Kovachki, Nikola and Azizzadenesheli, Kamyar and Liu, Burigede and Bhattacharya, Kaushik and Stuart, Andrew and Anandkumar, Anima},
+    booktitle={International Conference on Learning Representations (ICLR)},
+    year={2021},
+    eprint={2010.08895},
+    archivePrefix={arXiv}
+  }
+summary: |
+  傅立葉神經算子（Fourier Neural Operator, FNO）透過將神經算子中的全域核積分運算子直接參數化於傅立葉頻域，並利用快速傅立葉轉換（FFT）與低頻模態截斷（保留 $k \le k_{\max}$），以準線性複雜度 $O(N\log N)$ 實現全域感受野與解析度無關的算子學習。FNO 是首個能在高雷諾數 2D 紊流 Navier-Stokes 方程（$\nu = 10^{-4}, 10^{-5}$）上穩定收斂並展現零樣本超解析度（Zero-shot Super-resolution）的神經算子，推論速度較傳統偽譜法求解器快達三個數量級。
+problemBackground: |
+  前作圖核神經算子（GNO）雖在理論上具備函數空間離散無關性，但在物理空間中以圖訊息傳遞計算非局部核積分面臨嚴重的 $O(N^2)$（或大鄰域）計算瓶頸，且在多尺度時變紊流（如低黏滯係數 Navier-Stokes 方程）上無法收斂。另一方面，傳統卷積架構（U-Net、ResNet）受限於局部卷積核與固定像素解析度，缺乏解析度不變性。FNO 藉由卷積定理將平移不變核積分轉換為頻域逐模態矩陣乘法，在保持全域非局部表達力的同時大幅壓低計算成本。
+mathFormulation:
+  equation: |
+    v_{t+1}(x) := \sigma\!\left(W v_t(x) + \big(\mathcal{K}(\phi) v_t\big)(x)\right), \quad
+    \big(\mathcal{K}(\phi) v_t\big)(x) = \mathcal{F}^{-1}\!\Big(R_\phi \cdot (\mathcal{F} v_t)\Big)(x)
+  explanation: |
+    輸入場 $a(x)$ 先經逐點提升層 $P$ 映射至通道維度 $d_v$ 的潛在場 $v_0(x)$，隨後通過 $T$ 層傅立葉層（Fourier Layer）。每一層由兩條並聯路徑構成：(1) 譜卷積路徑 $\mathcal{K}(\phi)$，對 $v_t$ 執行快速傅立葉轉換 $\mathcal{F}$，將高頻截斷至前 $k_{\max}$ 個低頻模態，乘上可學習複數權重張量 $R_\phi \in \mathbb{C}^{k_{\max} \times d_v \times d_v}$（即 $(R \cdot \mathcal{F}v_t)_{k,l} = \sum_{j=1}^{d_v} R_{k,l,j}(\mathcal{F}v_t)_{k,j}$），再以逆變換 $\mathcal{F}^{-1}$ 回到物理空間；(2) 空間局部線性旁路 $W v_t(x)$，用以補償非週期邊界條件與截斷遺失的高頻成分。兩者相加並通過非線性激活函數 $\sigma$，最終以投影層 $Q$ 輸出目標解 $u(x)$。
+architectureDiff:
+  family: fno
+  baseDiagram: fno
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    v_{t+1}(x) = \sigma\!\Big(W v_t(x) + \mathcal{F}^{-1}\!\big(R_\phi \cdot (\mathcal{F} v_t)\big)(x)\Big), \quad u(x) = Q v_T(x)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      FNO 屬於「頻域譜卷積積分算子（Spectral Kernel Integral Operator）」範式，在全域規整網格上逐層進行 FFT 頻域濾波與空間殘差混合；DeepONet 則以 Branch–Trunk 雙網路將算子顯式分解為輸入係數與查詢座標基底函數的線性內積。
+    inputHandling: |
+      FNO 將輸入函數場視為定義於均勻週期網格上的多通道張量（直接送入 FFT），參數 $R_\phi$ 僅取決於截斷頻率數 $k_{\max}$ 而與網格解析度 $s$ 無關；DeepONet 則將輸入函數在固定感測點離散成向量輸入 Branch Net，無需均勻網格結構。
+    discretization: |
+      FNO 對均勻網格上的輸入與輸出解析度同時具備離散無關性（支援直接零樣本超解析度），但受限於標準 FFT 的均勻矩形網格假設；DeepONet 僅對輸出查詢座標 $y$ 具備連續無網格特性（Query-only），卻能在任意非結構幾何域上逐點查詢。
+    strengthsVsDeepONet:
+      - 利用 FFT 以 $O(N\log N)$ 複雜度捕捉全域長程相依性，在均勻網格基準（Burgers、Darcy、2D 紊流 Navier-Stokes）上精度與收斂速度顯著領先 Vanilla DeepONet。
+      - 單層參數數量與網格解析度無關，具備優異的零樣本超解析度能力（例如於 $64\times 64$ 訓練直接推論 $256\times 256$）。
+      - 透過多層非線性譜層複合，突破 DeepONet 單層線性內積受 Kolmogorov $n$-width 限制的瓶頸，能更有效表達對流主導與紊流場。
+    tradeoffsVsDeepONet:
+      - 依賴均勻矩形（或週期）網格以執行標準 FFT，對複雜非結構幾何、不規則邊界與稀疏點雲缺乏原生支援（需額外插值或改用 Geo-FNO）。
+      - 僅保留低頻模態 $k \le k_{\max}$ 可能導致陡峭激波或不連續邊界出現振盪或細節平滑化，且高維（3D）複數權重張量 $R_\phi$ 參數規模隨 $k_{\max}^d$ 指數膨脹。
+theoryGuarantees: |
+  本文（Li et al., 2021）在 Section 3–4 給出神經算子迭代更新（Definition 1）、一般積分核算子（Definition 2）與傅立葉積分算子（Definition 3）的嚴謹算子形式化，並藉卷積定理將平移不變核積分與頻域乘法等價，說明其離散無關性與頻域截斷之數學基礎；嚴格的萬能逼近定理（Universal Approximation for FNO in Sobolev spaces）則由同團隊於後續論文 Kovachki, Lanthaler & Mishra (JMLR 2021) 正式證明。
+benchmarks:
+  - pde: "1D Burgers' Equation (s=256 to 8192)"
+    metric: "Relative L2 error"
+    result: "0.0149 (s=256), 0.0160 (s=1024), 0.0142 (s=4096), 0.0139 (s=8192)"
+    source: "Table 3, arXiv:2010.08895"
+    notes: "誤差在所有解析度下幾乎保持常數且較最佳基線低約 30%，顯著優於 GNO (0.0555–0.0699)、MGNO (0.0243–0.0374) 與 FCN (0.0958–0.3238)。"
+  - pde: "2D Darcy Flow (s=85, 141, 211, 421)"
+    metric: "Relative L2 error"
+    result: "0.0108 (s=85), 0.0109 (s=141), 0.0109 (s=211), 0.0098 (s=421)"
+    source: "Table 4, arXiv:2010.08895"
+    notes: "相較 PCANN (0.0298)、RBM (0.0244–0.0259) 與 GNO (0.0332–0.0369) 誤差降低約 60%，且隨解析度提升保持穩定。"
+  - pde: "2D Navier-Stokes (ν=1e-3, T=50, N=1000, 64×64)"
+    metric: "Relative L2 error"
+    result: "0.0086 (FNO-3D) / 0.0128 (FNO-2D)"
+    source: "Table 1, arXiv:2010.08895"
+    notes: "FNO-3D (6.56M 參數) 誤差 0.0086，遠低於 U-Net (0.0245, 24.95M)、TF-Net (0.0225) 與 ResNet (0.0701)。"
+  - pde: "2D Navier-Stokes Turbulent (ν=1e-4, T=30 & ν=1e-5, T=20)"
+    metric: "Relative L2 error"
+    result: "0.0820 (FNO-3D, ν=1e-4, N=10000); 0.1559 (FNO-2D, ν=1e-4, N=1000); 0.1556 (FNO-2D, ν=1e-5, N=1000)"
+    source: "Table 1, arXiv:2010.08895"
+    notes: "在 256×256 網格上單次推論僅需 0.005 s，相較傳統偽譜法求解器的 2.2 s 加速逾 400 倍（整體高出三個數量級）。"
+limitations:
+  - 標準 FFT 假設均勻矩形網格與週期邊界條件，處理非結構網格或複雜幾何邊界時需透過填充（padding）、插值或額外網格變形（如 Geo-FNO）。
+  - 頻域截斷（保留 $k \le k_{\max}$）對含尖銳激波、不連續介面或多尺度局部高頻結構的解容易產生吉布斯振盪或過平滑，且缺乏嚴格的連續－離散等價防混疊保證。
+  - 在 3D 時空問題中，頻域複數權重張量參數量以 $O(k_{\max}^3 d_v^2)$ 成長，易造成記憶體瓶頸與過擬合（催生 Factorized FNO 與 AFNO）。
+extensions:
+  - Geo-FNO (Li et al., JMLR 2023)：學習從不規則物理域至潛在均勻網格的微分同胚變形，使 FNO 適用一般幾何。
+  - Factorized FNO (F-FNO, Tran et al., ICLR 2023)：沿各空間維度因式分解傅立葉轉換並搭配改進殘差連接，顯著壓縮參數並加深層數。
+  - Adaptive Fourier Neural Operator (AFNO, Guibas et al., ICLR 2022) 與 DPOT (Hao et al., ICML 2024)：將頻域通道混合結合塊對角權重與預訓練，擴展至氣候預報與 PDE 基礎模型。
+matrixAttributes:
+  inputRepresentation: "均勻網格離散之多通道函數張量 (Regular Grid)"
+  discretizationInvariant: "Yes"
+  complexGeometry: "Limited"
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "Medium"
+  complexity: "O(N log N)"
+  primaryPdes:
+    - "1D Burgers"
+    - "2D Darcy Flow"
+    - "2D Navier-Stokes"
+pdeDemoIds:
+  - burgers_1d
+  - darcy_2d

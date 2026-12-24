@@ -1,0 +1,115 @@
+id: zhu2023fourierdeeponet
+shortName: Fourier-DeepONet
+title: "Fourier-DeepONet: Fourier-enhanced deep operator networks for full waveform inversion with improved accuracy, generalizability, and robustness"
+authors:
+  - Min Zhu
+  - Shihang Feng
+  - Youzuo Lin
+  - Lu Lu
+year: 2023
+venue: "Computer Methods in Applied Mechanics and Engineering (CMAME), 416:116300"
+track: geometry-hybrid
+tags:
+  - Fourier Neural Operator
+  - U-Fourier Layer
+  - Hybrid DeepONet
+  - Full Waveform Inversion (FWI)
+  - Inverse Problems
+  - Variable Source Generalization
+links:
+  arxiv: "https://arxiv.org/abs/2305.17289"
+  doi: "https://doi.org/10.1016/j.cma.2023.116300"
+  code: "https://github.com/lu-group/fourier-deeponet-fwi"
+  project: null
+bibtex: |
+  @article{zhu2023fourierdeeponet,
+    title = {{Fourier-DeepONet}: Fourier-enhanced deep operator networks for full waveform inversion with improved accuracy, generalizability, and robustness},
+    author = {Zhu, Min and Feng, Shihang and Lin, Youzuo and Lu, Lu},
+    journal = {Computer Methods in Applied Mechanics and Engineering},
+    volume = {416},
+    pages = {116300},
+    year = {2023},
+    doi = {10.1016/j.cma.2023.116300}
+  }
+summary: >
+  Fourier-DeepONet 將 DeepONet 的多輸入雙網路編碼優勢與 Fourier Neural Operator（FNO／U-FNO）的頻域多尺度解碼能力深度結合，專門解決全波形反演（Full Waveform Inversion, FWI）中震源頻率與位置變動時的泛化瓶頸。模型以 Branch 網路編碼地震波形資料、以 Trunk 網路編碼可變震源參數，經逐點乘積融合後送入由 1 層 Fourier 層與 3 層 U-Fourier 層組成的解碼器重建地下速度場，並在作者建構的 FWI-F、FWI-L 與 FWI-FL 三大基準上顯著超越 InversionNet、VelocityGAN 與 Vanilla DeepONet。
+problemBackground: >
+  全波形反演（FWI）需從地表觀測到的地震波場反推地下介質速度結構，本質上是高度非線性且病態（ill-posed）的 PDE 逆問題。既有資料驅動 FWI 模型（如 InversionNet、VelocityGAN）皆假設訓練與實際勘測使用完全相同的震源頻率與震源位置；一旦野外測勘的震源參數出現偏移、或資料受高斯雜訊與缺漏震道（missing traces）干擾，預訓練模型精度便急遽崩潰。另一方面，純 Vanilla DeepONet 雖可處理多輸入條件，但其末端線性內積難以精準重建具斷層與尖銳地層介面的二維地下速度影像。
+mathFormulation:
+  equation: |-
+    \mathbf{z}_0 = B(\mathbf{p}) \odot T(\boldsymbol{\xi}), \quad \mathbf{z}_1 = \sigma\!\left(W'_1\!\left(\mathcal{F}^{-1}(R_1 \cdot \mathcal{F}(\mathbf{z}_0)) + W_1 \mathbf{z}_0 + b_1\right)\right), \quad \mathbf{z}_{\ell+1} = \sigma\!\left(W'_{\ell+1}\!\left(\mathcal{F}^{-1}(R_{\ell+1} \cdot \mathcal{F}(\mathbf{z}_\ell)) + \mathcal{U}_{\ell+1}(\mathbf{z}_\ell) + W_{\ell+1} \mathbf{z}_\ell + b_{\ell+1}\right)\right)
+  explanation: >
+    目標逆算子為 $\mathcal{G}: (\mathbf{p}, \boldsymbol{\xi}) \mapsto c$，其中 $\mathbf{p}$ 為多震源記錄的 2D 地震波形資料，$\boldsymbol{\xi}$ 為震源參數向量（頻率 $f$ 與震源位置 $x_s$），$c(x,z)$ 為地下速度場。Branch 網路 $B(\mathbf{p}) \in \mathbb{R}^{T \times R \times C}$ 與 Trunk 網路 $T(\boldsymbol{\xi}) \in \mathbb{R}^{C}$ 經逐點乘積融合為 $\mathbf{z}_0 = \mathbf{b} \odot \mathbf{t}$；隨後通過 1 層 2D Fourier 層得到 $\mathbf{z}_1$，再串接 3 層結合 2D FFT ($\mathcal{F}, \mathcal{F}^{-1}$)、頻域權重 $R_{\ell}$ 與 2D U-Net ($\mathcal{U}_{\ell}$) 的 U-Fourier 層（$\ell = 1,2,3$），並藉由線性降維矩陣 $W'_\ell$ 逐步將時間維度 $1000 \to 512 \to 256 \to 70$ 轉換至空間深度網格，最後經非線性投影 $Q$ 與切片輸出 $70 \times 70$ 速度場 $c$。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+    - trunk
+    - fusion
+  vanillaFormula: '\mathcal{G}(\mathbf{v})(y) = \sum_{i=1}^{r} b_i(\mathbf{v})\, t_i(y) + b_0'
+  variantFormula: '\mathbf{z}_0 = B(\mathbf{p}) \odot T(\boldsymbol{\xi}), \quad c = Q\!\left(\mathrm{UFNO}_{3} \circ \mathrm{UFNO}_{2} \circ \mathrm{UFNO}_{1} \circ \mathrm{FNO}_{1}(\mathbf{z}_0)\right)'
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: "波形場與可變震源參數雙輸入"
+      delta: "將 FWI 逆問題重新參數化為以地震波記錄 p 與震源條件向量 xi（頻率與位置）為雙輸入的算子學習任務，突破固定震源限制。"
+    branch:
+      changeType: modified
+      title: "補零與線性特徵提升 Branch"
+      delta: "透過 Padding（70 -> 72）與線性提升層將多道地震波資料映射為 (1000, 72, 64) 高維時空特徵張量，對齊後續 U-Net 結構。"
+    trunk:
+      changeType: modified
+      title: "震源參數編碼 Trunk"
+      delta: "以震源頻率與位置參數 xi 取代空間查詢座標 y 作為 Trunk 輸入，經線性層輸出 64 維調制向量，使模型能泛化至連續變化的震源設定。"
+    fusion:
+      changeType: replaced
+      title: "Fourier 與 U-Fourier 混合解碼器（Merger Net）"
+      delta: "以逐點乘積結合 1 層 2D Fourier 層、3 層 U-Fourier 層及線性降維與非線性投影層 Q，完全取代 Vanilla DeepONet 的線性內積，兼具全域頻譜建模與局部尖銳介面重建能力。"
+  deeponetContrast: null
+theoryGuarantees: >
+  本文著重於算子混合架構設計與實證驗證，並未推導新的泛函逼近誤差界；然而其消融實驗系統性驗證了：(1) 逐點乘積融合在 FWI-F 與 FWI-L 上均優於逐元素相加與串接（Table 4）；(2) 1 層 Fourier 搭配 3 層 U-Fourier 在精度與每 epoch 計算速度間取得最佳折衷（Table 5），相較純 4 層 Fourier 顯著提升對斷層與尖銳速度介面的重建能力。
+benchmarks:
+  - pde: "2D Acoustic FWI-L (Variable Source Locations) — FlatVel-B (FVB)"
+    metric: "MAE / RMSE / SSIM / Relative L2 Error"
+    result: "MAE 0.0211, RMSE 0.0674, SSIM 0.9709, Rel. L2 0.0700"
+    source: "Table 3 & Table 6, arXiv:2305.17289"
+    notes: "對照組 Vanilla DeepONet Rel. L2 = 0.1974 (SSIM 0.8657)；InversionNet Rel. L2 = 0.5816 (SSIM 0.6475)；VelocityGAN Rel. L2 = 0.5855 (SSIM 0.6328)。"
+  - pde: "2D Acoustic FWI-L (Variable Source Locations) — CurveFault-A (CFA)"
+    metric: "MAE / RMSE / SSIM / Relative L2 Error"
+    result: "MAE 0.0232, RMSE 0.0635, SSIM 0.9571, Rel. L2 0.1039"
+    source: "Table 3 & Table 6, arXiv:2305.17289"
+    notes: "對照組 Vanilla DeepONet Rel. L2 = 0.1942；InversionNet Rel. L2 = 0.3490；VelocityGAN Rel. L2 = 0.3514。"
+  - pde: "2D Acoustic FWI-L — CurveVel-A (CVA) & Style-A (STA)"
+    metric: "Relative L2 Error / SSIM"
+    result: "CVA: Rel. L2 0.2005 (SSIM 0.8468); STA: Rel. L2 0.1994 (SSIM 0.8980)"
+    source: "Table 3 & Table 6, arXiv:2305.17289"
+    notes: "在複雜速度結構 CVA 與 STA 上仍穩定領先 Vanilla DeepONet（0.2167 / 0.2120）、InversionNet（0.3310 / 0.5277）與 VelocityGAN（0.3004 / 0.5546）。"
+  - pde: "2D Acoustic FWI-FL (Variable Source Frequencies & Locations) — CurveVel-A (CVA)"
+    metric: "MAE / RMSE / SSIM / Relative L2 Error"
+    result: "MAE 0.0663, RMSE 0.1276, SSIM 0.8176, Rel. L2 0.2302"
+    source: "Section 4.3, arXiv:2305.17289"
+    notes: "同時變動震源頻率 [5, 25] Hz 與五個震源位置區間時，仍維持與單一變因實驗相近之精度。"
+limitations:
+  - "解碼器使用規則網格 2D FFT 與 2D U-Net，且透過固定尺寸線性層進行維度轉換（1000 -> 512 -> 256 -> 70），因此輸出綁定於固定規則網格解析度，不具任意點查詢的離散無關性。"
+  - "在 NVIDIA Tesla V100 上 1 層 Fourier + 3 層 U-Fourier 需 288 秒/epoch（4 層 U-Fourier 達 330 秒/epoch），訓練計算開銷高於純 MLP DeepONet。"
+  - "目前僅驗證於 2D 聲波方程 FWI 與規則網格 OpenFWI 延伸資料集，尚未擴展至 3D 彈性波或非結構化地形網格。"
+extensions:
+  - "Nested Fourier-DeepONet（2024）將此混合範式延伸至 3D 地質碳封存多相流，以 3D FFT 取代 4D FFT，大幅降低 GPU 記憶體用量並改善時間外插能力。"
+  - "Extended Fourier-DeepONet（EFDO, 2025/2026）將其應用於二維大地電磁（MT）正演與貝葉斯反演，實現約 300 倍加速。"
+  - "可結合波動方程物理殘差或循環一致正演代理，進一步提升稀疏觀測與強雜訊下的反演穩定性。"
+matrixAttributes:
+  inputRepresentation: "2D seismic waveform tensor (Branch) + seismic source frequency/location parameters (Trunk)"
+  discretizationInvariant: Mesh-dependent
+  complexGeometry: Limited
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: High
+  complexity: "O(N_grid log N_grid) per Fourier/U-Fourier layer; 288 s/epoch on NVIDIA V100 (batch size 32)"
+  primaryPdes:
+    - "2D Acoustic Wave Equation (Full Waveform Inversion)"
+    - "Inverse Seismic Imaging"
+pdeDemoIds: []

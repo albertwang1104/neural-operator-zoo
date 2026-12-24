@@ -1,0 +1,126 @@
+id: patel2024varmion
+shortName: VarMiON
+title: Variationally mimetic operator networks
+authors:
+  - Dhruv Patel
+  - Deep Ray
+  - Michael R. A. Abdelmalik
+  - Thomas J. R. Hughes
+  - Assad A. Oberai
+year: 2024
+venue: Computer Methods in Applied Mechanics and Engineering
+track: physics-weak
+tags:
+  - Variationally Mimetic
+  - Weak Form
+  - Finite Element Structure
+  - Multi-Input Operator
+  - Error Bounds
+  - Stability Analysis
+links:
+  arxiv: https://arxiv.org/abs/2209.12871
+  doi: https://doi.org/10.1016/j.cma.2023.116536
+  code: https://github.com/dhruvpatel108/VarMiON
+  project: null
+bibtex: |
+  @article{patel2024variationally,
+    title = {Variationally mimetic operator networks},
+    author = {Patel, Dhruv and Ray, Deep and Abdelmalik, Michael R. A. and Hughes, Thomas J. R. and Oberai, Assad A.},
+    journal = {Computer Methods in Applied Mechanics and Engineering},
+    volume = {419},
+    pages = {116536},
+    year = {2024},
+    doi = {10.1016/j.cma.2023.116536}
+  }
+summary: |
+  VarMiON（Variationally Mimetic Operator Network）直接從偏微分方程的離散弱變分形式（Weak Variational Form / Galerkin 有限元素結構）出發，推導出結構精確對應於有限元素求解算子的 DeepONet 變體架構。不同於將多個輸入函數直接拼接送入黑箱 Branch 的標準 DeepONet，VarMiON 將 PDE 空間係數場送入非線性 Branch 生成粗尺度逆剛度矩陣 $\mathbf{D}(\widehat{\boldsymbol{\Theta}})$，而將源項與 Neumann 邊界通量經由無偏置線性矩陣 $\mathbf{A}, \widetilde{\mathbf{A}}$ 壓縮後與 $\mathbf{D}(\widehat{\boldsymbol{\Theta}})$ 相乘，從結構上嚴格保持線性弱解對源項與邊界通量的線性疊加性。文章並建立包含數值離散、訓練集覆蓋、最佳化與數值積分四項的完整泛化誤差上界定理。
+problemBackground: |
+  標準 DeepONet 雖具泛用逼近性，但對於 Branch 與 Trunk 內部應採取何種結構幾乎未施加物理歸納偏置（inductive bias），處理多輸入函數（如同時變化熱傳導係數 $\theta$、體積源項 $f$ 與 Neumann 邊界通量 $\eta$）時僅能簡單拼接向量；而現有多輸入擴展 MIONet 對各分支採用 Hadamard 逐元素乘積，在 $f \equiv 0, \eta \neq 0$ 時會錯誤地強制預測零解，違反線性橢圓 PDE 的疊加原理。VarMiON 透過嚴格模仿有限元素弱形式 $\mathbf{U} = \mathbf{K}^{-1}(\theta^h)(\mathbf{M}\mathbf{F} + \widetilde{\mathbf{M}}\mathbf{N})$ 的代數結構，在相同參數量下大幅降低誤差、提升資料覆蓋不足時的泛化穩健性，並可自然推廣至非線性 PDE（如正則化 Eikonal 方程）。
+mathFormulation:
+  equation: |
+    \widehat{\mathcal{S}}\!\left(\widehat{\mathbf{F}}, \widehat{\boldsymbol{\Theta}}, \widehat{\mathbf{N}}\right)(\mathbf{x}) = \left(\mathbf{D}(\widehat{\boldsymbol{\Theta}})\,\mathbf{A}\widehat{\mathbf{F}} + \mathbf{D}(\widehat{\boldsymbol{\Theta}})\,\widetilde{\mathbf{A}}\widehat{\mathbf{N}}\right)^{\!\top} \boldsymbol{\tau}(\mathbf{x})
+  explanation: |
+    對線性橢圓弱形式 $a(w, u; \theta) = (w, f) + (w, \eta)_{\Gamma_\eta}$，其離散有限元素解為 $u^h(\mathbf{x}) = (\mathbf{K}^{-1}(\theta^h)\mathbf{M}\mathbf{F} + \mathbf{K}^{-1}(\theta^h)\widetilde{\mathbf{M}}\mathbf{N})^\top \boldsymbol{\Phi}(\mathbf{x})$。VarMiON 精確擬態此結構：$\widehat{\mathbf{F}} \in \mathbb{R}^{k}$ 與 $\widehat{\boldsymbol{\Theta}} \in \mathbb{R}^{k}$ 為域內 $k$ 個感測點上之源項與係數採樣，$\widehat{\mathbf{N}} \in \mathbb{R}^{k'}$ 為 Neumann 邊界 $k'$ 個感測點上之通量採樣；非線性 Branch 將 $\widehat{\boldsymbol{\Theta}}$ 映射為 $p \times p$ 矩陣 $\mathbf{D}(\widehat{\boldsymbol{\Theta}})$（對應粗尺度逆剛度矩陣 $\mathbf{K}^{-1}$）；兩個無偏置線性 Branch $\mathbf{A} \in \mathbb{R}^{p \times k}$ 與 $\widetilde{\mathbf{A}} \in \mathbb{R}^{p \times k'}$ 分別對應體積與邊界質量矩陣投影（$\mathbf{M}, \widetilde{\mathbf{M}}$）；非線性 Trunk $\boldsymbol{\tau}(\mathbf{x}) \in \mathbb{R}^{p}$（如 ReLU 網路或徑向基底函數 RBF）學習全域基底函數 $\boldsymbol{\Phi}(\mathbf{x})$。訓練目標則為數值積分加權之 $L^2(\Omega)$ 損失 $\Pi(\boldsymbol{\psi}) = \frac{1}{J}\sum_{j=1}^{J}\sum_{l=1}^{L} w_l (u_{jl}^h - \widehat{\mathcal{S}}_{\boldsymbol{\psi}}[\mathbf{x}_l])^2$。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+    - trunk
+    - fusion
+    - loss
+  vanillaFormula: |
+    \widehat{u}(\mathbf{x}) = \sum_{i=1}^{p} b_i\!\left([\widehat{\mathbf{F}},\, \widehat{\boldsymbol{\Theta}},\, \widehat{\mathbf{N}}]\right) \tau_i(\mathbf{x})
+  variantFormula: |
+    \widehat{u}(\mathbf{x}) = \left(\mathbf{D}(\widehat{\boldsymbol{\Theta}})\left(\mathbf{A}\widehat{\mathbf{F}} + \widetilde{\mathbf{A}}\widehat{\mathbf{N}}\right)\right)^{\!\top} \boldsymbol{\tau}(\mathbf{x}), \quad \mathcal{E} \le \mathcal{C}_{h,\mathbb{S}}\epsilon_h + \overline{\mathcal{C}}_S\epsilon_s + \sqrt{\epsilon_t} + \overline{\mathcal{C}}_Q\!\left(k^{-\alpha/2} + (k')^{-\alpha'/2} + L^{-\gamma/2}\right)
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: 分離式多場弱形式感測編碼
+      delta: 依據弱形式中係數場、域內源項與邊界通量的不同數學角色，將輸入明確區分為域內係數 Θ̂、源項 F̂ 與 Neumann 邊界通量 N̂，而非單純向量拼接。
+    branch:
+      changeType: replaced
+      title: 非線性逆剛度矩陣分支與線性負載分支
+      delta: 以非線性分支輸出 p×p 矩陣 D(Θ̂) 逼近粗尺度 K⁻¹，並對 F̂ 與 N̂ 使用無偏置線性投影矩陣 A、Ã，嚴格保留解算子對源項與邊界條件的線性結構（非線性 PDE 則採首層無偏置壓縮至維度 p 之分支，及保齊次性之 VarMiON-c）。
+    trunk:
+      changeType: modified
+      title: 弱形式空間基底學習（ReLU / 可訓練 RBF Trunk）
+      delta: 將 Trunk 輸出 τ(x) 對應至有限元素基底 Φ(x)，除標準 ReLU MLP 外，進一步展示以可訓練中心與寬度之徑向基底函數（RBF）作為 Trunk 可顯著減少參數量並提升精度。
+    fusion:
+      changeType: replaced
+      title: 雙線性矩陣–向量合成與疊加
+      delta: 先將係數矩陣 D(Θ̂) 分別作用於 A F̂ 與 Ã N̂ 並相加，再與 Trunk 基底 τ(x) 內積，避免 MIONet Hadamard 乘積在任一源項為零時誤輸出零解之物理不一致。
+    loss:
+      changeType: modified
+      title: 數值積分加權 L2 監督損失
+      delta: 引入帶積分權重 w_l 的離散 L2(Ω) 積分損失 Π(ψ)，將輸出點採樣直接納入泛化誤差定理中的數值積分誤差控制項 L^(-γ/2)。
+  deeponetContrast: null
+theoryGuarantees: |
+  文中定理 4.1 與定理 4.2（Theorem 4.2, Section 4.6）建立了嚴格的先驗泛化誤差界：在連續解算子 $\mathcal{S}$ 具 Lipschitz 穩定性、訓練資料覆蓋半徑為 $\epsilon_s$、數值求解器誤差為 $\epsilon_h$、網路訓練損失低於 $\epsilon_t$ 且輸入／輸出感測點滿足收斂階 $\alpha, \alpha', \gamma$ 之數值積分條件下，測試泛化誤差滿足 $\mathcal{E}(f, \theta, \eta) \le \mathcal{C}_{h,\mathbb{S}}\epsilon_h + \overline{\mathcal{C}}_S\epsilon_s + \sqrt{\epsilon_t} + \overline{\mathcal{C}}_Q (k^{-\alpha/2} + (k')^{-\alpha'/2} + L^{-\gamma/2})$。此外，Section 4.7 的結構估計亦證明在滿足近似正交基底條件時，非線性分支矩陣 $\mathbf{D}(\widehat{\boldsymbol{\Theta}})$ 確可視為離散剛度矩陣之粗尺度逆矩陣 $\mathbf{K}^{-1}$ 的有效逼近。
+benchmarks:
+  - pde: 2D Steady-State Heat Conduction — 2 Inputs (θ, f), Uniform Grid + RBF Trunk
+    metric: Relative L2 Error (mean ± std, 1,000 test samples)
+    result: "0.64 ± 0.35% (VarMiON, 17,345 params) vs. 1.39 ± 0.60% (DeepONet, 17,911) vs. 1.66 ± 0.78% (MIONet, 17,216)"
+    source: Table 1 & Section 6.1.3, arXiv:2209.12871v3
+    notes: 同等參數量下 VarMiON 誤差低於標準 DeepONet 與 MIONet 一半以上；使用 ReLU Trunk 時亦由 DeepONet 的 1.98 ± 0.79% 降至 1.05 ± 0.42%（隨機採樣下 0.93 ± 0.28% vs. 1.07 ± 0.39%）。
+  - pde: 2D Steady-State Heat Conduction — 3 Inputs (θ, f, η), Uniform Grid + RBF Trunk
+    metric: Relative L2 Error (mean ± std, 1,000 test samples)
+    result: "2.06 ± 0.90% (VarMiON, 23,065 params) vs. 5.99 ± 4.24% (DeepONet, 24,543 params)"
+    source: Table 1, arXiv:2209.12871v3
+    notes: 三輸入函數問題中 VarMiON 平均誤差僅為標準 DeepONet 的約三分之一，且誤差分佈極為集中（DeepONet 最大樣本誤差高達 30%）。
+  - pde: 2D Steady-State Heat Conduction — 3 Inputs Sample-Efficiency & Low-Coverage Study
+    metric: Relative L2 Error (Randomized / Ordered Dataset, RBF Trunk)
+    result: "n=1000: VarMiON 4.27±2.23% / 17.82±8.84% vs. DeepONet 10.23±5.20% / 38.65±12.71% vs. MIONet 88.07±69.68% / 58.96±39.07%; n=6000 ordered: VarMiON 6.29±2.32% vs. DeepONet 35.62±14.28%"
+    source: Table 2, arXiv:2209.12871v3
+    notes: 在訓練集覆蓋不足（ordered nested-loop 採樣）的嚴苛測試中，VarMiON 誤差仍維持個位數（n=2000–6000 僅 8.32%–6.29%），遠勝 DeepONet 與受乘積結構失效影響之 MIONet。
+  - pde: 2D Nonlinear Regularized Eikonal Equation (-0.01Δu + |∇u| = f)
+    metric: Relative L2 Error (mean ± std, 2,000 test samples)
+    result: "VarMiON-c: 2.21 ± 0.43% (143,200 params); VarMiON: 2.44 ± 0.41% (143,200) vs. DeepONet(130): 5.78 ± 1.50% (146,650); DeepONet(512,256,128,100): 2.35 ± 0.36% (712,324)"
+    source: Table 3, arXiv:2209.12871v3
+    notes: 僅需五分之一參數量即可與大型漸縮 DeepONet 媲美，且保齊次性之 VarMiON-c 能在零源項 f=0 時精確輸出 u=0。
+limitations:
+  - 訓練階段仍屬純資料驅動監督學習（需預先以 FEniCS 等有限元素求解器產生訓練標籤），未在損失函數中直接嵌入殘差項，預測精度下界受限於訓練資料之離散誤差 ε_h。
+  - 核心雙線性矩陣結構 D(Θ̂)(A F̂ + Ã N̂) 係針對線性自伴隨橢圓 PDE 弱形式推導，推廣至強非線性或對流主導時間演化系統時需重新設計對應之擬態分支（如非線性逆算子或時空弱形式）。
+  - 非線性分支需輸出大小為 p × p 的矩陣 D(Θ̂)，當潛在維度 p 顯著增大時，分支輸出層參數量呈 O(p²) 成長。
+  - 原始版本固定於單一參考計算域 Ω 與固定感測器配置，尚未內建針對可變幾何拓撲的域映射機制。
+extensions:
+  - 延伸至最優 Petrov-Galerkin 弱形式框架（PG-VarMiON, 2025），隱式學習最優測試權重函數以處理對流主導之對流–擴散方程。
+  - 推廣至向量值時空弱形式以求解暫態黏性不可壓縮流體（Time-dependent Stokes / Navier–Stokes flows, 2026）。
+  - 將 VarMiON 與變分能量損失或物理殘差損失結合，在資料極度稀缺情境下同時受益於弱形式架構偏置與無監督物理約束。
+  - 作為多重網格（Multigrid）或區域分解（Schwarz DDM）中之粗網格神經預條件子或局部子域求解器。
+matrixAttributes:
+  inputRepresentation: 結構化分離採樣向量（域內係數 Θ̂、源項 F̂ 與 Neumann 邊界通量 N̂）
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: O(p² + p(k + k')) 分支矩陣運算與 O(J · L) 積分加權監督訓練
+  primaryPdes:
+    - 2D Steady-State Heat Conduction / Elliptic Darcy PDE (2 & 3 Inputs)
+    - 2D Nonlinear Regularized Eikonal Equation
+pdeDemoIds:
+  - darcy_2d

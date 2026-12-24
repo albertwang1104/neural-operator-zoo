@@ -1,0 +1,123 @@
+id: li2023oformer
+shortName: OFormer
+title: "Transformer for Partial Differential Equations' Operator Learning"
+authors:
+  - Zijie Li
+  - Kazem Meidani
+  - Amir Barati Farimani
+year: 2023
+venue: "Transactions on Machine Learning Research (TMLR)"
+track: operator-baselines
+tags:
+  - transformer
+  - operator-transformer
+  - linear-attention
+  - cross-attention
+  - rotary-positional-encoding
+  - latent-time-marching
+  - irregular-grid
+links:
+  arxiv: "https://arxiv.org/abs/2205.13671"
+  doi: null
+  code: "https://github.com/BaratiLab/OFormer"
+  project: "https://openreview.net/forum?id=EPPqt3uERT"
+bibtex: |
+  @article{li2023transformer,
+    title={Transformer for Partial Differential Equations' Operator Learning},
+    author={Li, Zijie and Meidani, Kazem and Farimani, Amir Barati},
+    journal={Transactions on Machine Learning Research},
+    issn={2835-8856},
+    year={2023},
+    url={https://openreview.net/forum?id=EPPqt3uERT},
+    eprint={2205.13671},
+    archivePrefix={arXiv}
+  }
+summary: |
+  Operator Transformer（OFormer）是早期將編碼器－解碼器（Encoder–Decoder）Transformer 架構系統化應用於一般網格 PDE 算子學習的代表性工作。其核心設計包含三項關鍵機制：(1) 以無 Softmax 的線性自注意力（Galerkin-type / Fourier-type attention）搭配旋轉位置編碼（RoPE）將任意不規則網格上的輸入函數編碼為潛在特徵；(2) 以隨機傅立葉特徵（Random Fourier Features）結合交叉注意力（Cross-Attention）將輸入與查詢網格完全解耦，實現任意座標查詢；(3) 針對時變 PDE 設計獨立於空間網格的潛在空間時間推進器（Point-wise Latent Propagator），顯著提升不規則網格與變動幾何上的泛化穩健性。
+problemBackground: |
+  多數早期神經算子（如 FNO、MWT）仰賴均勻等距網格的譜變換或小波分解，無法直接處理不規則採樣或幾何拓撲隨樣本變化的物理問題；而圖神經網路（GNN）則過度依賴局部邊連接與網格拓撲，在缺少網格資料增強時容易對訓練幾何產生過擬合。此外，標準 Transformer 的 Softmax 自注意力計算複雜度為 $O(N^2)$，難以承受高解析度 PDE 網格，且既有 Galerkin Transformer（Cao, 2021）主要侷限於輸入與輸出共用相同規則網格的架構。OFormer 因此探索以純注意力編碼－解碼架構徹底解耦輸入採樣與輸出查詢。
+mathFormulation:
+  equation: |
+    \mathbf{Z} = \frac{1}{n}\mathbf{Q}\big(\widehat{\mathbf{K}}^T \widehat{\mathbf{V}}\big), \quad
+    z_s(y_j) = \sum_{l=1}^{d}\left(\frac{1}{n}\sum_{i=1}^{n} k_l(x_i)\, v_s(x_i)\right) q_l(y_j), \quad
+    \gamma(\mathbf{Y}) = \big[\cos(2\pi\mathbf{Y}\mathbf{B}),\, \sin(2\pi\mathbf{Y}\mathbf{B})\big]
+  explanation: |
+    編碼器將輸入函數值與其採樣座標 $(u(x_i), x_i)$ 透過多層無 Softmax 的線性自注意力（採用 Galerkin-type $\mathbf{Z} = \frac{1}{n}\mathbf{Q}(\widehat{\mathbf{K}}^T\widehat{\mathbf{V}})$ 或結合 RoPE $\psi(\mathbf{q}_i, x_i) = \mathbf{\Theta}(x_i)\mathbf{q}_i$ 的 Fourier-type 注意力）提取全域特徵 $\mathbf{f}^{(L)}$，複雜度從 $O(n^2 d)$ 降至 $O(n d^2)$。解碼器先將任意查詢座標 $\mathbf{Y}$ 經隨機傅立葉特徵投影 $\gamma(\mathbf{Y})$（Eq. 7）映射至高頻敏感的查詢嵌入 $\mathbf{z}^{(0)}$，再透過交叉注意力 $\mathbf{z}' = \mathbf{z}^{(0)} + \operatorname{Cross-Attn}(\mathbf{z}^{(0)}, \mathbf{f}^{(L)})$ 建立查詢點 $y_j$ 與編碼場之間的核積分映射（Eq. 5）。對於時變系統，進一步以共享權重的逐點殘差 MLP 推進器在潛在空間中自回歸演化至後續時間步。
+architectureDiff:
+  family: transformer
+  baseDiagram: transformer
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \mathbf{z}' = \mathbf{z}^{(0)}(\gamma(y)) + \operatorname{Cross-Attn}\!\big(\mathbf{z}^{(0)}(\gamma(y)),\, \operatorname{Enc}(\{u(x_i), x_i\}_{i=1}^n)\big), \quad \mathbf{z}_{t+\Delta t} = \mathbf{z}_t + \mathcal{P}_\theta(\mathbf{z}_t)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      OFormer 以「線性自注意力編碼器 + 交叉注意力查詢解碼器 + 潛在推進器」實作算子學習。值得注意的是，論文 Eq. (5) 明確指出：交叉注意力公式 $z_s(y_j) = \sum_{l=1}^d \big(\frac{1}{n}\sum_i k_l(x_i) v_s(x_i)\big) q_l(y_j)$ 本質上可視為 DeepONet 的廣義化——查詢投影 $q_l(y_j)$ 扮演 Trunk 基底，而鍵值內積聚合扮演與採樣位置無關的動態 Branch 係數。
+    inputHandling: |
+      DeepONet 的 Branch Net 綁定固定感測點網格，面對變動採樣點或不同測試幾何時無法直接推論；OFormer 編碼器以置換不變的集合 Token $\{(u(x_i), x_i)\}$ 搭配旋轉位置編碼（RoPE）處理任意長度、任意不規則採樣的輸入點雲，且輸入與輸出網格完全解耦。
+    discretization: |
+      OFormer 屬於基於 Token 與連續積分核近似的離散無關架構（Token-based / 支援非等距與隨機缺點輸入），其參數數量完全取決於嵌入維度 $d$ 而非網格點數 $n$，並透過隨機丟棄輸入點訓練（Random Drop）進一步強化稀疏採樣穩健性。
+    strengthsVsDeepONet:
+      - 徹底解除 DeepONet 對固定輸入感測點的限制，單一模型即可處理變動採樣密度、缺失點（如僅留 50% 採樣點仍可重建全解析度場）與不規則幾何網格。
+      - 透過 RoPE 與多層線性自注意力在輸入點之間進行非局部特徵交互，且在時變 PDE 上透過潛在空間推進器（Latent Marching）自然處理任意長時間展開。
+      - 在大規模資料集（如 NS2-full, N=10000）與不規則網格（靜電／靜磁 Poisson、翼型流場）上顯著優於 FNO 與未經網格增強的 GNN。
+    tradeoffsVsDeepONet:
+      - 雖採線性注意力，單步訓練顯存（如 2D NS 上 15.93 GB vs FNO-2D 的 0.33 GB）與推論耗時（2.32 s vs FNO-2D 的 0.58 s）仍明顯高於輕量型 DeepONet 或 FNO。
+      - 在中小樣本的規則均勻網格基準（如 2D Darcy 與小樣本 NS2-part）上，缺少強局部歸納偏置（inductive bias）導致精度略遜於 FNO 或 Galerkin Transformer。
+theoryGuarantees: |
+  本文未提出新的正式萬能逼近定理，而是承襲 Cao (2021) 對無 Softmax 注意力的算子詮釋（Eq. 2–5）：證明 Fourier-type 線性注意力近似於非線性積分核運算 $\int_\Omega \kappa(x_i, \xi) v_j(\xi)\,\mathrm{d}\xi$，而 Galerkin-type 交叉注意力則對應於由 $\{k_l, v_s\}$ 透過蒙地卡羅積分在 Hilbert 空間中估計內積係數、並以查詢特徵 $q_l(y_j)$ 作為基底函數展開的 Petrov–Galerkin 投影（從而與 DeepONet 的線性基底展開建立直接數學對應）。
+benchmarks:
+  - pde: "2D Navier-Stokes (NS2-full, ν=1e-4, T=30, N=10000, 64×64)"
+    metric: "Relative L2 error"
+    result: "0.0645 ± 0.0011"
+    source: "Table 1, arXiv:2205.13671"
+    notes: "以 1.85M 參數超越 FNO-2D (0.0834)、FNO-3D (0.0820)、MWT (0.0667, 179.18M) 與 Galerkin Transformer (0.0792)。"
+  - pde: "2D Navier-Stokes (NS1 ν=1e-3 / NS2-part ν=1e-4 / NS3 ν=1e-5 / NS-mix)"
+    metric: "Relative L2 error"
+    result: "NS1: 0.0104 ± 0.0005; NS2-part: 0.1755 ± 0.0059; NS3: 0.1705 ± 0.0007; NS-mix: 0.1402 ± 0.0016"
+    source: "Table 1, arXiv:2205.13671"
+    notes: "在資料量較大的 NS-mix 與 NS2-full 表現亮眼，小樣本高紊流（NS2-part / NS3）下則略遜於 FNO-2D (0.1559 / 0.1556)。"
+  - pde: "1D Burgers' Equation (s=512, 2048, 8192)"
+    metric: "Relative L2 error"
+    result: "1.42 ± 0.03 × 10^-3 (s=512), 1.30 ± 0.07 × 10^-3 (s=2048), 1.54 ± 0.10 × 10^-3 (s=8192)"
+    source: "Table 2, arXiv:2205.13671"
+    notes: "使用 0.67M 參數，較原始 ReLU FNO (3.15 / 3.07 / 2.76 × 10^-3) 與 MWT (1.85 / 1.86 / 1.78 × 10^-3) 更低。"
+  - pde: "2D Darcy Flow (s=141, 211)"
+    metric: "Relative L2 error"
+    result: "1.26 ± 0.03 × 10^-2 (s=141), 1.28 ± 0.02 × 10^-2 (s=211)"
+    source: "Table 3, arXiv:2205.13671"
+    notes: "解析度無關表現穩定，但略高於 FNO (1.09 × 10^-2) 與 Galerkin Transformer (0.84 × 10^-2)。"
+  - pde: "2D Navier-Stokes (NS2-full, Sparse Random Input Sampling 50% / 25%)"
+    metric: "Relative L2 error"
+    result: "0.0939 (50% pts), 0.1294 (25% pts) with random drop training"
+    source: "Table 14, arXiv:2205.13671"
+    notes: "相較未經 random drop 訓練的退化（0.2065 / 0.3774），展現對不規則缺失採樣的強健重建能力。"
+limitations:
+  - 缺乏如 CNN 或 FNO 的強空間歸納偏置，在樣本數較少的規則網格基準（如 NS2-part、2D Darcy）上表現不如專化架構。
+  - 注意力層雖為線性複雜度 $O(n d^2)$，但在高解析度 2D/3D 網格上訓練顯存佔用高（Table 11 達 15.93 GB），對超大規模工業網格擴展性仍受限。
+  - 僅針對單一輸入函數設計編碼器，尚未原生地支援異質多輸入函數（如邊界條件、幾何參數與源項同時輸入）與多尺度分區專家路由。
+extensions:
+  - GNOT (Hao et al., ICML 2023)：進一步提出異質正規化注意力（HNA）與幾何門控 MoE，擴展至多輸入函數與多物理場耦合問題。
+  - FactFormer (Li et al., NeurIPS 2023)：同第一作者後續提出軸向因式分解注意力，大幅降低多維高解析度 PDE 的記憶體與計算開銷。
+  - Transolver (Wu et al., ICML 2024)：透過 Physics-Attention 將網格點壓縮為少數物理狀態切片 Token，解決百萬級工業網格的效率瓶頸。
+matrixAttributes:
+  inputRepresentation: "任意不規則採樣點座標與函數值之 Token 集合 {(u(x_i), x_i)}"
+  discretizationInvariant: "Token-based"
+  complexGeometry: "Native"
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "High"
+  complexity: "O(N · d²)"
+  primaryPdes:
+    - "1D Burgers"
+    - "2D Darcy Flow"
+    - "2D Navier-Stokes"
+    - "2D Electrostatics/Magnetostatics Poisson"
+    - "2D Compressible Airfoil"
+pdeDemoIds:
+  - burgers_1d
+  - darcy_2d

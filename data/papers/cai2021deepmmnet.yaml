@@ -1,0 +1,114 @@
+id: cai2021deepmmnet
+shortName: DeepM&Mnet
+title: "DeepM&Mnet: Inferring the electroconvection multiphysics fields based on operator approximation by neural networks"
+authors:
+  - Shengze Cai
+  - Zhicheng Wang
+  - Lu Lu
+  - Tamer A. Zaki
+  - George Em Karniadakis
+year: 2021
+venue: Journal of Computational Physics
+track: physics-weak
+tags:
+  - Multiphysics
+  - Multiscale
+  - Data Assimilation
+  - Pre-trained Operators
+  - Plug-and-Play Coupling
+  - Electroconvection
+links:
+  arxiv: https://arxiv.org/abs/2009.12935
+  doi: https://doi.org/10.1016/j.jcp.2021.110296
+  code: null
+  project: null
+bibtex: |
+  @article{cai2021deepmmnet,
+    title = {{DeepM\&Mnet}: Inferring the electroconvection multiphysics fields based on operator approximation by neural networks},
+    author = {Cai, Shengze and Wang, Zhicheng and Lu, Lu and Zaki, Tamer A. and Karniadakis, George Em},
+    journal = {Journal of Computational Physics},
+    volume = {436},
+    pages = {110296},
+    year = {2021},
+    doi = {10.1016/j.jcp.2021.110296}
+  }
+summary: |
+  DeepM&Mnet（Deep Multiphysics and Multiscale Network）提出一種以「隨插即用（plug-and-play）」預訓練 DeepONet 作為多物理耦合約束的資料同化與求解框架。該方法首先離線預訓練多個獨立單物理場 DeepONet 建構模組，接著在線上推論階段凍結這些 DeepONet 權重，將其與一個輕量全連接神經網路組合成並聯（Parallel）或串聯（Series）架構，僅憑任意單一或少數物理場之極稀疏量測點（10–20 點），即可在未知邊界電位下精準反演二維電對流（Electroconvection）系統的全部五個耦合場（電位、雙向流速與正負離子濃度）。
+problemBackground: |
+  二維電對流系統由不可壓縮 Stokes 方程、靜電 Poisson 方程與 Nernst–Planck 離子傳輸方程高度非線性耦合而成，同時包含極薄的電雙層（Debye 層）與宏觀對流渦旋，屬於典型的多物理、多尺度問題。直接以傳統數值求解器（如 NekTar 譜元素法）執行多條件模擬或稀疏感測器資料同化極為耗時；另一方面，若單純使用標準 DeepONet，推論時仍須完整輸入某一驅動場（如全域電位 $\phi(x,y)$）方能預測其餘場量，在實務僅有稀疏量測點的情境下無法直接使用。DeepM&Mnet 藉助凍結的預訓練 DeepONet 構成閉迴路物理算子一致性約束，無須於線上求解高階 PDE 導數即可完成多物理全場重建。
+mathFormulation:
+  equation: |
+    \arg\min_{\theta}\; \mathcal{L}(\theta) = \lambda_d \mathcal{L}_{\mathrm{data}} + \lambda_o \mathcal{L}_{\mathrm{op}} + \lambda_r \|\theta\|_2, \quad \mathcal{L}_{\mathrm{op}} = \sum_{V \in \{\phi, u, v, c^{+}, c^{-}\}} \frac{1}{N_{\mathrm{op}}} \sum_{i=1}^{N_{\mathrm{op}}} \left\| V(x^i, y^i) - V'(x^i, y^i) \right\|_2^2
+  explanation: |
+    在二維電對流系統中，五個耦合場變數為電位 $\phi$、速度分量 $(u, v)$ 與正負離子濃度 $(c^{+}, c^{-})$。離線階段先訓練五個獨立 DeepONet：$G_{\phi}: (c^{+}, c^{-}) \mapsto \phi$，以及 $G_u, G_v, G_{c^{+}}, G_{c^{-}}: \phi \mapsto (u, v, c^{+}, c^{-})$（其中多尺度速度場 $G_u, G_v$ 採用平均絕對百分比誤差 MAPE 損失以防低速區誤差失真）。線上階段凍結所有 DeepONet 並訓練座標神經網路 $\mathcal{N}_{\theta}(x, y)$：並聯架構（Parallel）同時輸出全部五個場 $V$ 並與凍結 DeepONet 輸出 $V'$ 比對算子一致性損失 $\mathcal{L}_{\mathrm{op}}$；串聯架構（Series）則僅以神經網路預測 $\phi$，經 $G_{c^{+}}, G_{c^{-}}$ 與 $G_{\phi}$ 串接迴路生成 $\phi'$ 作為單一算子一致性約束，其餘場直接由 DeepONet 隱式輸出。（註：原論文 arXiv:2009.12935v1 式 (5)–(6) 印刷省略平方項，實際實作為均方誤差。）
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - fusion
+    - loss
+  vanillaFormula: |
+    V'(\mathbf{y}) = G_{\theta_V}(\mathbf{u})(\mathbf{y}) = \sum_{k=1}^{p} b_k(\mathbf{u}(\mathbf{x}_1),\dots,\mathbf{u}(\mathbf{x}_m))\, t_k(\mathbf{y})
+  variantFormula: |
+    \text{Parallel: } V_{\theta}(\mathbf{y}) \leftrightarrow V'(\mathbf{y}) = G_{V}^{\mathrm{frozen}}\!\left(V_{\theta}^{\mathrm{other}}\right)(\mathbf{y}); \quad \text{Series: } \phi_{\theta} \xrightarrow{G_{c^{\pm}}} (c^{+'}, c^{-'}) \xrightarrow{G_{\phi}} \phi'
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: 多物理場交叉輸入與多尺度 MAPE 預訓練
+      delta: 將耦合系統拆解為五個單物理 DeepONet，其中 G_φ 同時以 (c+, c-) 雙場作為 Branch 輸入，且 G_u、G_v 改採 MAPE 損失以精確處理跨數量級之低速與高速流態。
+    fusion:
+      changeType: added
+      title: 並聯／串聯閉迴路算子耦合架構
+      delta: 引入額外可訓練座標 MLP 作為全域場代理，並將凍結之預訓練 DeepONet 以並聯（五場同步交叉約束）或串聯（僅預測 φ 並串接迴路推論其餘四場）方式嵌入前向計算圖。
+    loss:
+      changeType: replaced
+      title: 稀疏資料同化與算子一致性複合損失
+      delta: 以稀疏感測器資料項 L_data、神經網路與凍結 DeepONet 輸出之算子一致性約束 L_op，以及權重 L2 正則化取代傳統單一監督或 PDE 導數損失。
+  deeponetContrast: null
+theoryGuarantees: |
+  DeepM&Mnet 建立於各單物理建構模組 DeepONet 的泛用運算元逼近能力之上，並將多物理耦合不動點問題轉化為最小化神經網路輸出 $V$ 與預訓練算子映射 $V'$ 之間的一致性殘差。文中指出，由於預訓練 DeepONet 本身存在有限逼近誤差且線上網路存在最佳化誤差，$V$ 與 $V'$ 之間會存在微小偏差（通常 DeepONet 輸出 $V'$ 誤差更低）。此架構主要提供實證與演算法框架，未給出耦合不動點迭代收斂性或全域誤差上界之嚴格數學證明。
+benchmarks:
+  - pde: 2D Electroconvection — Pre-trained Building-Block DeepONets (ΔΦ=62.15)
+    metric: Relative L2 Error (unseen electric potential)
+    result: "G_φ: 0.05%, G_u: 1.65%, G_v: 0.86%, G_{c+}: 0.31%, G_{c-}: 0.45%"
+    source: Table 3, arXiv:2009.12935v1
+    notes: 僅以 15 組不同外加電位 ΔΦ 之 NekTar 模擬資料離線預訓練；單次全場推論低於 1 秒，較 NekTar 數值模擬加速約 10,000 倍。
+  - pde: 2D Electroconvection — Pre-trained Building-Block DeepONets (ΔΦ=13.4, Low-Velocity Regime)
+    metric: Relative L2 Error (MSE vs. MAPE for G_u)
+    result: "G_φ: 0.23%, G_u: 8.54% (MAPE) vs. 45.27% (MSE), G_v: 10.01%, G_{c+}: 0.49%, G_{c-}: 0.36%"
+    source: Table 3 & Appendix Table 1, arXiv:2009.12935v1
+    notes: 在 ΔΦ=13.4 時速度量級僅 O(10^-4)，改用 MAPE 損失使 G_u 相對 L2 誤差由 45.27% 驟降至 8.54%（MSE 僅 1.92e-9）。
+  - pde: 2D Electroconvection — Parallel DeepM&Mnet (ΔΦ=62.15, 20 sensors/field)
+    metric: Relative L2 Error (NN output V / DeepONet output V')
+    result: "V: φ 0.80%, u 3.14%, v 1.85%, c+ 3.24%, c- 2.97% | V': φ' 0.58%, u' 1.34%, v' 0.70%, c+' 0.68%, c-' 0.78%"
+    source: Section 4.2, arXiv:2009.12935v1
+    notes: 採用 6 層寬度 100 之 Tanh MLP、N_op=1,000 算子評估點與 λ_d=10, λ_o=1, λ_r=1e-4；相較無 DeepONet 約束之純資料網路（需數百感測器方達 <10% 誤差），僅需 10 點即可達同等精度。
+  - pde: 2D Electroconvection — Series DeepM&Mnet (ΔΦ=62.15, 20 sensors of φ only)
+    metric: Relative L2 Error (DeepONet output V')
+    result: "φ': 0.76%, u': 3.75%, v': 1.72%, c+': 2.70%, c-': 1.96%"
+    source: Section 4.2, arXiv:2009.12935v1
+    notes: 僅提供單一物理場 φ 之 20 個量測點，完全無須速度或離子濃度量測，即可透過串聯迴路反演全部五個場；單張 Quadro RTX 6000 GPU 訓練耗時約 20–30 分鐘。
+limitations:
+  - 建構模組 DeepONet 必須事先以高保真數值模擬產生的成對標註資料完成離線預訓練，且僅於預訓練涵蓋之參數分佈內有效。
+  - 每當面臨新的未知工況或稀疏量測集時，仍須於線上重新最佳化座標神經網路（約 20–30 分鐘），不具備單次前向零樣本推論能力。
+  - 並聯架構中神經網路輸出 V 與凍結 DeepONet 輸出 V' 之間因預訓練算子近似誤差而存在系統性偏差，且需仰賴 L2 權重正則化避免過擬合稀疏量測點。
+  - 尚未直接納入底層 PDE 殘差約束，若預訓練 DeepONet 在分佈外產生誤差，線上資料同化缺乏額外物理守恆定律校正。
+extensions:
+  - 推廣至高超音速非平衡化學反應流（DeepM&Mnet for Hypersonics, Mao et al., JCP 2021），耦合流場與有限速率化學動力學。
+  - 以物理資訊 DeepONet（PI-DeepONet）取代純資料預訓練模組，降低離線資料生成成本並提升外推物理一致性。
+  - 結合多輸入算子網路（MIONet）作為多場耦合建構模組，減少需單獨維護之雙變數或三變數 DeepONet 數量。
+  - 引入不確定性量化（如 Bayesian DeepONet）以評估稀疏感測器資料同化之場量信賴區間。
+matrixAttributes:
+  inputRepresentation: 離線預訓練多場感測器向量；線上為座標 (x, y) 與極稀疏場量測點（10–20 點）
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: Pretrain + Few-shot
+  complexity: 離線預訓練 5 個 DeepONet（各約 2 小時）；線上每工況訓練 O(N_op · L · W²)（約 20–30 分鐘）
+  primaryPdes:
+    - 2D Coupled Electroconvection (Stokes + Poisson + Nernst-Planck)
+pdeDemoIds: []

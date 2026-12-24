@@ -1,0 +1,134 @@
+id: hao2023gnot
+shortName: GNOT
+title: "GNOT: A General Neural Operator Transformer for Operator Learning"
+authors:
+  - Zhongkai Hao
+  - Zhengyi Wang
+  - Hang Su
+  - Chengyang Ying
+  - Yinpeng Dong
+  - Songming Liu
+  - Ze Cheng
+  - Jian Song
+  - Jun Zhu
+year: 2023
+venue: "ICML 2023 (Proceedings of the 40th International Conference on Machine Learning, PMLR 202)"
+track: operator-baselines
+tags:
+  - transformer
+  - heterogeneous-attention
+  - linear-attention
+  - geometric-gating
+  - mixture-of-experts
+  - multi-input-operator
+  - irregular-mesh
+links:
+  arxiv: "https://arxiv.org/abs/2302.14376"
+  doi: null
+  code: "https://github.com/thu-ml/GNOT"
+  project: "https://proceedings.mlr.press/v202/hao23c.html"
+bibtex: |
+  @inproceedings{hao2023gnot,
+    title={{GNOT}: A General Neural Operator Transformer for Operator Learning},
+    author={Hao, Zhongkai and Wang, Zhengyi and Su, Hang and Ying, Chengyang and Dong, Yinpeng and Liu, Songming and Cheng, Ze and Song, Jian and Zhu, Jun},
+    booktitle={Proceedings of the 40th International Conference on Machine Learning (ICML)},
+    series={Proceedings of Machine Learning Research},
+    volume={202},
+    pages={12556--12569},
+    year={2023},
+    eprint={2302.14376},
+    archivePrefix={arXiv}
+  }
+summary: |
+  通用神經算子轉換器（General Neural Operator Transformer, GNOT）針對實際工程 PDE 模擬中三大併發難題——不規則網格（Irregular Mesh）、多異質輸入函數與純量參數（Multiple Input Functions）、以及多尺度物理場（Multi-scale Solutions）——提出統一的線性複雜度 Transformer 框架。GNOT 設計了「異質正規化注意力（Heterogeneous Normalized Attention, HNA）」區塊以統一介面聚合任意數量的不同輸入函數與邊界／參數資訊，並引入基於混合專家（MoE）的「幾何門控機制（Geometric Gating Mechanism）」作為軟性區域分解（Soft Domain Decomposition），在電熱耦合散熱器、電磁感應器、NACA 翼型與彈性力學等 8 項挑戰性資料集上全面領先 MIONet、Geo-FNO 與 OFormer。
+problemBackground: |
+  現實工程中的多物理場模擬（例如 3D 散熱器共軛熱傳、電磁感應與可壓縮翼型流）往往同時包含不規則有限元素網格、多個不同定義域的輸入函數（如進口速度場、幾何輪廓、邊界溫度與純量材料參數）以及跨越數個數量級的多尺度區域特徵。既有神經算子各具盲點：FNO 與 Geo-FNO 難以處理多異質輸入；MIONet（多輸入 DeepONet）雖能以張量積融合多輸入，卻受限於固定採樣感測點且在多尺度與不規則幾何上誤差偏高；OFormer 與 Galerkin Transformer 則主要針對單輸入函數設計。GNOT 旨在建立首個能同時應對上述三大挑戰的通用算子架構。
+mathFormulation:
+  equation: |
+    \boldsymbol{z}_t = \tilde{\boldsymbol{q}}_t + \frac{1}{L}\sum_{l=1}^{L} \alpha_t^{l}\, \tilde{\boldsymbol{q}}_t \cdot \left(\sum_{i_l=1}^{N_l} \tilde{\boldsymbol{k}}_{i_l} \otimes \boldsymbol{v}_{i_l}\right), \quad
+    \boldsymbol{z}_t \leftarrow \boldsymbol{z}_t + \sum_{i=1}^{K} p_i(x_t)\, E_i(\boldsymbol{z}_t)
+  explanation: |
+    在異質正規化注意力（HNA）中（Eq. 3–7），查詢與鍵先沿特徵維度獨立執行 Softmax 正規化得 $\tilde{\boldsymbol{q}}_t = \operatorname{Softmax}(\boldsymbol{q}_t)$ 與 $\tilde{\boldsymbol{k}}_{i_l} = \operatorname{Softmax}(\boldsymbol{k}_{i_l})$，並引入歸一化係數 $\alpha_t^l = (\sum_{j} \tilde{\boldsymbol{q}}_t \cdot \tilde{\boldsymbol{k}}_{j_l})^{-1}$。藉由矩陣乘法結合律，跨第 $l$ 個輸入函數（具 $N_l$ 個採樣點）的交叉注意力可改寫為先計算外積和 $\sum_{i_l} \tilde{\boldsymbol{k}}_{i_l} \otimes \boldsymbol{v}_{i_l}$，使複雜度維持在 $O((N + \sum_l N_l) d^2)$ 的線性等級，且透過對 $L$ 個異質輸入函數的均值聚合與後續自注意力層（Cross + Self 結構）實現多輸入融合。幾何門控機制（Eq. 11–12）則僅依據查詢點空間座標 $x_t$ 經門控網路計算 Softmax 權重 $p_i(x_t) = \exp(G_i(x_t)) / \sum_j \exp(G_j(x_t))$，將 $K$ 個前饋專家網路 $E_i$ 加權組合，等效於自動學習的軟性區域分解。
+architectureDiff:
+  family: transformer
+  baseDiagram: transformer
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \boldsymbol{z}_t^{(m)} = \operatorname{HNA}\!\big(\boldsymbol{z}_t^{(m-1)}, \{\mathcal{A}_l\}_{l=1}^L\big), \quad
+    \boldsymbol{z}_t^{(m)} \leftarrow \boldsymbol{z}_t^{(m)} + \sum_{i=1}^{K} \operatorname{Softmax}\!\big(G(x_t)\big)_i\, E_i\!\big(\boldsymbol{z}_t^{(m)}\big)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      GNOT 以「異質多路交叉注意力 + 自注意力 + 座標門控混合專家（MoE）」構成深層算子 Transformer，直接將多輸入函數與額外純量／幾何資訊注入查詢點潛在表徵；DeepONet 及其多輸入延伸 MIONet 則透過多個獨立 Branch 網路與單一 Trunk 網路之哈達瑪／張量積完成單次淺層融合。
+    inputHandling: |
+      MIONet（多輸入 DeepONet）要求每個輸入函數皆於固定感測點離散化；GNOT 的 General Input Encoding 介面將任意數量的異質函數（可定義於不同非結構網格上，各自具不同點數 $N_l$）與純量物理參數（如雷諾數、線圈電流）分別編碼為獨立鍵值序列，再於每層 HNA 區塊中以交叉注意力動態融合。
+    discretization: |
+      GNOT 採用無網格 Token 化表徵（Token-based），可處理每個樣本幾何與節點數皆不相同的非結構網格，且透過 Softmax 核歸一化保持近似積分算子的解析度穩健性；DeepONet 僅輸出查詢點無關網格，對變動輸入網格缺乏原生支援。
+    strengthsVsDeepONet:
+      - 原生同時解決不規則幾何、多異質輸入函數與多尺度場三大工程挑戰；在多輸入複雜熱流問題 Heat (full) 上誤差僅 2.56e-2，遠優於 MIONet 的 1.45e-1（降低逾 82%）。
+      - 幾何門控 MoE 依空間座標自動分配不同前饋專家處理邊界層、熱點或遠場，突破 DeepONet / MIONet 單一全域 Trunk 基底在多尺度問題上的表達瓶頸。
+      - 在 3D Heatsink 共軛熱傳（$T, u, v, w$）與 2D Inductor 電磁場等多物理場基準上均大幅擊敗 MIONet（例如 Heatsink 溫度 $T$ 誤差 0.253 vs MIONet 0.467）。
+    tradeoffsVsDeepONet:
+      - 模型結構與訓練成本較高（如 Table 5 在 NACA 上每 epoch 46.5 s，高於 MIONet 的 31.2 s 與 Geo-FNO 的 23.4 s），且需調整專家數 $K$ 與注意頭數等超參數。
+      - 缺乏 DeepONet / PINN 類架構直接對輸出座標做高階自動微分以施加無資料物理殘差約束的簡潔性，主要依賴監督模擬資料。
+theoryGuarantees: |
+  本文主要提出架構創新與實證縮放分析（Scaling Law），未給出正式萬能逼近定理；在數學推導上（Section 3.4, Eq. 3–7），作者證明經特徵維度獨立 Softmax 正規化與查詢歸一化係數 $\alpha_t$ 構造的線性注意力嚴格滿足非負與歸一化核權重性質，可透過張量結合律將計算複雜度由 $O(N^2 d)$ 降至 $O(N d^2)$，同時保證跨多個異質輸入函數聚合時的數值穩定性，並於 Section 4.3 驗證模型誤差隨訓練資料量與模型容量呈現一致的冪律下降趨勢。
+benchmarks:
+  - pde: "2D Elasticity (Irregular Mesh, Challenge A)"
+    metric: "Relative L2 error"
+    result: "8.65e-3"
+    source: "Table 1, arXiv:2302.14376"
+    notes: "誤差不到 OFormer (1.83e-2)、GK-Transformer (2.01e-2) 與 Geo-FNO (2.20e-2) 的一半，遠勝 MIONet (9.65e-2)。"
+  - pde: "2D NACA Airfoil (Irregular & Multi-scale, Challenge A, C)"
+    metric: "Relative L2 error"
+    result: "7.57e-3"
+    source: "Table 1, arXiv:2302.14376"
+    notes: "大幅領先 Geo-FNO (1.38e-2)、GK-Transformer (1.61e-2)、OFormer (1.83e-2) 與 MIONet (1.32e-1)。"
+  - pde: "2D Navier-Stokes (NS2d-full, N=10000 & NS2d-part)"
+    metric: "Relative L2 error"
+    result: "4.43e-2 (full) / 1.38e-1 (part)"
+    source: "Table 1, arXiv:2302.14376"
+    notes: "在 NS2d-full 上顯著超越 OFormer (6.46e-2)、GK-Transformer (7.92e-2) 與 FNO (8.20e-2)。"
+  - pde: "2D Multi-input Heat Transfer (Challenge A, B, C: Irregular + Multi-input + Multi-scale)"
+    metric: "Relative L2 error"
+    result: "4.13e-2 (part) / 2.56e-2 (full)"
+    source: "Table 1, arXiv:2302.14376"
+    notes: "唯一與 MIONet 同場支援多輸入不規則幾何之神經算子，誤差遠低於 MIONet (1.74e-1 / 1.45e-1)；FNO、OFormer、Geo-FNO 均無法直接適用。"
+  - pde: "3D Heatsink Conjugate Heat Transfer (T, u, v, w; Challenge A, B, C)"
+    metric: "Relative L2 error"
+    result: "T: 2.53e-1; u: 1.42e-1; v: 1.81e-1; w: 1.88e-1"
+    source: "Table 1, arXiv:2302.14376"
+    notes: "對比 MIONet (T: 4.67e-1, u: 3.52e-1, v: 3.23e-1, w: 3.71e-1) 各物理場誤差均降低約 45%–60%。"
+  - pde: "2D Darcy Flow & 2D NS2d-c (u, v, p)"
+    metric: "Relative L2 error"
+    result: "Darcy2d: 1.05e-2; NS2d-c: u=6.73e-3, v=1.55e-2, p=7.41e-3"
+    source: "Table 1, arXiv:2302.14376"
+    notes: "在 NS2d-c 不規則多尺度流場中較 Geo-FNO (u=1.41e-2, v=2.98e-2, p=1.62e-2) 誤差減半。"
+limitations:
+  - 隨網格點數擴展至 3 萬點以上工業級三維網格時（如後續 Transolver Table 16 所評測），GNOT 的顯存佔用（7.46 GB @ 32K 點）與每 epoch 耗時（209.9 s）仍顯著高於低秩物理切片注意力方法。
+  - 幾何門控 MoE 的專家數 $K$ 過大時可能導致過擬合或訓練不穩定（Table 3 顯示 $K=8, 16$ 誤差反高於 $K=3$）。
+  - 針對個別 PDE 任務從頭監督訓練，缺乏跨方程家族的預訓練與零樣本／少樣本遷移能力。
+extensions:
+  - DPOT (Hao et al., ICML 2024)：同團隊將神經算子 Transformer 推展至十億參數級多 PDE 自回歸去噪預訓練基礎模型。
+  - Transolver (Wu et al., ICML 2024)：針對 GNOT 在大規模網格上的效率與表現瓶頸，提出 Physics-Attention 物理狀態切片機制並在 Elasticity、Airfoil、Shape-Net Car 與 AirfRANS 上全面超越 GNOT。
+matrixAttributes:
+  inputRepresentation: "異質多輸入函數點雲序列 + 純量參數 + 查詢網格座標"
+  discretizationInvariant: "Token-based"
+  complexGeometry: "Native"
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "High"
+  complexity: "O((N + ΣN_l) · d²)"
+  primaryPdes:
+    - "2D Darcy Flow"
+    - "2D Navier-Stokes"
+    - "2D Elasticity"
+    - "2D NACA Airfoil"
+    - "2D Inductor Electromagnetics"
+    - "3D Heatsink Conjugate Heat Transfer"
+pdeDemoIds:
+  - darcy_2d

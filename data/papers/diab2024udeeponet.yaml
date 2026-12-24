@@ -1,0 +1,110 @@
+id: diab2024udeeponet
+shortName: U-DeepONet
+title: "U-DeepONet: U-Net enhanced deep operator network for geologic carbon sequestration"
+authors:
+  - Waleed Diab
+  - Mohammed Al Kobaisi
+year: 2024
+venue: "Scientific Reports, 14(1):21298"
+track: geometry-hybrid
+tags:
+  - U-Net Branch
+  - Multiphase Flow
+  - Geologic Carbon Sequestration
+  - Temporal Interpolation
+  - Computational Efficiency
+  - Hybrid DeepONet
+links:
+  arxiv: "https://arxiv.org/abs/2311.15288"
+  doi: "https://doi.org/10.1038/s41598-024-72393-0"
+  code: null
+  project: null
+bibtex: |
+  @article{diab2024udeeponet,
+    title = {{U-DeepONet}: U-Net enhanced deep operator network for geologic carbon sequestration},
+    author = {Diab, Waleed and Al Kobaisi, Mohammed},
+    journal = {Scientific Reports},
+    volume = {14},
+    number = {1},
+    pages = {21298},
+    year = {2024},
+    doi = {10.1038/s41598-024-72393-0}
+  }
+summary: >
+  U-DeepONet 充分發揮 DeepONet 的模組化彈性，以串接多組 2D U-Net 作為 Branch 網路同步編碼異質儲層空間場與純量注入參數，並將時間座標獨立交由前饋 Trunk 網路處理，徹底移除 U-FNO 與 Fourier-MIONet 中高成本的 3D 卷積與傅立葉層。在地質二氧化碳封存（CO2-水兩相流）基準上，U-DeepONet 的氣體飽和度與壓力上升預測精度皆超越或媲美 U-FNO 與 Fourier-MIONet，同時訓練速度較 U-FNO 快逾 18 倍（飽和度）與 15 倍（壓力），GPU 記憶體用量僅為其三分之一以下，並具備未見時間步插值能力。
+problemBackground: >
+  地質二氧化碳封存（GCS）涉及高度異質多孔介質中的耦合多相流與毛細壓力效應，評估地質不確定性需執行數千次高解析度油藏數值模擬。既有標竿模型 U-FNO 雖具備高準確度，但因其結合 3D 傅立葉層與 3D U-Net，面臨三大缺陷：(1) 參數量逾 3,300 萬且頻譜權重張量隨維度指數膨脹；(2) 訓練耗時長達數十小時且需近 16 GiB GPU 記憶體；(3) 將時間軸納入 3D U-Net 導致喪失時間維度解析度無關性，無法推理未見時間步。後續的 Fourier-MIONet 雖將時間分離至 Trunk，但仍保留計算昂貴的 Fourier 層與多分支結構。
+mathFormulation:
+  equation: 'b_0(x) = P(v(x)) \in \mathbb{R}^{d_z}, \quad U_{\ell+1} = \sigma\!\left(\mathcal{U}_{\ell+1}(U_\ell)\right), \quad \mathcal{G}_\theta(v)(t) = U_L(v) \odot t(t), \quad u(x, y, t) = G\!\left(\mathcal{G}_\theta(v)(t)\right)'
+  explanation: >
+    Branch 網路先透過局部線性提升層 $P$ 將涵蓋水平／垂直滲透率場、孔隙度場、射孔二值圖與 5 個純量儲層參數的 2D 網格輸入 $v(x)$ 映射至高維通道空間 $b_0(x)$（飽和度模型 $d_z = 64$，壓力模型 $d_z = 96$），再依序通過 $L=3$ 個 2D U-Net 區塊（每區塊含 5 層下採樣卷積、3 層跳躍連接轉置卷積與輸出卷積層）並施加激活函數 $\sigma$（Sin 或 ReLU）輸出 $U_L(v)$。Trunk 網路為 10 層前饋神經網路，將時間標量 $t$ 映射為 $d_z$ 維嵌入向量。兩者透過逐點 Hadamard 乘積融合後，經兩層淺層線性投影網路 $G$ 輸出完整 2D 時空場 $u(x,y,t)$。訓練採結合儲層厚度遮罩與空間導數項的相對 $l_p$ 損失：$L(y,\hat{y}) = \frac{\|y-\hat{y}\|_p}{\|y\|_p} + \beta \frac{\|dy/dr - d\hat{y}/dr\|_p}{\|dy/dr\|_p}$。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - branch
+    - trunk
+    - fusion
+    - loss
+  vanillaFormula: '\mathcal{G}_\theta(v)(y) = \sum_{k=1}^{q} b_k\!\left(v(x_1), \dots, v(x_m)\right)\, t_k(y) + b_0'
+  variantFormula: 'u(x, y, t) = G\!\left(\mathcal{U}_3 \circ \mathcal{U}_2 \circ \mathcal{U}_1 \circ P(v) \odot \mathrm{FNN}_{\mathrm{trunk}}(t)\right)'
+  blockAnnotations:
+    branch:
+      changeType: replaced
+      title: "線性提升與三層串接 2D U-Net Branch"
+      delta: "以局部線性提升層 P 串接 3 個 2D U-Net 區塊取代全連接 MLP Branch，單一網路即可同時編碼 2D 異質場與純量輸入，完全省去 MIONet 多分支與昂貴的 FFT 頻譜層。"
+    trunk:
+      changeType: modified
+      title: "純時間座標編碼 Trunk（支援時間插值）"
+      delta: "Trunk 僅接收連續時間變數 t（10 層 FNN，未見時間步插值實驗微調為 16 層窄網路），將空間維度留給 2D U-Net，藉此免除 3D 卷積並恢復對未見時間步的插值能力。"
+    fusion:
+      changeType: modified
+      title: "時空張量 Hadamard 乘積與投影頭 G"
+      delta: "以 Branch 2D 空間特徵圖與 Trunk 時間嵌入作逐點 Hadamard 乘積，再透過兩層全連接投影網路 G 映射至最終物理場，保留完整空間解析度。"
+    loss:
+      changeType: modified
+      title: "遮罩化一階空間導數相對損失"
+      delta: "在可變儲層厚度遮罩內同時計算場量相對 L2 誤差與徑向一階導數相對誤差（dy/dr），加速收斂並銳化 CO2 羽流前緣。"
+  deeponetContrast: null
+theoryGuarantees: >
+  本文以實證與工程計算效率分析為主，作者明確指出「以單一 U-Net Branch 同時學習多輸入算子（無須 MIONet 張量積架構）的嚴格泛函理論分析留待未來工作」。文中透過消融與縮放實驗證明，在無 Fourier 層的情況下，純 DeepONet 框架結合 2D U-Net 即可於平滑擴散型（壓力）與尖銳對流型（飽和度）多相流問題上達到或超越 U-FNO 的泛化精度。
+benchmarks:
+  - pde: "2D+t Geologic Carbon Sequestration — CO2 Gas Saturation (96×200×24, 500 test realizations)"
+    metric: "R^2 / MPE (%) / MAE / Training Time & GPU Memory"
+    result: "R^2 = 0.994, MPE = 1.58% (1.39% at batch size 6), MAE = 0.0026; 1.80M params, 4.6 GiB, 108 s/epoch (3.0 h total), 0.0156 s inference"
+    source: "Table 4a, Sci. Rep. 2024 / Table 3 & Section 5.1, arXiv:2311.15288"
+    notes: "NVIDIA Tesla V100 同等測試：U-FNO 為 33.10M params, 15.9 GiB, 1912 s/epoch (53.1 h), R^2 0.981, MPE 1.61%, MAE 0.0031（U-DeepONet 訓練快 >18 倍）；Fourier-MIONet 為 3.69M params, 12.8 GiB, 730 s/epoch (15.7 h), R^2 0.982, MAE 0.0050。"
+  - pde: "2D+t Geologic Carbon Sequestration — Pressure Buildup (96×200×24, 500 test realizations)"
+    metric: "R^2 / MRE / MAE / Training Time & GPU Memory"
+    result: "R^2 = 0.994, MRE = 0.0072 (0.0069 at batch size 6), MAE = 0.6488; 4.05M params, 5.9 GiB, 125 s/epoch (4.8 h total), 0.0154 s inference"
+    source: "Table 4b, Sci. Rep. 2024 / Table 4 & Section 5.1, arXiv:2311.15288"
+    notes: "對照組 U-FNO 為 33.10M params, 15.9 GiB, 1912 s/epoch (74.4 h), R^2 0.992, MRE 0.0068, MAE 0.6585（U-DeepONet 訓練快 ~15 倍）；Fourier-MIONet R^2 = 0.986。"
+  - pde: "Data Efficiency & Unseen Time-Step Interpolation (CO2 Saturation & Pressure)"
+    metric: "Test MPE (%) / Test MRE under reduced samples & 13/24 time steps"
+    result: "3000 samples (BS=6): Sat. MPE 1.48% (beats full-data U-FNO 1.61%); 500 samples: Sat. MPE ~3%; 13/24 time steps (fine-tuned trunk): Sat. MPE 1.75%, Press. MRE 0.0094"
+    source: "Sections 5.2–5.3 & Fig. 9, arXiv:2311.15288"
+    notes: "僅以約 50% 時間步訓練並微調 16 層窄 Trunk 網路，即可於未見時間步恢復近乎完整訓練集的插值精度。"
+limitations:
+  - "Branch 採用 2D 規則網格卷積 U-Net，因此在空間維度上仍受限於結構化網格解析度，僅在時間維度透過 Trunk 實現連續查詢與解析度無關性。"
+  - "與多數純資料驅動神經算子相同，無法對超出訓練時間視窗外的遠期時間步進行可靠外插（temporal extrapolation），訓練集必須包含首尾時間步。"
+  - "以單一 U-Net Branch 替代 MIONet 處理異質多輸入的逼近理論尚未建立嚴格數學證明。"
+  - "針對氣體飽和度與壓力上升需分別獨立訓練兩個網路，尚未在單一模型中聯合預測耦合狀態變數。"
+extensions:
+  - "Temporal Neural Operator（TNO, 2025）延續 U-Net Branch 設計，增設時間分支（t-branch）與時間捆綁（temporal bundling）以大幅改善長期時間外插能力。"
+  - "可將第三空間維度納入 Trunk 或結合分層網格（nested grids），以低記憶體成本擴展至 3D 非對稱儲層模擬。"
+  - "結合多相達西流質量守恆物理殘差損失，進一步減少 ECLIPSE 高保真數值模擬樣本需求。"
+matrixAttributes:
+  inputRepresentation: "2D structured spatial fields + broadcast scalar parameters (U-Net Branch) + continuous time coordinate t (MLP Trunk)"
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: "O(L · N_2D · f^2) via 2D U-Net (avoids 3D Conv & FFT); 1.80M–4.05M params, 4.6–5.9 GiB VRAM"
+  primaryPdes:
+    - "CO2-Water Two-Phase Flow in Heterogeneous Porous Media"
+    - "Multiphase Darcy Flow & Pressure Buildup"
+pdeDemoIds:
+  - darcy_2d

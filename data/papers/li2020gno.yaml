@@ -1,0 +1,114 @@
+id: li2020gno
+shortName: GNO (GKN)
+title: "Neural Operator: Graph Kernel Network for Partial Differential Equations"
+authors:
+  - Zongyi Li
+  - Nikola Kovachki
+  - Kamyar Azizzadenesheli
+  - Burigede Liu
+  - Kaushik Bhattacharya
+  - Andrew Stuart
+  - Anima Anandkumar
+year: 2020
+venue: "ICLR 2020 Workshop on Integration of Deep Neural Models and Differential Equations (arXiv:2003.03485)"
+track: operator-baselines
+tags:
+  - neural-operator
+  - graph-kernel-network
+  - message-passing
+  - nystrom-approximation
+  - unstructured-mesh
+  - discretization-invariant
+links:
+  arxiv: "https://arxiv.org/abs/2003.03485"
+  doi: null
+  code: "https://github.com/neuraloperator/graph-pde"
+  project: null
+bibtex: |
+  @inproceedings{li2020neural,
+    title={Neural Operator: Graph Kernel Network for Partial Differential Equations},
+    author={Li, Zongyi and Kovachki, Nikola and Azizzadenesheli, Kamyar and Liu, Burigede and Bhattacharya, Kaushik and Stuart, Andrew and Anandkumar, Anima},
+    booktitle={ICLR 2020 Workshop on Integration of Deep Neural Models and Differential Equations},
+    year={2020},
+    eprint={2003.03485},
+    archivePrefix={arXiv}
+  }
+summary: |
+  本文正式提出「神經算子（Neural Operator）」的理論與架構範式，並以圖核網路（Graph Kernel Network, GKN / GNO）作為首個具體實作。作者受線性橢圓型 PDE 格林函數（Green's function）積分解表示的啟發，透過將非線性激活函數與可學習積分核運算子反覆複合，建立直接定義於無窮維 Banach 函數空間之間的算子映射；在離散實作上，則以 Nyström 近似結合圖神經網路的訊息傳遞（Message Passing）計算局部球鄰域 $B(x,r)$ 內的核積分，使單一組網路參數即可在任意解析度與非結構網格間零樣本泛化。
+problemBackground: |
+  傳統深度學習代理模型（如全連接網路或標準卷積神經網路 FCN/U-Net）本質上學習的是固定維度歐氏空間之間的映射，一旦 PDE 的離散解析度或網格拓撲改變（例如由粗網格改為細網格，或從有限差分網格切換至有限元素非結構網格），模型即失效且必須重新訓練。同時，雖然 PDE 的微分算子多為局部定義，其對應的解算子（如 Poisson 或 Darcy 流的格林函數積分）卻具有全域非局部相依性。因此，如何設計一套參數獨立於離散化、並能直接處理非結構點雲與局部鄰域積分的函數空間架構，成為神經算子領域的奠基問題。
+mathFormulation:
+  equation: |
+    v_{t+1}(x) = \sigma\!\left(W v_t(x) + \int_{B(x,r)} \kappa_\phi\big(x, y, a(x), a(y)\big)\, v_t(y)\,\mathrm{d}y\right), \quad
+    v_{t+1}(x) \approx \sigma\!\left(W v_t(x) + \frac{1}{|N(x)|}\sum_{y \in N(x)} \kappa_\phi(e(x,y))\, v_t(y)\right)
+  explanation: |
+    系統先以提升映射 $v_0(x) = P(x, a(x), a_\epsilon(x), \nabla a_\epsilon(x)) + p$ 將輸入係數場 $a(x)$、其高斯平滑化 $a_\epsilon$ 與梯度提升至高維隱藏特徵空間 $\mathbb{R}^{n}$，接著執行 $T$ 層迭代核積分更新。其中 $W \in \mathbb{R}^{n \times n}$ 為逐點線性變換，$\kappa_\phi: \mathbb{R}^{2(d+1)} \to \mathbb{R}^{n \times n}$ 為由全連接網路參數化的連續核函數（輸入邊特徵 $e(x,y) = (x, y, a(x), a(y))$），積分範圍限制於截斷半徑球鄰域 $B(x,r)$ 內以控制計算量。實作時藉由蒙地卡羅 / Nyström 取樣將連續積分轉化為圖上鄰居集合 $N(x)$ 的訊息傳遞加權平均，最後經投影層 $u(x) = Q v_T(x) + q$ 輸出 PDE 解場。
+architectureDiff:
+  family: gno
+  baseDiagram: gno
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    v_{t+1}(x) = \sigma\!\left(W v_t(x) + \frac{1}{|N(x)|}\sum_{y \in N(x)} \kappa_\phi\big(x, y, a(x), a(y)\big)\, v_t(y)\right), \quad u(x) = Q v_T(x) + q
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      GNO 採用「迭代積分核算子（Iterative Kernel Integral Operator）」範式，透過多層圖訊息傳遞在物理空間直接逼近非線性格林函數積分，而非像 DeepONet 般將算子靜態分解為 Branch（係數）與 Trunk（基底函數）的雙路內積。
+    inputHandling: |
+      DeepONet 的 Branch Net 要求輸入函數 $a$ 必須在固定位置且固定數量的感測點 $\{x_1,\dots,x_m\}$ 上採樣；GNO 則將任意非結構網格節點與其函數值共同編碼為圖節點與邊特徵 $e(x,y)=(x,y,a(x),a(y))$，對輸入節點數與排列順序具原生不變性。
+    discretization: |
+      DeepONet 僅對輸出查詢座標 $y$ 具備解析度無關性（Query-only）；GNO 透過 Nyström 擴展將離散圖訊息傳遞與連續積分核連結，對輸入與輸出離散化同時具備離散無關性（Discretization-invariant），並支援在低解析度訓練後直接遷移至高解析度評估。
+    strengthsVsDeepONet:
+      - 原生支援任意非結構網格、不規則幾何與變動採樣點數，無需固定 Branch 感測點配置。
+      - 多層非線性積分核複合可學習與輸入場 $a(x)$ 相依的非局部核函數，較線性基底內積更具層次化表達力。
+      - 具備半監督點採樣泛化能力，能從少量隨機點觀測推廣至整個連續計算域。
+    tradeoffsVsDeepONet:
+      - 圖構造與邊上核網路 $\kappa_\phi$ 的計算複雜度隨半徑 $r$ 與鄰居數急遽上升（密圖達 $O(N^2)$），在大規模高解析度網格上記憶體與時間開銷遠高於 DeepONet。
+      - 若截斷半徑 $r$ 過小，單層訊息傳遞僅捕捉局部依賴，需依賴深層堆疊才能涵蓋全域格林函數支撐，在多尺度或高雷諾數紊流上較難收斂。
+theoryGuarantees: |
+  作者在 Section 3（Proposition 1 與 Lemma 2）利用 Nyström 近似理論證明離散圖核運算子 $T_m$（或 $T_K$）在 Hilbert-Schmidt 算子範數下收斂至連續積分算子 $T$：若核函數滿足四階矩有界條件 $\mathbb{E}_{y\sim\nu}[\kappa(\cdot,y)^4] < \infty$，則期望誤差滿足 $\mathbb{E}\|T - T_m\|_{\mathrm{HS}} \le C/\sqrt{m}$；進一步引用 Belkin 集中不等式（Lemma 2），以至少 $1 - 2e^{-\tau}$ 的機率滿足 $\|T - T_K\|_{\mathrm{HS}} \le 2\sqrt{2}k\sqrt{\tau}/\sqrt{K}$（其中 $k = \sup_{x\in D}\kappa(x,x)$）。該結果從理論上保證同一組網路參數在不同網格點數 $K$ 下逼近同一連續算子。
+benchmarks:
+  - pde: "2D Darcy Flow (s=85, 141, 211, 421)"
+    metric: "Relative L2 error"
+    result: "0.0346 (s=85), 0.0332 (s=141), 0.0342 (s=211), 0.0369 (s=421)"
+    source: "Table 8, arXiv:2003.03485"
+    notes: "N=1000 訓練樣本；在 s=421 高解析度下大幅優於 FCN (0.1097) 與 NN (0.1716)，且誤差幾乎不隨解析度退化。"
+  - pde: "2D Darcy Flow (Zero-shot Resolution Generalization, Full Grid)"
+    metric: "Relative L2 error"
+    result: "0.0525 (s=16->16), 0.0591 (s=16->31), 0.0585 (s=16->61)"
+    source: "Table 1, arXiv:2003.03485"
+    notes: "僅於 s=16×16 粗網格訓練，零樣本遷移至 s'=61×61 仍維持約 5.85% 相對 L2 誤差。"
+  - pde: "2D Darcy Flow (Semi-supervised Sampled Grids, s=16..241)"
+    metric: "Relative L2 error"
+    result: "0.0649 (s=241->241), 0.0724 (s=16->241)"
+    source: "Table 3, arXiv:2003.03485"
+    notes: "以隨機點採樣建圖並在 s'=241 高解析度測試，展現跨網格與跨解析度泛化能力。"
+  - pde: "2D Darcy Flow (Training Sample Efficiency)"
+    metric: "Relative L2 error"
+    result: "0.0931 (N=10), 0.0478 (N=100), 0.0345 (N=1000)"
+    source: "Table 2, arXiv:2003.03485"
+    notes: "極少樣本即可收斂；論文亦於 Fig. 3 指出僅用約 5 筆樣本即可超越 100 筆樣本訓練的稠密網路。"
+limitations:
+  - 核網路 $\kappa_\phi$ 必須在圖的每一條邊上獨立評估並輸出 $n \times n$ 矩陣，導致記憶體與運算成本隨邊數 $|E| = O(N \cdot |N(x)|)$ 暴增，難以直接擴展至百萬級網格或三維時空問題。
+  - 在大截斷半徑 $r$ 或高解析度下必須依賴隨機子取樣（Nyström / 固定節點數 $m$），引入蒙地卡羅變異數並限制高頻細節精度（如 Table 6 所示 $m=400, r=1.0$ 發生記憶體耗盡無法計算）。
+  - 在 2D 紊流 Navier-Stokes 等高度非線性時變問題上不易收斂（此缺陷直接催生後續 MGNO 與 FNO）。
+extensions:
+  - Multipole Graph Neural Operator (MGNO, Li et al., NeurIPS 2020)：引入多尺度層級圖分解以線性複雜度捕捉長程交互作用。
+  - Fourier Neural Operator (FNO, Li et al., ICLR 2021)：將空間域核積分改於傅立葉頻域以 $O(N\log N)$ 快速計算。
+  - Geometry-Informed Neural Operator (GINO, Li et al., NeurIPS 2023)：結合 GNO 處理任意表面幾何與 FNO 處理內部均勻潛在網格。
+matrixAttributes:
+  inputRepresentation: "任意網格節點座標與係數場構成之圖結構 (x, y, a(x), a(y))"
+  discretizationInvariant: "Yes"
+  complexGeometry: "Native"
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "Medium"
+  complexity: "O(N · |N(x)| · n²)"
+  primaryPdes:
+    - "2D Darcy Flow"
+    - "1D/2D Poisson"
+pdeDemoIds:
+  - darcy_2d
