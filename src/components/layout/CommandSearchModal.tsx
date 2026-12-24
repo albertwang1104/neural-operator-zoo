@@ -144,9 +144,13 @@ export function CommandSearchModal({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const results = useMemo(() => {
+  const { results, totalMatches } = useMemo(() => {
     const matched = searchPapers(corpus.papers, query);
-    return query.trim() ? matched.slice(0, 20) : matched.slice(0, 12);
+    const limit = query.trim() ? 20 : 12;
+    return {
+      results: matched.slice(0, limit),
+      totalMatches: matched.length,
+    };
   }, [corpus.papers, query]);
 
   useEffect(() => {
@@ -180,6 +184,9 @@ export function CommandSearchModal({
       return;
     }
     const handleGlobalEsc = (event: globalThis.KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) {
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         onClose();
@@ -199,6 +206,9 @@ export function CommandSearchModal({
   };
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (results.length > 0) {
@@ -391,7 +401,9 @@ export function CommandSearchModal({
           <span className="inline-flex items-center gap-1 font-mono text-ink-muted">
             <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
             {query.trim()
-              ? `${results.length} 筆匹配`
+              ? totalMatches > results.length
+                ? `顯示 ${results.length} / ${totalMatches} 筆`
+                : `${totalMatches} 筆匹配`
               : `共 ${corpus.papers.length} 篇文獻`}
           </span>
         </div>

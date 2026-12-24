@@ -33,6 +33,10 @@ export function Layout({ children }: LayoutProps) {
         return;
       }
 
+      if (event.isComposing) {
+        return;
+      }
+
       if (
         event.key === '/' &&
         !event.metaKey &&

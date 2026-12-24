@@ -349,6 +349,79 @@ describe('CorpusContext & Global Shell', () => {
     expect(options[0]).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('ignores Enter during IME composition and / during global IME composition', () => {
+    render(
+      <ThemeProvider>
+        <CorpusProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <AppRoutes />
+          </MemoryRouter>
+        </CorpusProvider>
+      </ThemeProvider>,
+    );
+
+    // Global "/" during IME composition must not open the search modal
+    fireEvent.keyDown(window, { key: '/', isComposing: true });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Open search modal normally
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    const dialog = screen.getByRole('dialog');
+    const searchInput = within(dialog).getByRole('searchbox');
+    fireEvent.change(searchInput, { target: { value: 'POD-DeepONet' } });
+
+    // Enter while composing (isComposing: true) must NOT close modal or navigate
+    fireEvent.keyDown(searchInput, { key: 'Enter', isComposing: true });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByText(/lu2022comprehensive/i)).not.toBeInTheDocument();
+
+    // Enter with legacy IME keyCode 229 must also NOT close modal or navigate
+    fireEvent.keyDown(searchInput, { key: 'Enter', keyCode: 229 });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByText(/lu2022comprehensive/i)).not.toBeInTheDocument();
+
+    // Confirming normally after composition completes navigates as expected
+    fireEvent.keyDown(searchInput, { key: 'Enter', isComposing: false });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/lu2022comprehensive/i)).toBeInTheDocument();
+  });
+
+  it('reports true total match count in CommandSearchModal footer when results are truncated past 20', () => {
+    const broadMatches = searchPapers(corpus.papers, 'DeepONet');
+    expect(broadMatches.length).toBeGreaterThan(20);
+
+    const narrowMatches = searchPapers(corpus.papers, 'POD-DeepONet');
+    expect(narrowMatches.length).toBeGreaterThan(0);
+    expect(narrowMatches.length).toBeLessThanOrEqual(20);
+
+    render(
+      <ThemeProvider>
+        <CorpusProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <AppRoutes />
+          </MemoryRouter>
+        </CorpusProvider>
+      </ThemeProvider>,
+    );
+
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    const dialog = screen.getByRole('dialog');
+    const searchInput = within(dialog).getByRole('searchbox');
+
+    // Broad query (>20 matches): footer must show displayed / true total
+    fireEvent.change(searchInput, { target: { value: 'DeepONet' } });
+    expect(within(dialog).getAllByRole('option')).toHaveLength(20);
+    expect(
+      within(dialog).getByText(`顯示 20 / ${broadMatches.length} 筆`),
+    ).toBeInTheDocument();
+
+    // Narrow query (<=20 matches): footer shows exact count
+    fireEvent.change(searchInput, { target: { value: 'POD-DeepONet' } });
+    expect(
+      within(dialog).getByText(`${narrowMatches.length} 筆匹配`),
+    ).toBeInTheDocument();
+  });
+
   it('redirects unknown routes cleanly back to OverviewPage', () => {
     render(
       <ThemeProvider>
