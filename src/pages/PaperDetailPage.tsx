@@ -26,6 +26,7 @@ import {
 import { useCorpus } from '../context/CorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import { KaTeXBlock, MathText } from '../components/math/KaTeXMath';
+import { PdeBenchmarkExplorer } from '../components/pde/PdeBenchmarkExplorer';
 import {
   DEEPONET_BLOCK_IDS,
   type BlockChangeType,
@@ -833,7 +834,7 @@ export function PaperDetailPage({
           </p>
         )}
 
-        {/* Dedicated PDE Demo Integration Slot (wired with PdeBenchmarkExplorer in Task 10) */}
+        {/* Dedicated PDE Demo Integration Slot */}
         {paper.pdeDemoIds.length > 0 && (
           <div
             data-testid="pde-demo-slot"
@@ -859,39 +860,40 @@ export function PaperDetailPage({
                 <PdeMiniPreviewSlot demoIds={paper.pdeDemoIds} paper={paper} />
               </div>
             ) : (
-              <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
-                {paper.pdeDemoIds.map((demoId) => {
-                  const meta = PDE_DEMO_META[demoId] ?? {
-                    title: demoId,
-                    subtitle: '前往互動實驗室檢視數值預測、誤差場與基底分解',
-                    badge: 'PDE Demo',
-                  };
-                  return (
-                    <Link
-                      key={demoId}
-                      to={`/studio?tab=lab&pde=${demoId}`}
-                      className="group flex items-start justify-between gap-3 rounded-lg border border-hairline bg-surface p-3.5 no-underline transition-colors hover:border-accent"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-editorial text-sm font-semibold text-ink group-hover:text-accent">
-                            {meta.title}
-                          </span>
-                          <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
-                            {meta.badge}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                          {meta.subtitle}
-                        </p>
-                      </div>
-                      <ArrowRight
-                        className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  );
-                })}
+              <div className="mt-4 space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {paper.pdeDemoIds.map((demoId) => {
+                    const meta = PDE_DEMO_META[demoId] ?? {
+                      title: demoId,
+                      subtitle: '前往互動實驗室檢視數值預測、誤差場與基底分解',
+                      badge: 'PDE Demo',
+                    };
+                    return (
+                      <Link
+                        key={demoId}
+                        to={`/studio?tab=lab&pde=${demoId}`}
+                        className="group inline-flex items-center gap-2 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink no-underline transition-colors hover:border-accent hover:text-accent"
+                      >
+                        <span className="font-editorial font-semibold">
+                          {meta.title}
+                        </span>
+                        <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                          {meta.badge}
+                        </span>
+                        <ArrowRight
+                          className="h-3.5 w-3.5 text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    );
+                  })}
+                </div>
+
+                <PdeBenchmarkExplorer
+                  allowedProblemIds={paper.pdeDemoIds}
+                  initialProblemId={paper.pdeDemoIds[0]}
+                  compact
+                />
               </div>
             )}
           </div>

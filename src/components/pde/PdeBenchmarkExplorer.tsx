@@ -1,0 +1,1339 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  ExternalLink,
+  FlaskConical,
+  Grid2x2,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import {
+  PdeDatasetSchema,
+  PdeManifestSchema,
+  type PdeDataset,
+  type PdeDataset1D,
+  type PdeDataset1DSpacetime,
+  type PdeDataset2D,
+  type PdeManifest,
+  type PdeManifestEntry,
+} from '../../types/pde';
+import { useCorpus } from '../../context/CorpusContext';
+import { KaTeXBlock } from '../math/KaTeXMath';
+import {
+  computeFieldRange,
+  formatScientificValue,
+} from './colormaps';
+import { ScientificCanvas2D } from './ScientificCanvas2D';
+import { ScientificPlot1D, type PlotSeries1D } from './ScientificPlot1D';
+import { LocalDatasetDropzone } from './LocalDatasetDropzone';
+
+export interface PdeBenchmarkExplorerProps {
+  initialProblemId?: string;
+  allowedProblemIds?: string[];
+  compact?: boolean;
+  preloadedManifest?: PdeManifest;
+  preloadedDatasets?: Record<string, PdeDataset>;
+  onActiveProblemChange?: (problemId: string) => void;
+}
+
+interface LocalPreviewEntry {
+  tabId: string;
+  dataset: PdeDataset;
+}
+
+const DIMENSION_BADGE: Record<PdeDataset['dimension'], string> = {
+  '1d': '1D',
+  '1d_spacetime': '1D+t',
+  '2d': '2D',
+};
+
+function formatParamCount(params: number): string {
+  if (params >= 1_000_000) return `${(params / 1_000_000).toFixed(2)}M`;
+  if (params >= 1_000) return `${(params / 1_000).toFixed(1)}k`;
+  return String(params);
+}
+
+function computeJointRange(a: number[][], b: number[][]): {
+  min: number;
+  max: number;
+} {
+  const ra = computeFieldRange(a);
+  const rb = computeFieldRange(b);
+  return {
+    min: Math.min(ra.min, rb.min),
+    max: Math.max(ra.max, rb.max),
+  };
+}
+
+function computeSymmetricAbsMax(field: number[][]): number {
+  const r = computeFieldRange(field);
+  const m = Math.max(Math.abs(r.min), Math.abs(r.max));
+  return m > 1e-12 ? m : 1;
+}
+
+interface View1DProps {
+  dataset: PdeDataset1D;
+  sampleIdx: number;
+  compact: boolean;
+}
+
+function PdeView1D({ dataset, sampleIdx, compact }: View1DProps) {
+  const sample = dataset.samples[sampleIdx] ?? dataset.samples[0];
+  const [hiddenModels, setHiddenModels] = useState<Set<string>>(() => new Set());
+  const [hoverXIdx, setHoverXIdx] = useState<number | null>(null);
+
+  const visibleModels = useMemo(() => {
+    const active = dataset.models.filter((m) => !hiddenModels.has(m.id));
+    return active.length > 0 ? active : dataset.models.slice(0, 1);
+  }, [dataset.models, hiddenModels]);
+
+  const toggleModel = (modelId: string) => {
+    setHiddenModels((prev) => {
+      const next = new Set(prev);
+      if (next.has(modelId)) {
+        next.delete(modelId);
+      } else if (dataset.models.length - next.size > 1) {
+        next.add(modelId);
+      }
+      return next;
+    });
+  };
+
+  const inputSeries = useMemo<PlotSeries1D[]>(
+    () => [
+      {
+        id: 'input-u',
+        label: sample.inputLabel,
+        values: sample.input,
+        color: 'var(--accent-primary)',
+        strokeWidth: 2,
+      },
+    ],
+    [sample],
+  );
+
+  const predSeries = useMemo<PlotSeries1D[]>(() => {
+    const list: PlotSeries1D[] = [
+      {
+        id: 'gt',
+        label: 'Ground Truth',
+        values: sample.groundTruth,
+        color: 'var(--ink-primary)',
+        strokeWidth: 2.3,
+      },
+    ];
+    for (const model of visibleModels) {
+      const pred = sample.predictions[model.id];
+      if (!pred) continue;
+      list.push({
+        id: `pred-${model.id}`,
+        label: `${model.name} (${(pred.relL2 * 100).toFixed(2)}%)`,
+        values: pred.pred,
+        color: model.color,
+        dashed: true,
+        strokeWidth: 2.1,
+      });
+    }
+    return list;
+  }, [sample, visibleModels]);
+
+  const errorSeries = useMemo<PlotSeries1D[]>(() => {
+    return visibleModels
+      .map((model) => {
+        const pred = sample.predictions[model.id];
+        if (!pred) return null;
+        return {
+          id: `err-${model.id}`,
+          label: `|u − û| (${model.name})`,
+          values: pred.absError,
+          color: model.color,
+          strokeWidth: 1.8,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+  }, [sample, visibleModels]);
+
+  const plotHeight = compact ? 190 : 225;
+
+  return (
+    <div data-testid="pde-view-1d" className="space-y-4">
+      {/* Model visibility chips */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-[11px] text-ink-muted uppercase">
+          顯示模型曲線：
+        </span>
+        {dataset.models.map((model) => {
+          const isShown = visibleModels.some((m) => m.id === model.id);
+          const pred = sample.predictions[model.id];
+          return (
+            <button
+              key={model.id}
+              type="button"
+              aria-pressed={isShown}
+              onClick={() => toggleModel(model.id)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                isShown
+                  ? 'border-accent/50 bg-accent/10 text-ink'
+                  : 'border-hairline bg-subtle/40 text-ink-muted line-through'
+              }`}
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: model.color }}
+                aria-hidden="true"
+              />
+              <span>{model.name}</span>
+              {pred && (
+                <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary tabular-nums">
+                  {(pred.relL2 * 100).toFixed(2)}%
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Synchronized 1D plots */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ScientificPlot1D
+          x={dataset.grid.x}
+          series={inputSeries}
+          xLabel={dataset.grid.xLabel}
+          yLabel={sample.inputLabel}
+          title="輸入函數 u(x)"
+          height={plotHeight}
+          highlightXIndex={hoverXIdx}
+          onHoverIndex={setHoverXIdx}
+          showExport={!compact}
+        />
+        <ScientificPlot1D
+          x={dataset.grid.x}
+          series={predSeries}
+          xLabel={dataset.grid.xLabel}
+          yLabel={sample.outputLabel}
+          title="真實解 Ground Truth vs 模型預測"
+          height={plotHeight}
+          highlightXIndex={hoverXIdx}
+          onHoverIndex={setHoverXIdx}
+          showExport={!compact}
+        />
+      </div>
+
+      <ScientificPlot1D
+        x={dataset.grid.x}
+        series={errorSeries}
+        xLabel={dataset.grid.xLabel}
+        yLabel="|u(x) − û(x)|"
+        title="逐點絕對誤差 |u − û|（與上方曲線同步座標檢視）"
+        height={compact ? 175 : 200}
+        highlightXIndex={hoverXIdx}
+        onHoverIndex={setHoverXIdx}
+        showExport={!compact}
+      />
+    </div>
+  );
+}
+
+interface View1DSpacetimeProps {
+  dataset: PdeDataset1DSpacetime;
+  sampleIdx: number;
+  selectedModelId: string;
+  onSelectModel: (modelId: string) => void;
+  compact: boolean;
+}
+
+function PdeView1DSpacetime({
+  dataset,
+  sampleIdx,
+  selectedModelId,
+  onSelectModel,
+  compact,
+}: View1DSpacetimeProps) {
+  const sample = dataset.samples[sampleIdx] ?? dataset.samples[0];
+  const activeModel =
+    dataset.models.find((m) => m.id === selectedModelId) ?? dataset.models[0];
+  const activePred = sample.predictions[activeModel.id];
+
+  const nt = dataset.grid.t.length;
+  const [timeIdx, setTimeIdx] = useState<number>(() => Math.max(0, nt - 1));
+  const [crosshair, setCrosshair] = useState<{ ix: number; iy: number } | null>(
+    null,
+  );
+
+  const safeTimeIdx = Math.max(0, Math.min(nt - 1, timeIdx));
+  const currentT = dataset.grid.t[safeTimeIdx] ?? 0;
+
+  const sharedScale = useMemo(() => {
+    if (!activePred) return computeFieldRange(sample.groundTruth);
+    return computeJointRange(sample.groundTruth, activePred.pred);
+  }, [sample.groundTruth, activePred]);
+
+  const errorRange = useMemo(() => {
+    if (!activePred) return { min: 0, max: 1 };
+    const r = computeFieldRange(activePred.absError);
+    return { min: 0, max: Math.max(r.max, 1e-6) };
+  }, [activePred]);
+
+  // 1D slice series at time t* across ALL models
+  const sliceSeries = useMemo<PlotSeries1D[]>(() => {
+    const gtRow = sample.groundTruth[safeTimeIdx] ?? [];
+    const list: PlotSeries1D[] = [
+      {
+        id: 'slice-gt',
+        label: `Ground Truth u(x, t=${formatScientificValue(currentT, 3)})`,
+        values: gtRow,
+        color: 'var(--ink-primary)',
+        strokeWidth: 2.3,
+      },
+    ];
+    for (const model of dataset.models) {
+      const predObj = sample.predictions[model.id];
+      const predRow = predObj?.pred[safeTimeIdx];
+      if (!predRow) continue;
+      list.push({
+        id: `slice-${model.id}`,
+        label: model.name,
+        values: predRow,
+        color: model.color,
+        dashed: model.id !== activeModel.id,
+        strokeWidth: model.id === activeModel.id ? 2.4 : 1.7,
+        opacity: model.id === activeModel.id ? 1 : 0.78,
+      });
+    }
+    return list;
+  }, [sample, dataset.models, safeTimeIdx, currentT, activeModel.id]);
+
+  return (
+    <div data-testid="pde-view-1d-spacetime" className="space-y-4">
+      {/* Model selector */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-[11px] text-ink-muted uppercase">
+          2D 時空場檢視模型：
+        </span>
+        {dataset.models.map((model) => {
+          const isActive = model.id === activeModel.id;
+          const pred = sample.predictions[model.id];
+          return (
+            <button
+              key={model.id}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => onSelectModel(model.id)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                isActive
+                  ? 'border-accent bg-accent text-white dark:text-slate-950'
+                  : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle/70'
+              }`}
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{
+                  backgroundColor: isActive ? 'currentColor' : model.color,
+                }}
+                aria-hidden="true"
+              />
+              <span>{model.name}</span>
+              {pred && (
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                    isActive
+                      ? 'bg-black/15 text-white dark:bg-black/15 dark:text-slate-950'
+                      : 'bg-subtle text-ink-secondary'
+                  }`}
+                >
+                  {(pred.relL2 * 100).toFixed(2)}%
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Synchronized 3-panel spatiotemporal heatmaps */}
+      {activePred && (
+        <div className="grid gap-4 md:grid-cols-3">
+          <ScientificCanvas2D
+            data={sample.groundTruth}
+            xAxis={dataset.grid.x}
+            yAxis={dataset.grid.t}
+            colormap="viridis"
+            min={sharedScale.min}
+            max={sharedScale.max}
+            title="Ground Truth u(x, t)"
+            xLabel={dataset.grid.xLabel}
+            yLabel={dataset.grid.tLabel}
+            unitLabel="Shared Viridis Scale"
+            crosshair={crosshair}
+            onHover={setCrosshair}
+            showExport={!compact}
+            compact={compact}
+          />
+          <ScientificCanvas2D
+            data={activePred.pred}
+            xAxis={dataset.grid.x}
+            yAxis={dataset.grid.t}
+            colormap="viridis"
+            min={sharedScale.min}
+            max={sharedScale.max}
+            title={`${activeModel.name} 預測 û(x, t)`}
+            xLabel={dataset.grid.xLabel}
+            yLabel={dataset.grid.tLabel}
+            unitLabel={`Rel L² = ${(activePred.relL2 * 100).toFixed(2)}%`}
+            crosshair={crosshair}
+            onHover={setCrosshair}
+            showExport={!compact}
+            compact={compact}
+          />
+          <ScientificCanvas2D
+            data={activePred.absError}
+            xAxis={dataset.grid.x}
+            yAxis={dataset.grid.t}
+            colormap="inferno"
+            min={errorRange.min}
+            max={errorRange.max}
+            title="逐點誤差 |u(x, t) − û(x, t)|"
+            xLabel={dataset.grid.xLabel}
+            yLabel={dataset.grid.tLabel}
+            unitLabel="Inferno Error Scale"
+            crosshair={crosshair}
+            onHover={setCrosshair}
+            showExport={!compact}
+            compact={compact}
+          />
+        </div>
+      )}
+
+      {/* Interactive Time-Slice Scrubber t* */}
+      <div className="editorial-card space-y-3 rounded-xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label
+            htmlFor={`time-slice-${dataset.id}`}
+            className="inline-flex items-center gap-2 text-xs font-semibold text-ink"
+          >
+            <Clock className="h-4 w-4 text-accent" aria-hidden="true" />
+            <span>時間切片檢視器 Time-Slice Scrubber t*</span>
+          </label>
+          <span
+            data-testid="time-slice-value"
+            className="rounded-md border border-accent/35 bg-accent/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-accent tabular-nums"
+          >
+            t* = {formatScientificValue(currentT, 3)}（步驟 {safeTimeIdx + 1}/
+            {nt}）
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+            t={formatScientificValue(dataset.grid.t[0] ?? 0, 2)}
+          </span>
+          <input
+            id={`time-slice-${dataset.id}`}
+            data-testid="time-slice-scrubber"
+            type="range"
+            min={0}
+            max={Math.max(0, nt - 1)}
+            step={1}
+            value={safeTimeIdx}
+            onChange={(e) => setTimeIdx(Number(e.target.value))}
+            aria-label="時間切片 t*"
+            className="h-2 flex-1 cursor-pointer accent-accent"
+          />
+          <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+            t={formatScientificValue(dataset.grid.t[nt - 1] ?? 1, 2)}
+          </span>
+        </div>
+
+        <ScientificPlot1D
+          x={dataset.grid.x}
+          series={sliceSeries}
+          xLabel={dataset.grid.xLabel}
+          yLabel={`u(x, t*=${formatScientificValue(currentT, 3)})`}
+          title={`時間切片對比 u(x, t*) — 全模型同步比較`}
+          height={compact ? 185 : 220}
+          showExport={!compact}
+          className="border-0 p-0 shadow-none"
+        />
+      </div>
+    </div>
+  );
+}
+
+interface View2DProps {
+  dataset: PdeDataset2D;
+  sampleIdx: number;
+  selectedModelId: string;
+  onSelectModel: (modelId: string) => void;
+  compact: boolean;
+}
+
+function PdeView2D({
+  dataset,
+  sampleIdx,
+  selectedModelId,
+  onSelectModel,
+  compact,
+}: View2DProps) {
+  const sample = dataset.samples[sampleIdx] ?? dataset.samples[0];
+  const activeModel =
+    dataset.models.find((m) => m.id === selectedModelId) ?? dataset.models[0];
+  const activePred = sample.predictions[activeModel.id];
+
+  const [crosshair, setCrosshair] = useState<{ ix: number; iy: number } | null>(
+    null,
+  );
+  const [showModesGallery, setShowModesGallery] = useState(false);
+
+  const sharedModeEntries = useMemo(
+    () => Object.entries(dataset.sharedBasisModes ?? {}),
+    [dataset.sharedBasisModes],
+  );
+  const [activeModesKey, setActiveModesKey] = useState<string>(
+    () => sharedModeEntries[0]?.[0] ?? '',
+  );
+
+  const resolvedModesEntry = useMemo(() => {
+    if (sharedModeEntries.length === 0) return null;
+    return (
+      sharedModeEntries.find(([k]) => k === activeModesKey) ??
+      sharedModeEntries[0]
+    );
+  }, [sharedModeEntries, activeModesKey]);
+
+  const sharedScale = useMemo(() => {
+    if (!activePred) return computeFieldRange(sample.groundTruth);
+    return computeJointRange(sample.groundTruth, activePred.pred);
+  }, [sample.groundTruth, activePred]);
+
+  const errorRange = useMemo(() => {
+    if (!activePred) return { min: 0, max: 1 };
+    const r = computeFieldRange(activePred.absError);
+    return { min: 0, max: Math.max(r.max, 1e-6) };
+  }, [activePred]);
+
+  const syncReadout = useMemo(() => {
+    if (!crosshair || !activePred) return null;
+    const { ix, iy } = crosshair;
+    return {
+      x: formatScientificValue(dataset.grid.x[ix] ?? ix, 3),
+      y: formatScientificValue(dataset.grid.y[iy] ?? iy, 3),
+      a: formatScientificValue(sample.input[iy]?.[ix] ?? Number.NaN, 4),
+      gt: formatScientificValue(sample.groundTruth[iy]?.[ix] ?? Number.NaN, 4),
+      pred: formatScientificValue(activePred.pred[iy]?.[ix] ?? Number.NaN, 4),
+      err: formatScientificValue(
+        activePred.absError[iy]?.[ix] ?? Number.NaN,
+        4,
+      ),
+    };
+  }, [crosshair, activePred, dataset.grid, sample]);
+
+  return (
+    <div data-testid="pde-view-2d" className="space-y-4">
+      {/* Model selector */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-[11px] text-ink-muted uppercase">
+          2D 場域預測模型：
+        </span>
+        {dataset.models.map((model) => {
+          const isActive = model.id === activeModel.id;
+          const pred = sample.predictions[model.id];
+          return (
+            <button
+              key={model.id}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => onSelectModel(model.id)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                isActive
+                  ? 'border-accent bg-accent text-white dark:text-slate-950'
+                  : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle/70'
+              }`}
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{
+                  backgroundColor: isActive ? 'currentColor' : model.color,
+                }}
+                aria-hidden="true"
+              />
+              <span>{model.name}</span>
+              {pred && (
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                    isActive
+                      ? 'bg-black/15 text-white dark:bg-black/15 dark:text-slate-950'
+                      : 'bg-subtle text-ink-secondary'
+                  }`}
+                >
+                  {(pred.relL2 * 100).toFixed(2)}%
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Synchronized Crosshair Summary Readout Bar */}
+      <div
+        data-testid="darcy-sync-readout"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-subtle/60 px-3.5 py-2 font-mono text-xs tabular-nums"
+      >
+        {syncReadout ? (
+          <>
+            <span className="font-semibold text-accent">
+              同步準星 ({syncReadout.x}, {syncReadout.y})
+            </span>
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-ink">
+              <span>
+                <span className="text-ink-muted">Input a:</span> {syncReadout.a}
+              </span>
+              <span>
+                <span className="text-ink-muted">GT u:</span> {syncReadout.gt}
+              </span>
+              <span>
+                <span className="text-ink-muted">Pred û:</span>{' '}
+                {syncReadout.pred}
+              </span>
+              <span>
+                <span className="text-ink-muted">|u − û|:</span>{' '}
+                <strong className="text-ink">{syncReadout.err}</strong>
+              </span>
+            </div>
+          </>
+        ) : (
+          <span className="text-[11px] text-ink-muted">
+            滑鼠移入任一 2D 熱圖即可於四幅圖同步顯示準星與精確數值讀數（GT 與 Prediction 共用同一 Viridis 色階）。
+          </span>
+        )}
+      </div>
+
+      {/* Synchronized 4-Panel 2D Heatmaps */}
+      {activePred && (
+        <div
+          className={`grid gap-4 ${
+            compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-4'
+          }`}
+        >
+          <ScientificCanvas2D
+            data={sample.input}
+            xAxis={dataset.grid.x}
+            yAxis={dataset.grid.y}
+            colormap="viridis"
+            title={`Input ${sample.inputLabel}`}
+            xLabel={dataset.grid.xLabel}
+            yLabel={dataset.grid.yLabel}
+            unitLabel="Permeability Field"
+            crosshair={crosshair}
+            onHover={setCrosshair}
+            showExport={!compact}
+            compact={compact}
+          />
+          <ScientificCanvas2D
+            data={sample.groundTruth}
+            xAxis={dataset.grid.x}
+            yAxis={dataset.grid.y}
+            colormap="viridis"
+            min={sharedScale.min}
+            max={sharedScale.max}
+            title="Ground Truth u(x, y)"
+            xLabel={dataset.grid.xLabel}
+            yLabel={dataset.grid.yLabel}
+            unitLabel="Shared Viridis Scale"
+            crosshair={crosshair}
+            onHover={setCrosshair}
+            showExport={!compact}
+            compact={compact}
+          />
+          <ScientificCanvas2D
+            data={activePred.pred}
+            xAxis={dataset.grid.x}
+            yAxis={dataset.grid.y}
+            colormap="viridis"
+            min={sharedScale.min}
+            max={sharedScale.max}
+            title={`${activeModel.name} û(x, y)`}
+            xLabel={dataset.grid.xLabel}
+            yLabel={dataset.grid.yLabel}
+            unitLabel={`Rel L² = ${(activePred.relL2 * 100).toFixed(2)}%`}
+            crosshair={crosshair}
+            onHover={setCrosshair}
+            showExport={!compact}
+            compact={compact}
+          />
+          <ScientificCanvas2D
+            data={activePred.absError}
+            xAxis={dataset.grid.x}
+            yAxis={dataset.grid.y}
+            colormap="inferno"
+            min={errorRange.min}
+            max={errorRange.max}
+            title="Pointwise Error |u − û|"
+            xLabel={dataset.grid.xLabel}
+            yLabel={dataset.grid.yLabel}
+            unitLabel="Inferno Error Scale"
+            crosshair={crosshair}
+            onHover={setCrosshair}
+            showExport={!compact}
+            compact={compact}
+          />
+        </div>
+      )}
+
+      {/* Expandable Top-8 2D Spatial Basis Modes Gallery */}
+      {resolvedModesEntry && (
+        <div className="editorial-card rounded-xl p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Grid2x2 className="h-4 w-4 text-accent" aria-hidden="true" />
+              <div>
+                <h4 className="font-editorial text-sm font-semibold text-ink">
+                  Top-8 2D 空間基底模態圖庫（Trunk / POD Spatial Modes）
+                </h4>
+                <p className="text-[11px] text-ink-muted">
+                  採用零值對稱 RdBu_r 發散色階（[-max|φ|, +max|φ|]），對比精確 SVD POD 模態與神經 Trunk 學得模態
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              data-testid="toggle-modes-gallery"
+              aria-expanded={showModesGallery}
+              onClick={() => setShowModesGallery((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+            >
+              <span>
+                {showModesGallery
+                  ? '收合 2D 空間模態圖庫'
+                  : '展開 Top-8 2D 空間模態圖庫'}
+              </span>
+              {showModesGallery ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          {showModesGallery && (
+            <div
+              data-testid="darcy-modes-gallery"
+              className="mt-4 space-y-3 border-t border-hairline pt-4"
+            >
+              {sharedModeEntries.length > 1 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {sharedModeEntries.map(([key, modeGroup]) => {
+                    const isSelected = key === resolvedModesEntry[0];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setActiveModesKey(key)}
+                        className={`rounded-lg border px-3 py-1 text-xs font-medium transition-colors ${
+                          isSelected
+                            ? 'border-accent bg-accent text-white dark:text-slate-950'
+                            : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle/60'
+                        }`}
+                      >
+                        {modeGroup.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {resolvedModesEntry[1].modes.slice(0, 8).map((modeField, idx) => {
+                  const maxAbs = computeSymmetricAbsMax(modeField);
+                  return (
+                    <ScientificCanvas2D
+                      key={`${resolvedModesEntry[0]}-mode-${idx}`}
+                      data={modeField}
+                      xAxis={dataset.grid.x}
+                      yAxis={dataset.grid.y}
+                      colormap="rdbu_r"
+                      min={-maxAbs}
+                      max={maxAbs}
+                      title={`Mode φ_${idx + 1}(x, y)`}
+                      xLabel="x"
+                      yLabel="y"
+                      unitLabel={`±${formatScientificValue(maxAbs, 2)}`}
+                      compact
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function PdeBenchmarkExplorer({
+  initialProblemId,
+  allowedProblemIds,
+  compact = false,
+  preloadedManifest,
+  preloadedDatasets,
+  onActiveProblemChange,
+}: PdeBenchmarkExplorerProps) {
+  const { paperById } = useCorpus();
+
+  const [fetchedManifest, setFetchedManifest] = useState<PdeManifest | null>(
+    null,
+  );
+  const [manifestError, setManifestError] = useState<string | null>(null);
+  const [manifestLoading, setManifestLoading] = useState<boolean>(
+    () => !preloadedManifest,
+  );
+
+  const [fetchedDatasets, setFetchedDatasets] = useState<
+    Record<string, PdeDataset>
+  >({});
+  const [datasetError, setDatasetError] = useState<string | null>(null);
+  const [datasetLoadingId, setDatasetLoadingId] = useState<string | null>(null);
+
+  const [localPreviews, setLocalPreviews] = useState<LocalPreviewEntry[]>([]);
+
+  const manifest = preloadedManifest ?? fetchedManifest;
+
+  // Fetch manifest.json when not preloaded
+  useEffect(() => {
+    if (preloadedManifest) {
+      setManifestLoading(false);
+      setManifestError(null);
+      return;
+    }
+
+    let cancelled = false;
+    const controller =
+      typeof AbortController !== 'undefined' ? new AbortController() : null;
+    setManifestLoading(true);
+    setManifestError(null);
+
+    const manifestUrl = `${import.meta.env.BASE_URL}data/pde/manifest.json`;
+    fetch(manifestUrl, controller ? { signal: controller.signal } : undefined)
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} (${manifestUrl})`);
+        }
+        return res.json();
+      })
+      .then((raw) => {
+        if (cancelled) return;
+        const parsed = PdeManifestSchema.safeParse(raw);
+        if (!parsed.success) {
+          throw new Error(
+            parsed.error.issues[0]?.message ?? 'PDE Manifest 驗證失敗',
+          );
+        }
+        setFetchedManifest(parsed.data);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setManifestError(
+          err instanceof Error ? err.message : '無法載入 PDE Manifest',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setManifestLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      controller?.abort();
+    };
+  }, [preloadedManifest]);
+
+  const allowedSet = useMemo(() => {
+    if (!allowedProblemIds || allowedProblemIds.length === 0) return null;
+    return new Set(allowedProblemIds);
+  }, [allowedProblemIds]);
+
+  const manifestEntries = useMemo<PdeManifestEntry[]>(() => {
+    if (!manifest) return [];
+    if (!allowedSet) return manifest.problems;
+    return manifest.problems.filter((entry) => allowedSet.has(entry.id));
+  }, [manifest, allowedSet]);
+
+  const [selectedTabId, setSelectedTabId] = useState<string>(
+    () => initialProblemId ?? manifestEntries[0]?.id ?? '',
+  );
+
+  // Sync external initialProblemId changes
+  useEffect(() => {
+    if (initialProblemId) {
+      setSelectedTabId(initialProblemId);
+    }
+  }, [initialProblemId]);
+
+  const activeTabId = useMemo(() => {
+    const localMatch = localPreviews.find((lp) => lp.tabId === selectedTabId);
+    if (localMatch) return localMatch.tabId;
+    const manifestMatch = manifestEntries.find((e) => e.id === selectedTabId);
+    if (manifestMatch) return manifestMatch.id;
+    return manifestEntries[0]?.id ?? localPreviews[0]?.tabId ?? '';
+  }, [selectedTabId, localPreviews, manifestEntries]);
+
+  const activeLocalPreview = useMemo(
+    () => localPreviews.find((lp) => lp.tabId === activeTabId) ?? null,
+    [localPreviews, activeTabId],
+  );
+
+  const activeManifestEntry = useMemo(
+    () =>
+      activeLocalPreview
+        ? null
+        : (manifestEntries.find((e) => e.id === activeTabId) ?? null),
+    [activeLocalPreview, manifestEntries, activeTabId],
+  );
+
+  const activeDataset: PdeDataset | null = useMemo(() => {
+    if (activeLocalPreview) return activeLocalPreview.dataset;
+    if (!activeManifestEntry) return null;
+    return (
+      preloadedDatasets?.[activeManifestEntry.id] ??
+      fetchedDatasets[activeManifestEntry.id] ??
+      null
+    );
+  }, [
+    activeLocalPreview,
+    activeManifestEntry,
+    preloadedDatasets,
+    fetchedDatasets,
+  ]);
+
+  // Lazy-load selected built-in PDE dataset JSON
+  useEffect(() => {
+    if (!activeManifestEntry || activeDataset) {
+      setDatasetError(null);
+      return;
+    }
+
+    let cancelled = false;
+    const controller =
+      typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const targetId = activeManifestEntry.id;
+    const fileUrl = `${import.meta.env.BASE_URL}data/pde/${activeManifestEntry.file}`;
+
+    setDatasetLoadingId(targetId);
+    setDatasetError(null);
+
+    fetch(fileUrl, controller ? { signal: controller.signal } : undefined)
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} (${fileUrl})`);
+        }
+        return res.json();
+      })
+      .then((raw) => {
+        if (cancelled) return;
+        const parsed = PdeDatasetSchema.safeParse(raw);
+        if (!parsed.success) {
+          throw new Error(
+            parsed.error.issues[0]?.message ?? 'PDE 資料集格式驗證失敗',
+          );
+        }
+        setFetchedDatasets((prev) => ({
+          ...prev,
+          [targetId]: parsed.data,
+        }));
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setDatasetError(
+          err instanceof Error ? err.message : '無法載入 PDE 資料集',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setDatasetLoadingId((prev) => (prev === targetId ? null : prev));
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      controller?.abort();
+    };
+  }, [activeManifestEntry, activeDataset]);
+
+  const [sampleIdxByTab, setSampleIdxByTab] = useState<Record<string, number>>(
+    {},
+  );
+  const [modelIdByTab, setModelIdByTab] = useState<Record<string, string>>({});
+
+  const activeSampleIdx = useMemo(() => {
+    if (!activeDataset) return 0;
+    const raw = sampleIdxByTab[activeTabId] ?? 0;
+    return Math.max(0, Math.min(activeDataset.samples.length - 1, raw));
+  }, [activeDataset, sampleIdxByTab, activeTabId]);
+
+  const activeModelId = useMemo(() => {
+    if (!activeDataset) return '';
+    const stored = modelIdByTab[activeTabId];
+    if (stored && activeDataset.models.some((m) => m.id === stored)) {
+      return stored;
+    }
+    // Prefer a strong physics/POD/FNO model by default if present, else first model
+    const preferred =
+      activeDataset.models.find(
+        (m) =>
+          m.id === 'pi_deeponet' ||
+          m.id === 'pod_deeponet' ||
+          m.id === 'shift_deeponet',
+      ) ?? activeDataset.models[0];
+    return preferred?.id ?? '';
+  }, [activeDataset, modelIdByTab, activeTabId]);
+
+  const handleSelectTab = (tabId: string, isLocal: boolean) => {
+    setSelectedTabId(tabId);
+    if (!isLocal) {
+      onActiveProblemChange?.(tabId);
+    }
+  };
+
+  const handleMountLocalDataset = (dataset: PdeDataset) => {
+    const tabId = `local:${dataset.id}`;
+    setLocalPreviews((prev) => {
+      const existingIdx = prev.findIndex((item) => item.tabId === tabId);
+      if (existingIdx >= 0) {
+        const next = [...prev];
+        next[existingIdx] = { tabId, dataset };
+        return next;
+      }
+      return [...prev, { tabId, dataset }];
+    });
+    setSelectedTabId(tabId);
+  };
+
+  const handleRemoveLocalDataset = (tabId: string) => {
+    setLocalPreviews((prev) => prev.filter((item) => item.tabId !== tabId));
+    if (selectedTabId === tabId) {
+      setSelectedTabId(manifestEntries[0]?.id ?? '');
+    }
+  };
+
+  return (
+    <section
+      data-testid="pde-benchmark-explorer"
+      aria-label="PDE 數值基準探索器"
+      className={compact ? 'space-y-4' : 'space-y-5'}
+    >
+      {/* Header (full mode only) */}
+      {!compact && (
+        <div className="editorial-card rounded-xl p-5 sm:p-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent">
+              <FlaskConical className="h-3 w-3" aria-hidden="true" />
+              Studio B · Part II
+            </span>
+            <span className="font-mono text-[11px] text-ink-muted">
+              Real PyTorch &amp; SciPy Benchmarks · Zero-Backend Exploration
+            </span>
+          </div>
+          <h2 className="font-editorial mt-1.5 text-xl font-semibold text-ink sm:text-2xl">
+            4 大偏微分方程基準與本地 JSON 實證探索器
+          </h2>
+          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-ink-secondary sm:text-sm">
+            依序探索 1D Antiderivative、1D Advection、1D Viscous Burgers（時空熱圖與時間切片）與 2D Darcy Flow（同步四聯熱圖與 Top-8 空間基底模態），亦可拖曳上傳本地求解器 JSON 進行即時對照。
+          </p>
+        </div>
+      )}
+
+      {/* Manifest loading / error state */}
+      {manifestLoading && !manifest && (
+        <div className="editorial-card rounded-xl p-6 text-center text-xs text-ink-secondary">
+          正在載入 PDE 基準清單…
+        </div>
+      )}
+
+      {manifestError && !manifest && (
+        <div
+          role="status"
+          className="rounded-xl border border-hairline bg-subtle/60 p-4 text-xs text-ink-secondary"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <AlertCircle className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+            目前無法自動載入內建 PDE 基準清單（{manifestError}）。
+          </span>
+        </div>
+      )}
+
+      {/* Dynamic PDE Tabs (Manifest + Ephemeral Local Previews) */}
+      {(manifestEntries.length > 0 || localPreviews.length > 0) && (
+        <div
+          role="tablist"
+          aria-label="PDE 基準實驗分頁"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {manifestEntries.map((entry) => {
+            const isActive = activeTabId === entry.id;
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleSelectTab(entry.id, false)}
+                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                  isActive
+                    ? 'border-accent bg-accent text-white dark:text-slate-950'
+                    : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle/70'
+                }`}
+              >
+                <span>{entry.title}</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                    isActive
+                      ? 'bg-black/15 text-white dark:bg-black/15 dark:text-slate-950'
+                      : 'bg-subtle text-ink-muted'
+                  }`}
+                >
+                  {DIMENSION_BADGE[entry.dimension]}
+                </span>
+              </button>
+            );
+          })}
+
+          {localPreviews.map(({ tabId, dataset }) => {
+            const isActive = activeTabId === tabId;
+            return (
+              <div
+                key={tabId}
+                className={`inline-flex items-center rounded-lg border transition-colors ${
+                  isActive
+                    ? 'border-accent bg-accent text-white dark:text-slate-950'
+                    : 'border-emerald-600/40 bg-emerald-500/10 text-ink'
+                }`}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => handleSelectTab(tabId, true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium"
+                >
+                  <span>{dataset.titleZh || dataset.title}</span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                      isActive
+                        ? 'bg-black/15 text-white dark:bg-black/15 dark:text-slate-950'
+                        : 'bg-emerald-600/20 text-emerald-800 dark:text-emerald-300'
+                    }`}
+                  >
+                    本地預覽
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveLocalDataset(tabId)}
+                  aria-label={`移除本地預覽 ${dataset.titleZh || dataset.title}`}
+                  className={`mr-1.5 rounded p-1 transition-colors ${
+                    isActive
+                      ? 'hover:bg-black/15'
+                      : 'text-ink-muted hover:bg-subtle hover:text-ink'
+                  }`}
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Dataset Loading / Error */}
+      {!activeDataset && datasetLoadingId && (
+        <div className="editorial-card rounded-xl p-8 text-center text-xs text-ink-secondary">
+          正在載入 {activeManifestEntry?.title ?? datasetLoadingId} 數值場資料…
+        </div>
+      )}
+
+      {!activeDataset && datasetError && (
+        <div
+          role="alert"
+          className="editorial-card flex items-center gap-2 rounded-xl border-rose-500/35 p-4 text-xs text-rose-700 dark:text-rose-300"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>載入數值資料集失敗：{datasetError}</span>
+        </div>
+      )}
+
+      {/* Active Dataset Explorer Body */}
+      {activeDataset && (
+        <div className="space-y-4">
+          {/* Problem Summary + Equation + Sample & Related Paper Strip */}
+          <div
+            className={`editorial-card rounded-xl ${compact ? 'p-4' : 'p-5'}`}
+          >
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3
+                    className={`font-editorial font-semibold text-ink ${
+                      compact ? 'text-base' : 'text-lg'
+                    }`}
+                  >
+                    {activeDataset.titleZh}
+                  </h3>
+                  <span className="rounded border border-hairline bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary">
+                    {activeDataset.title}
+                  </span>
+                  {activeLocalPreview && (
+                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+                      本地預覽
+                    </span>
+                  )}
+                </div>
+                <p className="max-w-3xl text-xs leading-relaxed text-ink-secondary">
+                  {activeDataset.description}
+                </p>
+              </div>
+
+              {/* Sample Selector */}
+              <div className="shrink-0">
+                <label
+                  htmlFor={`pde-sample-select-${activeTabId}`}
+                  className="mb-1 block font-mono text-[10px] tracking-wider text-ink-muted uppercase"
+                >
+                  測試樣本 ({activeDataset.samples.length})
+                </label>
+                <select
+                  id={`pde-sample-select-${activeTabId}`}
+                  value={activeSampleIdx}
+                  onChange={(e) =>
+                    setSampleIdxByTab((prev) => ({
+                      ...prev,
+                      [activeTabId]: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full min-w-44 rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs font-medium text-ink focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+                >
+                  {activeDataset.samples.map((s, idx) => (
+                    <option key={s.id} value={idx}>
+                      #{idx + 1} · {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Governing Equation */}
+            <div className="mt-3 rounded-lg border border-hairline bg-subtle/50 px-3 py-2">
+              <KaTeXBlock math={activeDataset.equation} />
+            </div>
+
+            {/* Model Metrics & Related Paper Links */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {activeDataset.models.map((m) => (
+                  <span
+                    key={m.id}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle/55 px-2 py-1 text-[11px] text-ink"
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: m.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="font-medium">{m.name}</span>
+                    <span className="font-mono text-[10px] text-ink-secondary tabular-nums">
+                      Mean L² {(m.meanRelL2 * 100).toFixed(2)}% ·{' '}
+                      {formatParamCount(m.params)}
+                    </span>
+                    {m.paperId && (
+                      <Link
+                        to={`/paper/${m.paperId}`}
+                        className="ml-0.5 inline-flex items-center text-accent no-underline hover:underline"
+                        title={`檢視論文 ${m.paperId}`}
+                      >
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        <span className="sr-only">
+                          {paperById.get(m.paperId)?.shortName ?? m.paperId}
+                        </span>
+                      </Link>
+                    )}
+                  </span>
+                ))}
+              </div>
+
+              {activeDataset.relatedPaperIds.length > 0 && !compact && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-ink-muted uppercase">
+                    <Sparkles className="h-3 w-3 text-accent" aria-hidden="true" />
+                    關聯文獻:
+                  </span>
+                  {activeDataset.relatedPaperIds.map((pid) => {
+                    const paper = paperById.get(pid);
+                    return (
+                      <Link
+                        key={pid}
+                        to={`/paper/${pid}`}
+                        className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-secondary no-underline transition-colors hover:border-accent hover:text-accent"
+                      >
+                        {paper ? paper.shortName : pid}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Tailored Dimension View */}
+          {activeDataset.dimension === '1d' && (
+            <PdeView1D
+              key={`${activeTabId}-1d`}
+              dataset={activeDataset}
+              sampleIdx={activeSampleIdx}
+              compact={compact}
+            />
+          )}
+
+          {activeDataset.dimension === '1d_spacetime' && (
+            <PdeView1DSpacetime
+              key={`${activeTabId}-1d-spacetime`}
+              dataset={activeDataset}
+              sampleIdx={activeSampleIdx}
+              selectedModelId={activeModelId}
+              onSelectModel={(mid) =>
+                setModelIdByTab((prev) => ({ ...prev, [activeTabId]: mid }))
+              }
+              compact={compact}
+            />
+          )}
+
+          {activeDataset.dimension === '2d' && (
+            <PdeView2D
+              key={`${activeTabId}-2d`}
+              dataset={activeDataset}
+              sampleIdx={activeSampleIdx}
+              selectedModelId={activeModelId}
+              onSelectModel={(mid) =>
+                setModelIdByTab((prev) => ({ ...prev, [activeTabId]: mid }))
+              }
+              compact={compact}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Client-Side Local JSON Previewer (Full mode only) */}
+      {!compact && (
+        <LocalDatasetDropzone onLoadDataset={handleMountLocalDataset} />
+      )}
+    </section>
+  );
+}
+
+export default PdeBenchmarkExplorer;
