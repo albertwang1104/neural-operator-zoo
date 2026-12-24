@@ -191,6 +191,113 @@ function validate2DShape(
   }
 }
 
+function validateSamplePredictions<T>(
+  predictions: Record<string, { pred: T; absError: T; relL2: number }>,
+  modelIds: Set<string>,
+  sampleIdx: number,
+  ctx: z.RefinementCtx,
+  validateField: (
+    field: T,
+    path: (string | number)[],
+    label: string,
+  ) => void,
+): void {
+  const predEntries = Object.entries(predictions);
+  if (predEntries.length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['samples', sampleIdx, 'predictions'],
+      message: 'Each sample must include at least one model prediction.',
+    });
+    return;
+  }
+
+  for (const [modelId, predObj] of predEntries) {
+    if (!modelIds.has(modelId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['samples', sampleIdx, 'predictions', modelId],
+        message: `Prediction references unknown model id "${modelId}".`,
+      });
+    }
+    validateField(
+      predObj.pred,
+      ['samples', sampleIdx, 'predictions', modelId, 'pred'],
+      `predictions.${modelId}.pred`,
+    );
+    validateField(
+      predObj.absError,
+      ['samples', sampleIdx, 'predictions', modelId, 'absError'],
+      `predictions.${modelId}.absError`,
+    );
+  }
+}
+
+function validateSampleBasisDecomposition(
+  basisDecomposition: Record<string, BasisDecomposition> | undefined,
+  modelIds: Set<string>,
+  sampleIdx: number,
+  expectedFlatModeLength: number,
+  ctx: z.RefinementCtx,
+): void {
+  if (!basisDecomposition) {
+    return;
+  }
+
+  for (const [modelId, decomp] of Object.entries(basisDecomposition)) {
+    if (!modelIds.has(modelId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['samples', sampleIdx, 'basisDecomposition', modelId],
+        message: `basisDecomposition references unknown model id "${modelId}".`,
+      });
+    }
+    if (decomp.trunkModes) {
+      decomp.trunkModes.forEach((mode, mi) => {
+        validate1DLength(
+          mode,
+          expectedFlatModeLength,
+          ['samples', sampleIdx, 'basisDecomposition', modelId, 'trunkModes', mi],
+          ctx,
+          `trunkModes[${mi}]`,
+        );
+      });
+    }
+  }
+}
+
+function validateSharedBasisModes<M>(
+  sharedBasisModes: Record<string, { label: string; modes: M[] }> | undefined,
+  modelIds: Set<string>,
+  ctx: z.RefinementCtx,
+  validateMode: (
+    mode: M,
+    path: (string | number)[],
+    label: string,
+  ) => void,
+): void {
+  if (!sharedBasisModes) {
+    return;
+  }
+
+  for (const [modelId, shared] of Object.entries(sharedBasisModes)) {
+    if (!modelIds.has(modelId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['sharedBasisModes', modelId],
+        message: `sharedBasisModes references unknown model id "${modelId}".`,
+      });
+    }
+    shared.modes.forEach((mode, mi) => {
+      validateMode(
+        mode,
+        ['sharedBasisModes', modelId, 'modes', mi],
+        `sharedBasisModes.${modelId}.modes[${mi}]`,
+      );
+    });
+  }
+}
+
 export const PdeDatasetSchema = z
   .discriminatedUnion('dimension', [
     PdeDataset1DSchema,
@@ -222,83 +329,28 @@ export const PdeDatasetSchema = z
           ctx,
           'groundTruth',
         );
-
-        const predEntries = Object.entries(sample.predictions);
-        if (predEntries.length === 0) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['samples', si, 'predictions'],
-            message: 'Each sample must include at least one model prediction.',
-          });
-        }
-        for (const [modelId, predObj] of predEntries) {
-          if (!modelIds.has(modelId)) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              path: ['samples', si, 'predictions', modelId],
-              message: `Prediction references unknown model id "${modelId}".`,
-            });
-          }
-          validate1DLength(
-            predObj.pred,
-            nx,
-            ['samples', si, 'predictions', modelId, 'pred'],
-            ctx,
-            `predictions.${modelId}.pred`,
-          );
-          validate1DLength(
-            predObj.absError,
-            nx,
-            ['samples', si, 'predictions', modelId, 'absError'],
-            ctx,
-            `predictions.${modelId}.absError`,
-          );
-        }
-
-        if (sample.basisDecomposition) {
-          for (const [modelId, decomp] of Object.entries(sample.basisDecomposition)) {
-            if (!modelIds.has(modelId)) {
-              ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ['samples', si, 'basisDecomposition', modelId],
-                message: `basisDecomposition references unknown model id "${modelId}".`,
-              });
-            }
-            if (decomp.trunkModes) {
-              decomp.trunkModes.forEach((mode, mi) => {
-                validate1DLength(
-                  mode,
-                  nx,
-                  ['samples', si, 'basisDecomposition', modelId, 'trunkModes', mi],
-                  ctx,
-                  `trunkModes[${mi}]`,
-                );
-              });
-            }
-          }
-        }
+        validateSamplePredictions(
+          sample.predictions,
+          modelIds,
+          si,
+          ctx,
+          (field, path, label) => validate1DLength(field, nx, path, ctx, label),
+        );
+        validateSampleBasisDecomposition(
+          sample.basisDecomposition,
+          modelIds,
+          si,
+          nx,
+          ctx,
+        );
       });
 
-      if (dataset.sharedBasisModes) {
-        for (const [modelId, shared] of Object.entries(dataset.sharedBasisModes)) {
-          if (!modelIds.has(modelId)) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              path: ['sharedBasisModes', modelId],
-              message: `sharedBasisModes references unknown model id "${modelId}".`,
-            });
-          }
-          shared.modes.forEach((mode, mi) => {
-            validate1DLength(
-              mode,
-              nx,
-              ['sharedBasisModes', modelId, 'modes', mi],
-              ctx,
-              `sharedBasisModes.${modelId}.modes[${mi}]`,
-            );
-          });
-        }
-      }
+      validateSharedBasisModes(
+        dataset.sharedBasisModes,
+        modelIds,
+        ctx,
+        (mode, path, label) => validate1DLength(mode, nx, path, ctx, label),
+      );
       return;
     }
 
@@ -314,63 +366,28 @@ export const PdeDatasetSchema = z
           ctx,
           'groundTruth',
         );
-
-        const predEntries = Object.entries(sample.predictions);
-        if (predEntries.length === 0) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['samples', si, 'predictions'],
-            message: 'Each sample must include at least one model prediction.',
-          });
-        }
-        for (const [modelId, predObj] of predEntries) {
-          if (!modelIds.has(modelId)) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              path: ['samples', si, 'predictions', modelId],
-              message: `Prediction references unknown model id "${modelId}".`,
-            });
-          }
-          validate2DShape(
-            predObj.pred,
-            nt,
-            nx,
-            ['samples', si, 'predictions', modelId, 'pred'],
-            ctx,
-            `predictions.${modelId}.pred`,
-          );
-          validate2DShape(
-            predObj.absError,
-            nt,
-            nx,
-            ['samples', si, 'predictions', modelId, 'absError'],
-            ctx,
-            `predictions.${modelId}.absError`,
-          );
-        }
+        validateSamplePredictions(
+          sample.predictions,
+          modelIds,
+          si,
+          ctx,
+          (field, path, label) => validate2DShape(field, nt, nx, path, ctx, label),
+        );
+        validateSampleBasisDecomposition(
+          sample.basisDecomposition,
+          modelIds,
+          si,
+          nt * nx,
+          ctx,
+        );
       });
 
-      if (dataset.sharedBasisModes) {
-        for (const [modelId, shared] of Object.entries(dataset.sharedBasisModes)) {
-          if (!modelIds.has(modelId)) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              path: ['sharedBasisModes', modelId],
-              message: `sharedBasisModes references unknown model id "${modelId}".`,
-            });
-          }
-          shared.modes.forEach((mode, mi) => {
-            validate2DShape(
-              mode,
-              nt,
-              nx,
-              ['sharedBasisModes', modelId, 'modes', mi],
-              ctx,
-              `sharedBasisModes.${modelId}.modes[${mi}]`,
-            );
-          });
-        }
-      }
+      validateSharedBasisModes(
+        dataset.sharedBasisModes,
+        modelIds,
+        ctx,
+        (mode, path, label) => validate2DShape(mode, nt, nx, path, ctx, label),
+      );
       return;
     }
 
@@ -386,63 +403,28 @@ export const PdeDatasetSchema = z
         ctx,
         'groundTruth',
       );
-
-      const predEntries = Object.entries(sample.predictions);
-      if (predEntries.length === 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['samples', si, 'predictions'],
-          message: 'Each sample must include at least one model prediction.',
-        });
-      }
-      for (const [modelId, predObj] of predEntries) {
-        if (!modelIds.has(modelId)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['samples', si, 'predictions', modelId],
-            message: `Prediction references unknown model id "${modelId}".`,
-          });
-        }
-        validate2DShape(
-          predObj.pred,
-          ny,
-          nx,
-          ['samples', si, 'predictions', modelId, 'pred'],
-          ctx,
-          `predictions.${modelId}.pred`,
-        );
-        validate2DShape(
-          predObj.absError,
-          ny,
-          nx,
-          ['samples', si, 'predictions', modelId, 'absError'],
-          ctx,
-          `predictions.${modelId}.absError`,
-        );
-      }
+      validateSamplePredictions(
+        sample.predictions,
+        modelIds,
+        si,
+        ctx,
+        (field, path, label) => validate2DShape(field, ny, nx, path, ctx, label),
+      );
+      validateSampleBasisDecomposition(
+        sample.basisDecomposition,
+        modelIds,
+        si,
+        ny * nx,
+        ctx,
+      );
     });
 
-    if (dataset.sharedBasisModes) {
-      for (const [modelId, shared] of Object.entries(dataset.sharedBasisModes)) {
-        if (!modelIds.has(modelId)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['sharedBasisModes', modelId],
-            message: `sharedBasisModes references unknown model id "${modelId}".`,
-          });
-        }
-        shared.modes.forEach((mode, mi) => {
-          validate2DShape(
-            mode,
-            ny,
-            nx,
-            ['sharedBasisModes', modelId, 'modes', mi],
-            ctx,
-            `sharedBasisModes.${modelId}.modes[${mi}]`,
-          );
-        });
-      }
-    }
+    validateSharedBasisModes(
+      dataset.sharedBasisModes,
+      modelIds,
+      ctx,
+      (mode, path, label) => validate2DShape(mode, ny, nx, path, ctx, label),
+    );
   });
 
 export type PdeDataset1D = z.infer<typeof PdeDataset1DSchema>;

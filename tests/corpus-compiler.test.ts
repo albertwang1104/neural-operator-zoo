@@ -1,3 +1,4 @@
+// @vitest-environment node
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -648,6 +649,69 @@ describe('PdeDatasetSchema & PdeManifestSchema', () => {
     expect(PdeDatasetSchema.safeParse(nan1d).success).toBe(false);
   });
 
+  it('rejects unknown model IDs and mismatched flattened trunkModes inside basisDecomposition on 2d and 1d_spacetime datasets', () => {
+    const unknownModel2d = {
+      ...structuredClone(valid2d),
+      samples: [
+        {
+          ...structuredClone(valid2d.samples[0]),
+          basisDecomposition: {
+            unknown_model: {
+              bias: 0.0,
+              branchCoeffs: [0.4, -0.1],
+              relL2ByRank: [0.12, 0.022],
+            },
+          },
+        },
+      ],
+    };
+    const res2d = PdeDatasetSchema.safeParse(unknownModel2d);
+    expect(res2d.success).toBe(false);
+    if (!res2d.success) {
+      expect(res2d.error.issues[0].message).toMatch(/unknown_model/);
+    }
+
+    const badFlatTrunk2d = {
+      ...structuredClone(valid2d),
+      samples: [
+        {
+          ...structuredClone(valid2d.samples[0]),
+          basisDecomposition: {
+            pod_deeponet: {
+              ...structuredClone(valid2d.samples[0].basisDecomposition.pod_deeponet),
+              trunkModes: [
+                [0.1, 0.2, 0.3], // expected ny * nx = 2 * 3 = 6
+                [0.1, 0.2, 0.3],
+              ],
+            },
+          },
+        },
+      ],
+    };
+    expect(PdeDatasetSchema.safeParse(badFlatTrunk2d).success).toBe(false);
+
+    const unknownModelSpacetime = {
+      ...structuredClone(valid1dSpacetime),
+      samples: [
+        {
+          ...structuredClone(valid1dSpacetime.samples[0]),
+          basisDecomposition: {
+            ghost_model: {
+              bias: 0.0,
+              branchCoeffs: [0.5],
+              relL2ByRank: [0.1],
+            },
+          },
+        },
+      ],
+    };
+    const resSt = PdeDatasetSchema.safeParse(unknownModelSpacetime);
+    expect(resSt.success).toBe(false);
+    if (!resSt.success) {
+      expect(resSt.error.issues[0].message).toMatch(/ghost_model/);
+    }
+  });
+
   it('validates PdeManifestSchema cleanly', () => {
     const manifest = {
       generatedAt: '2026-12-24T00:00:00Z',
@@ -667,5 +731,32 @@ describe('PdeDatasetSchema & PdeManifestSchema', () => {
       ],
     };
     expect(PdeManifestSchema.safeParse(manifest).success).toBe(true);
+  });
+});
+
+describe('vite.config.ts base path defaults', () => {
+  it('defaults base to /neural-operator-zoo/ on build, / on serve, and respects VITE_BASE_PATH', async () => {
+    const { default: viteConfig } = await import('../vite.config');
+    const prev = process.env.VITE_BASE_PATH;
+    try {
+      delete process.env.VITE_BASE_PATH;
+      expect(typeof viteConfig).toBe('function');
+      if (typeof viteConfig === 'function') {
+        const buildCfg = await viteConfig({ command: 'build', mode: 'production' });
+        const serveCfg = await viteConfig({ command: 'serve', mode: 'development' });
+        expect(buildCfg.base).toBe('/neural-operator-zoo/');
+        expect(serveCfg.base).toBe('/');
+
+        process.env.VITE_BASE_PATH = '/custom-subpath/';
+        const overrideCfg = await viteConfig({ command: 'build', mode: 'production' });
+        expect(overrideCfg.base).toBe('/custom-subpath/');
+      }
+    } finally {
+      if (prev === undefined) {
+        delete process.env.VITE_BASE_PATH;
+      } else {
+        process.env.VITE_BASE_PATH = prev;
+      }
+    }
   });
 });
