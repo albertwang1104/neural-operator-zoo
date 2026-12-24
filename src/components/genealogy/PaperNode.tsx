@@ -85,7 +85,7 @@ export const PaperNode = memo(function PaperNode({
             )}
             {chainRole === 'focus' && (
               <span
-                className="rounded px-1 py-0.5 font-mono text-[9px] font-semibold text-white"
+                className="rounded px-1 py-0.5 font-mono text-[9px] font-semibold text-white dark:text-slate-950"
                 style={{ backgroundColor: accentColor }}
               >
                 聚焦

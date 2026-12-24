@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -76,6 +76,13 @@ export function PaperPreviewDrawer({
   const { paperById, trackById, incomingEdges, outgoingEdges } = useCorpus();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (bodyRef.current) {
+      bodyRef.current.scrollTop = 0;
+    }
+  }, [paper?.id]);
 
   useEffect(() => {
     if (!paper) {
@@ -210,7 +217,11 @@ export function PaperPreviewDrawer({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+        <div
+          ref={bodyRef}
+          data-testid="drawer-scroll-body"
+          className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6"
+        >
           {/* Summary */}
           <section>
             <h3 className="font-mono text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
@@ -259,7 +270,7 @@ export function PaperPreviewDrawer({
                             </span>
                             {changeStyle && (
                               <span
-                                className={`rounded border px-1.5 py-0.2 text-[10px] font-medium ${changeStyle.className}`}
+                                className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${changeStyle.className}`}
                               >
                                 {changeStyle.label}
                               </span>
@@ -333,7 +344,7 @@ export function PaperPreviewDrawer({
                         <span className="font-mono text-[10px] text-ink-muted">
                           {sourcePaper.year}
                         </span>
-                        <span className="rounded bg-surface px-1.5 py-0.2 text-[10px] text-ink-secondary">
+                        <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-ink-secondary">
                           {relMeta.labelZh}
                         </span>
                       </button>
@@ -372,7 +383,7 @@ export function PaperPreviewDrawer({
                         <span className="font-mono text-[10px] text-ink-muted">
                           {targetPaper.year}
                         </span>
-                        <span className="rounded bg-surface px-1.5 py-0.2 text-[10px] text-ink-secondary">
+                        <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-ink-secondary">
                           {relMeta.labelZh}
                         </span>
                       </button>
@@ -392,7 +403,7 @@ export function PaperPreviewDrawer({
         <div className="flex flex-wrap items-center gap-2.5 border-t border-hairline bg-subtle/50 px-5 py-4 sm:px-6">
           <Link
             to={`/paper/${paper.id}`}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover"
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white no-underline transition-colors hover:bg-accent-hover dark:text-slate-950"
           >
             <BookOpen className="h-4 w-4" aria-hidden="true" />
             閱讀深度解析

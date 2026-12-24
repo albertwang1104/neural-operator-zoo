@@ -273,11 +273,12 @@ describe('OverviewPage filters, views, URL sync & drawer', () => {
     expect(within(drawer).getByText(/Lu Lu/)).toBeInTheDocument();
     expect(drawer.querySelector('.katex')).not.toBeNull();
 
-    // Check CTAs
+    // Check CTAs (including dark-mode high-contrast text class on bg-accent)
     const detailLink = within(drawer).getByRole('link', {
       name: /閱讀深度解析/,
     });
     expect(detailLink).toHaveAttribute('href', '/paper/lu2021deeponet');
+    expect(detailLink.className).toContain('dark:text-slate-950');
     const studioLink = within(drawer).getByRole('link', {
       name: /在 Diff Studio 中拆解/,
     });
@@ -286,12 +287,20 @@ describe('OverviewPage filters, views, URL sync & drawer', () => {
       '/studio?tab=diff&paper=lu2021deeponet',
     );
 
-    // Click downstream lineage chip to switch preview to PI-DeepONet and verify modified block pills
+    // Simulate user scrolling down the drawer body before clicking a lineage chip
+    const scrollBody = within(drawer).getByTestId('drawer-scroll-body');
+    scrollBody.scrollTop = 240;
+    expect(scrollBody.scrollTop).toBe(240);
+
+    // Click downstream lineage chip to switch preview to PI-DeepONet and verify scroll reset + modified block pills
     const piChip = within(drawer).getByRole('button', {
       name: /PI-DeepONet/i,
     });
     fireEvent.click(piChip);
     const updatedDrawer = screen.getByRole('dialog');
+    expect(
+      within(updatedDrawer).getByTestId('drawer-scroll-body').scrollTop,
+    ).toBe(0);
     expect(
       within(updatedDrawer).getByRole('link', {
         name: /閱讀深度解析/,
