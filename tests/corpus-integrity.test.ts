@@ -1,8 +1,10 @@
 // @vitest-environment node
 import fs from 'node:fs';
 import path from 'node:path';
+import katex from 'katex';
 import { describe, expect, it } from 'vitest';
 import { compileCorpus } from '../scripts/build-corpus';
+import type { Paper } from '../src/types/corpus';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 
@@ -21,6 +23,44 @@ const VALID_PDE_DEMO_IDS = new Set([
   'burgers_1d',
   'darcy_2d',
 ]);
+
+function collectProseFields(paper: Paper): Array<[string, string]> {
+  const fields: Array<[string, string]> = [
+    ['summary', paper.summary],
+    ['problemBackground', paper.problemBackground],
+    ['mathFormulation.explanation', paper.mathFormulation.explanation],
+    ['theoryGuarantees', paper.theoryGuarantees],
+  ];
+
+  for (const [blockKey, annotation] of Object.entries(
+    paper.architectureDiff.blockAnnotations,
+  )) {
+    fields.push([`blockAnnotations.${blockKey}.title`, annotation.title]);
+    fields.push([`blockAnnotations.${blockKey}.delta`, annotation.delta]);
+  }
+
+  const contrast = paper.architectureDiff.deeponetContrast;
+  if (contrast) {
+    fields.push(['deeponetContrast.paradigm', contrast.paradigm]);
+    fields.push(['deeponetContrast.inputHandling', contrast.inputHandling]);
+    fields.push(['deeponetContrast.discretization', contrast.discretization]);
+    contrast.strengthsVsDeepONet.forEach((entry, idx) => {
+      fields.push([`deeponetContrast.strengthsVsDeepONet[${idx}]`, entry]);
+    });
+    contrast.tradeoffsVsDeepONet.forEach((entry, idx) => {
+      fields.push([`deeponetContrast.tradeoffsVsDeepONet[${idx}]`, entry]);
+    });
+  }
+
+  paper.limitations.forEach((entry, idx) => {
+    fields.push([`limitations[${idx}]`, entry]);
+  });
+  paper.extensions.forEach((entry, idx) => {
+    fields.push([`extensions[${idx}]`, entry]);
+  });
+
+  return fields;
+}
 
 describe('Verified Neural Operator Zoo Corpus', () => {
   const corpus = compileCorpus(DATA_DIR);
@@ -71,14 +111,12 @@ describe('Verified Neural Operator Zoo Corpus', () => {
     expect(roots).toEqual(['chen1995universal', 'li2020gno']);
   });
 
-  it('contains verified primary links, non-empty BibTeX, benchmark source provenance, and zero TODO placeholders', () => {
+  it('contains verified primary links (arxiv or doi), non-empty BibTeX, benchmark source provenance, and zero TODO placeholders', () => {
     for (const paper of corpus.papers) {
-      const hasPrimaryLink = Boolean(
-        paper.links.arxiv || paper.links.doi || paper.links.project,
-      );
+      const hasPrimaryLink = Boolean(paper.links.arxiv || paper.links.doi);
       expect(
         hasPrimaryLink,
-        `Paper ${paper.id} must have at least one verified link (arxiv, doi, or project)`,
+        `Paper ${paper.id} must have a verified primary link (arxiv or doi)`,
       ).toBe(true);
 
       expect(
@@ -118,6 +156,57 @@ describe('Verified Neural Operator Zoo Corpus', () => {
         `Found TODO placeholder in ${path.relative(DATA_DIR, filePath)}`,
       ).toBe(false);
     }
+  });
+
+  it('has balanced $ delimiters, zero unwrapped TeX commands, and valid KaTeX inline math across all prose fields', () => {
+    let inlineMathCount = 0;
+
+    for (const paper of corpus.papers) {
+      for (const [fieldPath, text] of collectProseFields(paper)) {
+        const withoutEscapedDollar = text.replace(/\\\$/g, '');
+        const segments = withoutEscapedDollar.split('$');
+
+        expect(
+          segments.length % 2,
+          `Unbalanced $ delimiter in ${paper.id}.${fieldPath}`,
+        ).toBe(1);
+
+        for (let i = 0; i < segments.length; i += 1) {
+          if (i % 2 === 0) {
+            const bareCommands = segments[i].match(/\\[a-zA-Z]{2,}/g);
+            expect(
+              bareCommands,
+              `Unwrapped LaTeX command(s) outside $...$ in ${paper.id}.${fieldPath}: ${bareCommands?.join(', ')}`,
+            ).toBeNull();
+
+            const bareBraceScript = segments[i].match(
+              /[A-Za-z0-9\])][_^]\{[^}]+\}/g,
+            );
+            expect(
+              bareBraceScript,
+              `Unwrapped TeX subscript/superscript outside $...$ in ${paper.id}.${fieldPath}: ${bareBraceScript?.join(', ')}`,
+            ).toBeNull();
+          } else {
+            const expr = segments[i];
+            expect(
+              expr.trim().length,
+              `Empty inline math $$ in ${paper.id}.${fieldPath}`,
+            ).toBeGreaterThan(0);
+            expect(
+              () =>
+                katex.renderToString(expr, {
+                  throwOnError: true,
+                  displayMode: false,
+                }),
+              `Invalid inline KaTeX in ${paper.id}.${fieldPath}: $${expr}$`,
+            ).not.toThrow();
+            inlineMathCount += 1;
+          }
+        }
+      }
+    }
+
+    expect(inlineMathCount).toBeGreaterThan(500);
   });
 
   it('has consistent architectureDiff metadata and valid PDE demo cross-links', () => {

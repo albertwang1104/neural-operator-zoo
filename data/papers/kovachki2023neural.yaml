@@ -41,7 +41,7 @@ problemBackground: |
   傳統 CNN、GNN 或標準全連接神經網路皆定義於固定維度的歐氏向量空間，其參數量與學得的權重綁定於特定離散網格；當網格解析度改變時，誤差大幅惡化且無法收斂至連續極限算子。另一方面，算子學習社群湧現出 DeepONet、圖核網路（GNO）、低秩算子（LNO）、多極圖算子（MGNO）與傅立葉神經算子（FNO）等多樣模型，迫切需要一套統一的泛函分析語言，釐清離散化不變性、通用逼近條件以及各架構間的從屬與對照關係。
 mathFormulation:
   equation: "\\mathcal{F}_\\theta = \\mathcal{Q} \\circ \\sigma_T(W_{T-1} + \\mathcal{K}_{T-1} + b_{T-1}) \\circ \\cdots \\circ \\sigma_1(W_0 + \\mathcal{K}_0 + b_0) \\circ \\mathcal{P}, \\qquad (\\mathcal{K}_t v_t)(x) = \\int_{D_t} \\kappa^{(t)}(x, y)\\, v_t(y)\\, \\mathrm{d}\\nu_t(y)"
-  explanation: "神經算子 F_θ : A → U 由三階段組成：（1）局部逐點提升 P 將輸入函數 a(x) 映射至高維隱函數 v₀(x)；（2）T 層迭代更新 v_{t+1} = σ_{t+1}(W_t v_t + K_t v_t + b_t)，其中 W_t 為局部線性變換、K_t 為非局部積分核算子（類比 PDE 的 Green 函數積分）、b_t 為偏置函數、σ 為逐點非線性激活；（3）局部逐點投影 Q 輸出目標函數 u(x)。所有運算直接定義於函數空間，與離散點數無關。"
+  explanation: '神經算子 $\mathcal{F}_\theta : \mathcal{A} \to \mathcal{U}$ 由三階段組成：（1）局部逐點提升 $\mathcal{P}$ 將輸入函數 $a(x)$ 映射至高維隱函數 $v_0(x)$；（2）$T$ 層迭代更新 $v_{t+1} = \sigma_{t+1}(W_t v_t + \mathcal{K}_t v_t + b_t)$，其中 $W_t$ 為局部線性變換、$\mathcal{K}_t$ 為非局部積分核算子（類比 PDE 的 Green 函數積分）、$b_t$ 為偏置函數、$\sigma$ 為逐點非線性激活；（3）局部逐點投影 $\mathcal{Q}$ 輸出目標函數 $u(x)$。所有運算直接定義於函數空間，與離散點數無關。'
 architectureDiff:
   family: deeponet
   baseDiagram: deeponet

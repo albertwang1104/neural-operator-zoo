@@ -50,7 +50,7 @@ theoryGuarantees: |
   2. 誤差上界與 PCA 下界（Theorems 2, 3, 5, 6）：證明線性仿射重建誤差受限於推進測度共變異算子的特徵值尾端和，並證明均勻隨機感測點幾乎達到最優編碼誤差。
   3. 打破維度災難（Section 4）：對四類代表性系統（強迫重力擺 ODE、多維變係數橢圓 Darcy PDE、非線性拋物 Allen–Cahn PDE、純量雙曲守恆律），證明 DeepONet 僅需隨 1/ε 呈多項式（代數）增長之網路規模即可達精度 ε。
   4. 雙曲震波下界（Theorems 4.21–4.23）：針對無黏 Burgers 方程證明任意線性 Trunk 秩 p 之 DeepONet 必然受限於 L² 誤差 ≥ C/√p（L¹ 誤差 ≥ C/p），嚴格量化線性子空間逼近的 Kolmogorov n-width 障礙。
-  5. 泛化誤差界（Theorem 5.3）：利用覆蓋數（covering number）給出有限樣本 N 下的統計泛化誤差上界 O(N⁻¹/² · (1 + C d_θ log(CB√N)^{2κ+1/2}))。
+  5. 泛化誤差界（Theorem 5.3）：利用覆蓋數（covering number）給出有限樣本 $N$ 下的統計泛化誤差上界 $O(N^{-1/2} \cdot (1 + C d_\theta \log(CB\sqrt{N})^{2\kappa+1/2}))$。
 benchmarks:
   - pde: "Nonlinear Forced ODE (Gravity Pendulum)"
     metric: "Theoretical L2(μ) Error Upper Bound"

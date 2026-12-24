@@ -62,7 +62,7 @@ architectureDiff:
     fusion:
       changeType: modified
       title: "中間層逐元素融合與向量場張量縮併"
-      delta: "於 Branch 與 Trunk 末層內積之前引入基於 einsum 的中間逐元素乘積融合 F_{ih} = B^alpha_h T^alpha_{ih}，並將末端點積擴展至多分量輸出維度 c 以聯合預測向量物理場。"
+      delta: '於 Branch 與 Trunk 末層內積之前引入基於 einsum 的中間逐元素乘積融合 $F_{ih} = B^\alpha_h T^\alpha_{ih}$，並將末端點積擴展至多分量輸出維度 $c$ 以聯合預測向量物理場。'
   deeponetContrast: null
 theoryGuarantees: >
   本文屬以幾何表達與工程代理建模為導向的架構創新研究，未建立新的泛函逼近定理或收斂速率證明；其理論基礎繼承自 DeepONet 的算子萬能逼近架構，並結合隱式神經表示（SDF 與 SIREN 週期激活函數對高頻幾何細節的表達能力）以及 Wang et al. (2022) 所提出的中間層融合機制，藉此提升可變幾何域上的資訊耦合與泛化性能。

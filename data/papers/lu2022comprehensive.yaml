@@ -37,12 +37,12 @@ bibtex: |
 summary: >-
   針對 DeepONet 與 FNO 在 16 項多物理與複雜幾何基準問題上進行遵循 FAIR 原則的系統比較，並提出 POD-DeepONet 與基於二階動差分析的輸出變異數縮放策略。透過以訓練資料的 Proper Orthogonal Decomposition (POD) 正交模態取代可訓練的 Trunk 網路，大幅降低學習輸出基底的難度，在多數基準（特別是複雜幾何 Darcy 流、對流與高超音速 Euler 方程）上顯著優於原始 DeepONet 與 FNO。
 problemBackground: >-
-  在原始 DeepONet 中，Branch 網路與 Trunk 網路需同時聯合訓練以學習係數與輸出基底函數，不僅最佳化問題維度高且容易陷入次優局部極小值，同時當 Branch 與 Trunk 輸出在內積融合時，若未經適當尺度縮放，輸出變異數會隨基底數量 p 增長而破壞初始化穩定性。此外，學界長期缺乏涵蓋平滑、不連續、多物理與不規則幾何的公平比較基準，難以釐清 DeepONet 與 FNO 各自的適用邊界與改進方向。
+  在原始 DeepONet 中，Branch 網路與 Trunk 網路需同時聯合訓練以學習係數與輸出基底函數，不僅最佳化問題維度高且容易陷入次優局部極小值，同時當 Branch 與 Trunk 輸出在內積融合時，若未經適當尺度縮放，輸出變異數會隨基底數量 $p$ 增長而破壞初始化穩定性。此外，學界長期缺乏涵蓋平滑、不連續、多物理與不規則幾何的公平比較基準，難以釐清 DeepONet 與 FNO 各自的適用邊界與改進方向。
 mathFormulation:
   equation: >-
     \mathcal{G}(v)(\xi) = \sum_{k=1}^{p} b_k(v)\,\phi_k(\xi) + \phi_0(\xi)
   explanation: >-
-    先對訓練集輸出函數 u(\xi) 計算空間均值函數 \phi_0(\xi)，再對去均值後的快照矩陣執行 Proper Orthogonal Decomposition (POD) 以求得前 p 個最佳 L^2 正交基底模態 \{\phi_1(\xi), \dots, \phi_p(\xi)\}。POD-DeepONet 直接以這組預計算的固定正交基底取代 Trunk 網路，僅訓練 Branch 網路來預測對應係數 b_k(v)；此外，論文並透過二階動差分析推導出需對 Branch-Trunk 內積施以 1/\sqrt{\operatorname{Var}(\sum_{k=1}^p b_k t_k)}（實務中如 1/p）之尺度縮放，以避免初始化變異數爆炸或消失。
+    先對訓練集輸出函數 $u(\xi)$ 計算空間均值函數 $\phi_0(\xi)$，再對去均值後的快照矩陣執行 Proper Orthogonal Decomposition (POD) 以求得前 $p$ 個最佳 $L^2$ 正交基底模態 $\{\phi_1(\xi), \dots, \phi_p(\xi)\}$。POD-DeepONet 直接以這組預計算的固定正交基底取代 Trunk 網路，僅訓練 Branch 網路來預測對應係數 $b_k(v)$；此外，論文並透過二階動差分析推導出需對 Branch-Trunk 內積施以 $1/\sqrt{\operatorname{Var}(\sum_{k=1}^p b_k t_k)}$（實務中如 $1/p$）之尺度縮放，以避免初始化變異數爆炸或消失。
 architectureDiff:
   family: deeponet
   baseDiagram: deeponet
@@ -58,14 +58,14 @@ architectureDiff:
     trunk:
       changeType: replaced
       title: 預計算 POD 正交基底取代 Trunk 網路
-      delta: 以訓練資料去均值後經 POD/SVD 分解取得的前 p 個最優正交模態 \phi_k(\xi) 取代可訓練的 Trunk 神經網路，消除聯合學習基底函數的最佳化困難。
+      delta: 以訓練資料去均值後經 POD/SVD 分解取得的前 $p$ 個最優正交模態 $\phi_k(\xi)$ 取代可訓練的 Trunk 神經網路，消除聯合學習基底函數的最佳化困難。
     fusion:
       changeType: modified
       title: 均值偏移與二階動差尺度縮放
-      delta: 將常數偏置 b_0 改為空間相依的訓練均值函數 \phi_0(\xi)，並依據二階動差變異數分析於內積輸出引入尺度因子 1/s_p（如 s_p = p），穩定反向傳播梯度尺度。
+      delta: 將常數偏置 $b_0$ 改為空間相依的訓練均值函數 $\phi_0(\xi)$，並依據二階動差變異數分析於內積輸出引入尺度因子 $1/s_p$（如 $s_p = p$），穩定反向傳播梯度尺度。
   deeponetContrast: null
 theoryGuarantees: >-
-  論文第 3 節系統對比了 DeepONet（廣義算子萬能逼近定理，Chen & Chen 1995; Lu et al. 2021）與 FNO（Kovachki et al. 2021）的理論框架，並針對 1D Burgers 方程的解算子誤差估計進行對比；同時於第 2.2 節基於 Glorot/He 初始化假設建立 Branch-Trunk 內積的二階動差（變異數）解析分析，證明未縮放內積會使輸出變異數隨基底數 p 失衡。由於 POD 基底在 L^2 意義下為給定秩 p 的最佳線性子空間逼近，POD-DeepONet 達到該線性子空間（Kolmogorov n-width / 經驗共變異數譜截斷）之最佳重構誤差下界。
+  論文第 3 節系統對比了 DeepONet（廣義算子萬能逼近定理，Chen & Chen 1995; Lu et al. 2021）與 FNO（Kovachki et al. 2021）的理論框架，並針對 1D Burgers 方程的解算子誤差估計進行對比；同時於第 2.2 節基於 Glorot/He 初始化假設建立 Branch-Trunk 內積的二階動差（變異數）解析分析，證明未縮放內積會使輸出變異數隨基底數 $p$ 失衡。由於 POD 基底在 $L^2$ 意義下為給定秩 $p$ 的最佳線性子空間逼近，POD-DeepONet 達到該線性子空間（Kolmogorov $n$-width / 經驗共變異數譜截斷）之最佳重構誤差下界。
 benchmarks:
   - pde: 1D Burgers' equation (viscosity ν = 0.1)
     metric: Relative L2 error (%)

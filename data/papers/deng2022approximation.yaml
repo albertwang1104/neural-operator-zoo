@@ -37,7 +37,7 @@ problemBackground: |
   在一般 Hölder 連續算子空間上，單純利用有限維函數逼近定理推導 DeepONet 的誤差界，其網路參數量會隨感測點維度 m 呈指數爆炸（維度災難）。然而實務中 DeepONet 學習對流—擴散、反應—擴散與 Burgers 等 PDE 解算子時表現出多項式級的快速收斂。究竟輸入/輸出函數光滑度、空間維度 d，以及 Branch 網路架構設計（一般前饋 ReLU 網路 vs 模擬迭代求解器的組合結構）如何共同決定 DeepONet 的定量逼近速率？
 mathFormulation:
   equation: "\\left\\| \\mathcal{G}(u_0) - \\mathcal{G}_{\\mathbb{N}}(\\mathbf{u}_{0,m}) \\right\\|_{L^\\infty} \\le C\\!\\left( p^{-1} + m^{-1} + |\\Theta^{(i)}|^{-\\frac{1}{2}+\\epsilon} \\right), \\qquad \\left\\| \\mathcal{G}^f(a_1, a_2, a_3) - \\mathcal{G}_{\\mathbb{N}}^F(\\mathbf{a}_1^m, \\mathbf{a}_2^m, \\mathbf{a}_3^m) \\right\\|_{L^\\infty} \\le C\\!\\left( m^{-1+\\epsilon} + m^{-\\frac{r}{2}} + (N_{g^{\\mathcal{N}}} L_{g^{\\mathcal{N}}})^{-\\frac{1}{3}+\\epsilon} \\right)"
-  explanation: "透過將連續算子 G : V → Y 先離散化為有限維子空間映射 G_{m,p} : V_m → Y_p（採用分段多項式基底），再以深度 ReLU 網路逼近分支係數與主幹基底，推導出總 L^∞ 誤差由三項組成：輸出空間基底截斷誤差（p^(-s/d)）、輸入感測點離散誤差（m^(-r/d)）與 Branch 網路逼近誤差。上式左側為 1D 週期 Burgers 方程之收斂界（分支大小 O(m² ln m)），右側為 2D 對流—擴散—反應方程結合有限差分與 Sherman–Morrison 遞推模擬之收斂界（分支大小 O(m³ ln m)）。"
+  explanation: '透過將連續算子 $G : V \to Y$ 先離散化為有限維子空間映射 $G_{m,p} : V_m \to Y_p$（採用分段多項式基底），再以深度 ReLU 網路逼近分支係數與主幹基底，推導出總 $L^\infty$ 誤差由三項組成：輸出空間基底截斷誤差（$p^{-s/d}$）、輸入感測點離散誤差（$m^{-r/d}$）與 Branch 網路逼近誤差。上式左側為 1D 週期 Burgers 方程之收斂界（分支大小 $O(m^2 \ln m)$），右側為 2D 對流—擴散—反應方程結合有限差分與 Sherman–Morrison 遞推模擬之收斂界（分支大小 $O(m^3 \ln m)$）。'
 architectureDiff:
   family: deeponet
   baseDiagram: deeponet

@@ -35,7 +35,7 @@ bibtex: |
 summary: >-
   針對高維度多尺度時變物理系統（如百萬級自由度大氣環流與脆性斷裂相場）導致標準 DeepONet 與 3D FNO 訓練昂貴、記憶體爆量與精細特徵過度平滑的問題，提出潛在空間深度算子網路 Latent-DeepONet (L-DeepONet)。先以非線性多層自編碼器（MLAE）將高維輸入與輸出場壓縮至低維潛在空間，再於潛在空間上訓練 DeepONet 學習時間演化算子，並以預訓練解碼器還原高維物理場，在精度、參數量與訓練加速（最高達數百倍）上全面超越原始 DeepONet 與 FNO。
 problemBackground: >-
-  在實務工程與地球物理系統（如裂紋擴展相場、Rayleigh-Bénard 熱對流與球面淺水波大氣動力）中，單一高解析時空模擬場往往包含數十萬至數百萬自由度。直接於原始高維物理空間訓練 DeepONet 會導致輸入維度過大、輸出查詢點過密而使訓練極為耗時且易過度平滑局部尖銳特徵；3D FNO 在網格超過 64^3 時更常遭遇單張 GPU 記憶體無法容納單一樣本的硬體瓶頸。另一方面，若僅用線性 PCA 降維，面對強非線性動態與尖銳裂縫前緣時往往需要較高維度才能避免重構失真。
+  在實務工程與地球物理系統（如裂紋擴展相場、Rayleigh-Bénard 熱對流與球面淺水波大氣動力）中，單一高解析時空模擬場往往包含數十萬至數百萬自由度。直接於原始高維物理空間訓練 DeepONet 會導致輸入維度過大、輸出查詢點過密而使訓練極為耗時且易過度平滑局部尖銳特徵；3D FNO 在網格超過 $64^3$ 時更常遭遇單張 GPU 記憶體無法容納單一樣本的硬體瓶頸。另一方面，若僅用線性 PCA 降維，面對強非線性動態與尖銳裂縫前緣時往往需要較高維度才能避免重構失真。
 mathFormulation:
   equation: >-
     \begin{aligned}
@@ -43,7 +43,7 @@ mathFormulation:
     &\mathcal{G}_{\theta}(\mathbf{x}^{r})(\zeta) = \sum_{i=1}^{p} b_i\!\left(\mathbf{x}^{r}(x_1), \dots, \mathbf{x}^{r}(x_d)\right) \cdot tr_i(\zeta)
     \end{aligned}
   explanation: >-
-    L-DeepONet 採兩階段管線：（1）利用可逆降維映射（以非線性多層自編碼器 MLAE 為主，亦支援與 PCA 組合用於異質物理量輸入/輸出）將高維物理資料 \{\mathbf{x}, \mathbf{y}\} \in \mathbb{R}^{D_x} \times \mathbb{R}^{D_y} 壓縮為低維潛在表徵 \{\mathbf{x}^r, \mathbf{y}^r\} \in \mathbb{R}^d（d \ll D_x, D_y）；（2）在潛在空間中訓練 unstacked DeepONet \mathcal{G}_\theta，由 Branch 網路接收壓縮後的潛在向量 \mathbf{x}^r，Trunk 網路僅接收時間座標 \zeta = \{t_i\}_{i=1}^{m_t}，內積輸出潛在時空軌跡 \mathbf{y}^r(\zeta) 後，再經由預訓練非線性解碼器 \mathcal{J}_{\theta_{\mathrm{decoder}}} 還原為全維度物理場 \mathbf{y}^{\mathrm{rec}}。
+    L-DeepONet 採兩階段管線：（1）利用可逆降維映射（以非線性多層自編碼器 MLAE 為主，亦支援與 PCA 組合用於異質物理量輸入/輸出）將高維物理資料 $\{\mathbf{x}, \mathbf{y}\} \in \mathbb{R}^{D_x} \times \mathbb{R}^{D_y}$ 壓縮為低維潛在表徵 $\{\mathbf{x}^r, \mathbf{y}^r\} \in \mathbb{R}^d$（$d \ll D_x, D_y$）；（2）在潛在空間中訓練 unstacked DeepONet $\mathcal{G}_\theta$，由 Branch 網路接收壓縮後的潛在向量 $\mathbf{x}^r$，Trunk 網路僅接收時間座標 $\zeta = \{t_i\}_{i=1}^{m_t}$，內積輸出潛在時空軌跡 $\mathbf{y}^r(\zeta)$ 後，再經由預訓練非線性解碼器 $\mathcal{J}_{\theta_{\mathrm{decoder}}}$ 還原為全維度物理場 $\mathbf{y}^{\mathrm{rec}}$。
 architectureDiff:
   family: deeponet
   baseDiagram: deeponet
@@ -61,22 +61,22 @@ architectureDiff:
     input:
       changeType: modified
       title: 預訓練非線性自編碼器（MLAE）輸入降維
-      delta: 在算子網路前端加入預訓練編碼器 \mathcal{J}_{\theta_{\mathrm{encoder}}}（MLAE 或異質場時之 PCA），將高維空間場壓縮至極低維潛在向量 \mathbf{x}^r \in \mathbb{R}^d（如 d = 9\text{--}100）。
+      delta: 在算子網路前端加入預訓練編碼器 $\mathcal{J}_{\theta_{\mathrm{encoder}}}$（MLAE 或異質場時之 PCA），將高維空間場壓縮至極低維潛在向量 $\mathbf{x}^r \in \mathbb{R}^d$（如 $d = 9\text{--}100$）。
     branch:
       changeType: modified
       title: 低維潛在空間 Branch 編碼
-      delta: Branch 網路直接於 d 維壓縮表徵上運作，免去直接處理高解析空間網格的高昂參數量與梯度雜訊。
+      delta: Branch 網路直接於 $d$ 維壓縮表徵上運作，免去直接處理高解析空間網格的高昂參數量與梯度雜訊。
     trunk:
       changeType: modified
       title: 純時間座標查詢 Trunk 網路
-      delta: 因空間結構已交由自編碼器壓縮與還原，Trunk 網路僅需輸入時間座標 \zeta = \{t_i\} 學習潛在時間基底，大幅降低查詢點總數與訓練計算量。
+      delta: 因空間結構已交由自編碼器壓縮與還原，Trunk 網路僅需輸入時間座標 $\zeta = \{t_i\}$ 學習潛在時間基底，大幅降低查詢點總數與訓練計算量。
     fusion:
       changeType: modified
       title: 潛在內積結合非線性解碼器重建
-      delta: Branch 與 Trunk 內積產出低維潛在場後，經由非線性解碼器 \mathcal{J}_{\theta_{\mathrm{decoder}}} 映射回原始高維物理空間，間接克服線性子空間重構在銳利裂紋與多尺度渦流上的表達限制。
+      delta: Branch 與 Trunk 內積產出低維潛在場後，經由非線性解碼器 $\mathcal{J}_{\theta_{\mathrm{decoder}}}$ 映射回原始高維物理空間，間接克服線性子空間重構在銳利裂紋與多尺度渦流上的表達限制。
   deeponetContrast: null
 theoryGuarantees: >-
-  本論文以方法論建構與大規模多物理實證為主，並無獨立的新逼近定理證明；其理論基礎結合了非線性流形壓縮（自編碼器逼近低維解流形以突破線性 PCA / Kolmogorov n-width 瓶頸）與 DeepONet 在有限維潛在空間上的算子萬能逼近性質。此外，論文於 Table 2 結合 Lee & Shin 類型的正交化兩階段訓練（QR 與 SVD 分解）驗證在脆性斷裂問題中可於資料稀缺時（N_{\mathrm{train}}=90）將測試 MSE 由標準 DeepONet 的 6 \times 10^{-3} 降至 8.22 \times 10^{-5}。
+  本論文以方法論建構與大規模多物理實證為主，並無獨立的新逼近定理證明；其理論基礎結合了非線性流形壓縮（自編碼器逼近低維解流形以突破線性 PCA / Kolmogorov $n$-width 瓶頸）與 DeepONet 在有限維潛在空間上的算子萬能逼近性質。此外，論文於 Table 2 結合 Lee & Shin 類型的正交化兩階段訓練（QR 與 SVD 分解）驗證在脆性斷裂問題中可於資料稀缺時（$N_{\mathrm{train}}=90$）將測試 MSE 由標準 DeepONet 的 $6 \times 10^{-3}$ 降至 $8.22 \times 10^{-5}$。
 benchmarks:
   - pde: 2D Brittle Material Fracture (Phase-field shear loading, H(x,0) ↦ φ(x,t))
     metric: Test MSE (5 trials) / Training time (NVIDIA A6000) / Params

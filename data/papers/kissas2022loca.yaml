@@ -60,19 +60,19 @@ architectureDiff:
     input:
       changeType: modified
       title: "小波散射變換前處理（Wavelet Scattering）"
-      delta: "以多解析度小波散射變換 D(u) 取代固定感測器點值取樣，賦予輸入表徵對小幅幾何變形與觀測雜訊的 Lipschitz 穩定性。"
+      delta: '以多解析度小波散射變換 $\mathcal{D}(u)$ 取代固定感測器點值取樣，賦予輸入表徵對小幅幾何變形與觀測雜訊的 Lipschitz 穩定性。'
     branch:
       changeType: modified
       title: "注意力值編碼器 v(u) = f(D(u))"
-      delta: "在散射特徵之上以神經網路 f 建構固定維度特徵集合 v(u)，扮演注意力機制中的 Value 矩陣角色。"
+      delta: '在散射特徵之上以神經網路 $f$ 建構固定維度特徵集合 $v(u)$，扮演注意力機制中的 Value 矩陣角色。'
     trunk:
       changeType: replaced
       title: "核耦合注意力機制（Kernel-Coupled Attention, KCA）"
-      delta: "以可學習正定核 kappa(y, y') 對候選分數 g(y') 進行積分耦合，再經 Softmax 歸一化為單純形機率分佈 varphi(y)，顯式學習輸出查詢點之間的空間相關性。"
+      delta: '以可學習正定核 $\kappa(y, y'')$ 對候選分數 $g(y'')$ 進行積分耦合，再經 Softmax 歸一化為單純形機率分佈 $\varphi(y)$，顯式學習輸出查詢點之間的空間相關性。'
     fusion:
       changeType: modified
       title: "查詢相依機率分佈之特徵期望"
-      delta: "將無約束的 Branch–Trunk 內積改寫為對輸入特徵向量 v(u) 依注意力分佈 varphi(y) 計算期望 E_{varphi(y)}[v(u)]，在保留萬能逼近性的同時穩定低資料訓練。"
+      delta: '將無約束的 Branch–Trunk 內積改寫為對輸入特徵向量 $v(u)$ 依注意力分佈 $\varphi(y)$ 計算期望 $\mathbb{E}_{\varphi(y)}[v(u)]$，在保留萬能逼近性的同時穩定低資料訓練。'
   deeponetContrast: null
 theoryGuarantees: >
   本文建立了完整的算子萬能逼近理論體系（Section 4）：(1) Theorem 1（Normalization Preserves Universality）證明將 Trunk 輸出限制於機率單純形 $\Delta^n$（經 Softmax 歸一化）不減損算子萬能逼近能力；(2) Proposition 2–3（Kernel Coupling & Kernel Universality）證明只要映射 $q_\theta$ 為單射，核 $\kappa$ 即正定對稱且生成萬能 RKHS，相應積分算子 $T_\kappa$ 保持稠密性；(3) Proposition 4（Spectral Encoding Preserves Universality）證明於緊緻函數集上以基底展開／散射編碼取代點值感測器亦維持萬能逼近保證。
