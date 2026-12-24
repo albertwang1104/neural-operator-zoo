@@ -191,3 +191,33 @@
   color: var(--ink-secondary);
   box-shadow: 0 1px 0 var(--border-hairline);
 }
+
+/* React Flow editorial light/dark overrides */
+.editorial-rf-controls.react-flow__controls {
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  background-color: var(--bg-surface);
+}
+
+.editorial-rf-controls .react-flow__controls-button {
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-hairline);
+  color: var(--ink-secondary);
+  fill: var(--ink-secondary);
+}
+
+.editorial-rf-controls .react-flow__controls-button:hover {
+  background-color: var(--bg-subtle);
+  color: var(--ink-primary);
+  fill: var(--ink-primary);
+}
+
+.editorial-rf-minimap.react-flow__minimap {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.5rem;
+  box-shadow: var(--shadow-card);
+}
+

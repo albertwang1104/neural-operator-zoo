@@ -1,0 +1,353 @@
+// @vitest-environment jsdom
+import { StrictMode } from 'react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import corpusData from '../src/generated/corpus.json';
+import type { Corpus } from '../src/types/corpus';
+import { ThemeProvider } from '../src/context/ThemeContext';
+import { CorpusProvider } from '../src/context/CorpusContext';
+import {
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  buildDagreLayout,
+  getLineageChain,
+} from '../src/components/genealogy/layoutDagre';
+import { OverviewPage } from '../src/pages/OverviewPage';
+
+const corpus = corpusData as unknown as Corpus;
+
+function LocationProbe() {
+  const location = useLocation();
+  return (
+    <output data-testid="location-probe">
+      {location.pathname}
+      {location.search}
+    </output>
+  );
+}
+
+function renderOverview(initialPath = '/') {
+  return render(
+    <StrictMode>
+      <ThemeProvider>
+        <CorpusProvider initialCorpus={corpus}>
+          <MemoryRouter initialEntries={[initialPath]}>
+            <LocationProbe />
+            <Routes>
+              <Route path="/" element={<OverviewPage />} />
+              <Route
+                path="/paper/:id"
+                element={<div data-testid="detail-route">Detail Route</div>}
+              />
+              <Route
+                path="/studio"
+                element={<div data-testid="studio-route">Studio Route</div>}
+              />
+            </Routes>
+          </MemoryRouter>
+        </CorpusProvider>
+      </ThemeProvider>
+    </StrictMode>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+});
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
+describe('layoutDagre & lineage traversal', () => {
+  it('assigns finite non-overlapping coordinates to all nodes and handles empty/single-node filters gracefully', () => {
+    // 0 nodes
+    const emptyLayout = buildDagreLayout([], corpus.edges);
+    expect(emptyLayout.nodes).toHaveLength(0);
+    expect(emptyLayout.edges).toHaveLength(0);
+
+    // 1 node
+    const deeponet = corpus.papers.find((p) => p.id === 'lu2021deeponet')!;
+    const singleLayout = buildDagreLayout([deeponet], corpus.edges);
+    expect(singleLayout.nodes).toHaveLength(1);
+    expect(singleLayout.edges).toHaveLength(0);
+    expect(Number.isFinite(singleLayout.nodes[0].position.x)).toBe(true);
+    expect(Number.isFinite(singleLayout.nodes[0].position.y)).toBe(true);
+
+    // Filtered disconnected subset
+    const physicsPapers = corpus.papers.filter(
+      (p) => p.matrixAttributes.physicsInformed,
+    );
+    const subsetIds = new Set(physicsPapers.map((p) => p.id));
+    const subsetLayout = buildDagreLayout(physicsPapers, corpus.edges);
+    expect(subsetLayout.nodes).toHaveLength(physicsPapers.length);
+    for (const edge of subsetLayout.edges) {
+      expect(subsetIds.has(edge.source)).toBe(true);
+      expect(subsetIds.has(edge.target)).toBe(true);
+    }
+
+    // Full corpus: every coordinate is finite and no two node bounding boxes overlap
+    const fullLayout = buildDagreLayout(corpus.papers, corpus.edges);
+    expect(fullLayout.nodes).toHaveLength(corpus.papers.length);
+    expect(fullLayout.edges).toHaveLength(corpus.edges.length);
+
+    for (const node of fullLayout.nodes) {
+      expect(Number.isFinite(node.position.x)).toBe(true);
+      expect(Number.isFinite(node.position.y)).toBe(true);
+    }
+
+    for (let i = 0; i < fullLayout.nodes.length; i += 1) {
+      const a = fullLayout.nodes[i];
+      for (let j = i + 1; j < fullLayout.nodes.length; j += 1) {
+        const b = fullLayout.nodes[j];
+        const overlapsX =
+          a.position.x < b.position.x + NODE_WIDTH &&
+          a.position.x + NODE_WIDTH > b.position.x;
+        const overlapsY =
+          a.position.y < b.position.y + NODE_HEIGHT &&
+          a.position.y + NODE_HEIGHT > b.position.y;
+        expect(overlapsX && overlapsY).toBe(false);
+      }
+    }
+  });
+
+  it('computes complete transitive ancestor and descendant sets for any selected paper', () => {
+    const luChain = getLineageChain('lu2021deeponet', corpus.edges);
+    expect(luChain.ancestors.has('chen1995universal')).toBe(true);
+    expect(luChain.ancestors.has('lu2021deeponet')).toBe(false);
+    expect(luChain.descendants.has('wang2021pideeponet')).toBe(true);
+    expect(luChain.descendants.has('lu2022comprehensive')).toBe(true);
+    expect(luChain.descendants.has('lu2021deeponet')).toBe(false);
+    expect(luChain.edgeKeys.has('chen1995universal->lu2021deeponet')).toBe(true);
+    expect(luChain.edgeKeys.has('lu2021deeponet->wang2021pideeponet')).toBe(
+      true,
+    );
+
+    // Transitive ancestor traversal: PI-DeepONet -> DeepONet -> Chen & Chen 1995
+    const piChain = getLineageChain('wang2021pideeponet', corpus.edges);
+    expect(piChain.ancestors.has('lu2021deeponet')).toBe(true);
+    expect(piChain.ancestors.has('chen1995universal')).toBe(true);
+    expect(piChain.edgeKeys.has('chen1995universal->lu2021deeponet')).toBe(true);
+    expect(piChain.edgeKeys.has('lu2021deeponet->wang2021pideeponet')).toBe(
+      true,
+    );
+
+    // Unknown paper id returns empty sets
+    const unknownChain = getLineageChain('does_not_exist', corpus.edges);
+    expect(unknownChain.ancestors.size).toBe(0);
+    expect(unknownChain.descendants.size).toBe(0);
+    expect(unknownChain.edgeKeys.size).toBe(0);
+  });
+});
+
+describe('OverviewPage filters, views, URL sync & drawer', () => {
+  it('filters papers by track + physicsInformed toggle and switches between Timeline and Directory views', () => {
+    renderOverview('/');
+
+    const total = corpus.papers.length;
+    expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+      `${total} / ${total}`,
+    );
+
+    // Switch to Timeline view
+    fireEvent.click(screen.getByRole('tab', { name: /時間軸/i }));
+    expect(screen.getByTestId('location-probe')).toHaveTextContent(
+      '/?view=timeline',
+    );
+    expect(screen.getByText('1995 理論奠基')).toBeInTheDocument();
+    expect(screen.getByText('2019–2021 算子網路誕生')).toBeInTheDocument();
+    expect(
+      screen.getByText('2022–2023 基底／物理／幾何擴展'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('2024–2026 基礎算子模型與跨 PDE 統一'),
+    ).toBeInTheDocument();
+
+    // Filter by Physics-Informed toggle
+    const expectedPhysicsCount = corpus.papers.filter(
+      (p) => p.matrixAttributes.physicsInformed,
+    ).length;
+    fireEvent.click(
+      screen.getByRole('button', { name: /Physics-Informed/i }),
+    );
+    expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+      `${expectedPhysicsCount} / ${total}`,
+    );
+
+    // Combine with physics-weak track pill
+    const expectedCombinedCount = corpus.papers.filter(
+      (p) =>
+        p.track === 'physics-weak' && p.matrixAttributes.physicsInformed,
+    ).length;
+    fireEvent.click(screen.getByRole('button', { name: /物理資訊與弱形式/ }));
+    expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+      `${expectedCombinedCount} / ${total}`,
+    );
+
+    // Switch to Directory view while preserving filters
+    fireEvent.click(screen.getByRole('tab', { name: /文獻目錄/i }));
+    expect(screen.getByTestId('location-probe')).toHaveTextContent(
+      '/?view=directory',
+    );
+    expect(screen.getAllByTestId('directory-paper-card')).toHaveLength(
+      expectedCombinedCount,
+    );
+
+    // Reset filters restores full corpus
+    fireEvent.click(screen.getByRole('button', { name: /重設篩選/ }));
+    expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+      `${total} / ${total}`,
+    );
+    expect(screen.getAllByTestId('directory-paper-card')).toHaveLength(total);
+
+    // Quick filters: 複雜幾何, 有官方 Repo, 含 PDE 實證, and year range
+    const expectedGeoCount = corpus.papers.filter(
+      (p) => p.matrixAttributes.complexGeometry === 'Native',
+    ).length;
+    fireEvent.click(screen.getByRole('button', { name: /^複雜幾何$/ }));
+    expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+      `${expectedGeoCount} / ${total}`,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^複雜幾何$/ }));
+
+    const expectedRepoCount = corpus.papers.filter((p) =>
+      Boolean(p.links.code),
+    ).length;
+    fireEvent.click(screen.getByRole('button', { name: /有官方 Repo/ }));
+    expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+      `${expectedRepoCount} / ${total}`,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /有官方 Repo/ }));
+
+    const expectedPdeCount = corpus.papers.filter(
+      (p) => p.pdeDemoIds.length > 0,
+    ).length;
+    fireEvent.click(screen.getByRole('button', { name: /含 PDE 實證/ }));
+    expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+      `${expectedPdeCount} / ${total}`,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /含 PDE 實證/ }));
+
+    // Year range filter: 2024-2026
+    const expectedRecentCount = corpus.papers.filter(
+      (p) => p.year >= 2024 && p.year <= 2026,
+    ).length;
+    fireEvent.change(screen.getByLabelText('起始年份'), {
+      target: { value: '2024' },
+    });
+    expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+      `${expectedRecentCount} / ${total}`,
+    );
+  });
+
+  it('syncs initial view from URL search params (?view=directory)', () => {
+    renderOverview('/?view=directory');
+    expect(
+      screen.getByRole('tab', { name: /文獻目錄/i }),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByTestId('directory-paper-card')).toHaveLength(
+      corpus.papers.length,
+    );
+  });
+
+  it('opens PaperPreviewDrawer, switches papers via lineage chips, exposes CTAs, and closes on Escape or backdrop', () => {
+    renderOverview('/?view=directory');
+
+    // Click Vanilla DeepONet card
+    const cards = screen.getAllByTestId('directory-paper-card');
+    const deeponetCard = cards.find((el) =>
+      el.textContent?.includes('Vanilla DeepONet'),
+    )!;
+    expect(deeponetCard).toBeDefined();
+    fireEvent.click(deeponetCard);
+
+    const drawer = screen.getByRole('dialog');
+    expect(within(drawer).getByText('Vanilla DeepONet')).toBeInTheDocument();
+    expect(within(drawer).getByText(/Lu Lu/)).toBeInTheDocument();
+    expect(drawer.querySelector('.katex')).not.toBeNull();
+
+    // Check CTAs
+    const detailLink = within(drawer).getByRole('link', {
+      name: /閱讀深度解析/,
+    });
+    expect(detailLink).toHaveAttribute('href', '/paper/lu2021deeponet');
+    const studioLink = within(drawer).getByRole('link', {
+      name: /在 Diff Studio 中拆解/,
+    });
+    expect(studioLink).toHaveAttribute(
+      'href',
+      '/studio?tab=diff&paper=lu2021deeponet',
+    );
+
+    // Click downstream lineage chip to switch preview to PI-DeepONet and verify modified block pills
+    const piChip = within(drawer).getByRole('button', {
+      name: /PI-DeepONet/i,
+    });
+    fireEvent.click(piChip);
+    const updatedDrawer = screen.getByRole('dialog');
+    expect(
+      within(updatedDrawer).getByRole('link', {
+        name: /閱讀深度解析/,
+      }),
+    ).toHaveAttribute('href', '/paper/wang2021pideeponet');
+    expect(within(updatedDrawer).getByText('損失 / 物理約束')).toBeInTheDocument();
+
+    // Click upstream lineage chip to switch back to Vanilla DeepONet, then Chen & Chen 1995
+    const backToDeeponetChip = within(updatedDrawer).getByRole('button', {
+      name: /Vanilla DeepONet/i,
+    });
+    fireEvent.click(backToDeeponetChip);
+    const chenChip = within(screen.getByRole('dialog')).getByRole('button', {
+      name: /Chen & Chen/i,
+    });
+    fireEvent.click(chenChip);
+    expect(
+      within(screen.getByRole('dialog')).getByRole('link', {
+        name: /閱讀深度解析/,
+      }),
+    ).toHaveAttribute('href', '/paper/chen1995universal');
+
+    // Close via Escape
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Re-open and close via backdrop click
+    fireEvent.click(deeponetCard);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('drawer-backdrop'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('renders GenealogyDag with all 8 edge relation legend items and handles empty filter results', () => {
+    renderOverview('/');
+
+    const legend = screen.getByTestId('edge-relation-legend');
+    expect(within(legend).getByText('直接延伸')).toBeInTheDocument();
+    expect(within(legend).getByText('替換 Trunk 基底')).toBeInTheDocument();
+    expect(within(legend).getByText('引入物理約束')).toBeInTheDocument();
+    expect(within(legend).getByText('突破 n-width')).toBeInTheDocument();
+    expect(within(legend).getByText('範式推廣')).toBeInTheDocument();
+    expect(within(legend).getByText('架構混合')).toBeInTheDocument();
+    expect(within(legend).getByText('範式對照')).toBeInTheDocument();
+    expect(within(legend).getByText('基礎模型演進')).toBeInTheDocument();
+
+    // Trigger impossible filter combination (1995-1995 + Physics-Informed)
+    fireEvent.change(screen.getByLabelText('結束年份'), {
+      target: { value: '1995' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Physics-Informed/i }),
+    );
+    expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+      `0 / ${corpus.papers.length}`,
+    );
+    expect(screen.getByText(/沒有符合目前篩選條件的文獻/)).toBeInTheDocument();
+  });
+});
