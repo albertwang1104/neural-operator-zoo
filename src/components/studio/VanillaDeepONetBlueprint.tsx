@@ -247,7 +247,7 @@ export function VanillaDeepONetBlueprint({
         <svg
           viewBox="0 0 820 384"
           className="h-auto w-full select-none"
-          role="img"
+          role="group"
           aria-label={`${paper.shortName} DeepONet 6-block architecture diff schematic`}
           data-blueprint="deeponet"
         >
@@ -535,7 +535,7 @@ export function VanillaDeepONetBlueprint({
                 data-change-type={changeType ?? 'unchanged'}
                 onClick={() => onSelectBlock(blockId)}
                 onKeyDown={(e) => handleKeyDown(e, blockId)}
-                className="cursor-pointer focus:outline-none"
+                className="studio-svg-hit"
               >
                 {/* Selection halo */}
                 {isSelected && (

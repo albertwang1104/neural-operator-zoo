@@ -242,4 +242,19 @@
   }
 }
 
+/* Interactive SVG blueprint hit regions — preserve visible keyboard focus */
+.studio-svg-hit {
+  cursor: pointer;
+}
+
+.studio-svg-hit:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.studio-svg-hit:focus-visible {
+  outline: 2.5px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+
+
 

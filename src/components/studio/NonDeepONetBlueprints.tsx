@@ -258,7 +258,7 @@ export const NON_DEEPONET_SCHEMATICS: Record<
         id: 'tokenization',
         enTitle: 'Tokenization',
         zhTitle: '輸入與幾何 Token 化',
-        subLabel: 'x ∈ ℝ^{N×C} (Mesh / Cloud)',
+        subLabel: 'x ∈ ℝᴺˣᶜ · Mesh / Cloud',
         roleBadge: 'Geometry Agnostic',
         explanation:
           '將不規則網格、點雲座標、局部物理場與多模態邊界條件編碼為置換等變的 Token 序列 $\\mathbf{x} \\in \\mathbb{R}^{N\\times C}$，無需固定感測點索引或規則網格。',
@@ -294,7 +294,7 @@ export const NON_DEEPONET_SCHEMATICS: Record<
         id: 'coord_decoding',
         enTitle: 'Coordinate Decode',
         zhTitle: '查詢座標解碼／反切片',
-        subLabel: 'CrossAttn(y, x^L) / De-Slice',
+        subLabel: 'CrossAttn(y) / De-Slice',
         roleBadge: 'Continuous Readout',
         explanation:
           '以查詢座標 $y$ 執行交叉注意力（OFormer/GNOT）或將物理切片反投影回網格節點（Transolver），輸出任意目標座標之連續解場預測。',
@@ -499,7 +499,7 @@ function renderFamilyDecorations(
             fontWeight="600"
             fontFamily="var(--font-mono)"
           >
-            FOURIER INTEGRAL LAYER × T (v_t → v_&#123;t+1&#125;)
+            FOURIER INTEGRAL LAYER × T (vₜ → vₜ₊₁)
           </text>
 
           {/* Paths: lifting -> fft & local_skip */}
@@ -985,7 +985,7 @@ export function NonDeepONetBlueprint({
         <svg
           viewBox={spec.viewBox}
           className="h-auto w-full select-none"
-          role="img"
+          role="group"
           aria-label={`${paper.shortName} ${spec.title} interactive reference blueprint`}
           data-blueprint={family}
         >
@@ -1070,7 +1070,7 @@ export function NonDeepONetBlueprint({
                 data-module-id={mod.id}
                 onClick={() => onSelectModule(mod.id)}
                 onKeyDown={(e) => handleKeyDown(e, mod.id)}
-                className="cursor-pointer focus:outline-none"
+                className="studio-svg-hit"
               >
                 {isSelected && (
                   <rect

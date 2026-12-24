@@ -107,6 +107,8 @@ describe('ArchitectureDiffStudio', () => {
     const svg = panelA.querySelector('svg[data-blueprint="deeponet"]');
     expect(svg).not.toBeNull();
     expect(svg?.getAttribute('viewBox')).toBeTruthy();
+    expect(svg).toHaveAttribute('role', 'group');
+    expect(svg?.getAttribute('aria-label')).toBeTruthy();
 
     // PI-DeepONet modifies branch (modified), trunk (modified), loss (added)
     const inputBlock = within(panelA).getByTestId('deeponet-block-input');
@@ -127,7 +129,7 @@ describe('ArchitectureDiffStudio', () => {
     expect(fusionBlock).toHaveAttribute('data-modified', 'false');
     expect(geometryBlock).toHaveAttribute('data-modified', 'false');
 
-    // Every block is keyboard accessible
+    // Every block is keyboard accessible with visible focus-visible styling (never focus:outline-none)
     for (const block of [
       inputBlock,
       branchBlock,
@@ -138,6 +140,9 @@ describe('ArchitectureDiffStudio', () => {
     ]) {
       expect(block).toHaveAttribute('role', 'button');
       expect(block).toHaveAttribute('tabindex', '0');
+      const cls = block.getAttribute('class') ?? '';
+      expect(cls).toContain('studio-svg-hit');
+      expect(cls).not.toContain('focus:outline-none');
     }
 
     // Click loss block -> reveals loss title & delta
@@ -167,6 +172,8 @@ describe('ArchitectureDiffStudio', () => {
     const svg = panelA.querySelector('svg[data-blueprint="fno"]');
     expect(svg).not.toBeNull();
     expect(svg?.getAttribute('viewBox')).toBeTruthy();
+    expect(svg).toHaveAttribute('role', 'group');
+    expect(svg?.getAttribute('aria-label')).toBeTruthy();
 
     // Clickable FNO modules: Lifting, FFT, Spectral Conv, Local Skip, IFFT, Projection
     const fftModule = within(panelA).getByTestId('blueprint-module-fft');
@@ -174,9 +181,13 @@ describe('ArchitectureDiffStudio', () => {
       'blueprint-module-spectral_conv',
     );
     const ifftModule = within(panelA).getByTestId('blueprint-module-ifft');
-    expect(fftModule).toHaveAttribute('role', 'button');
-    expect(spectralConvModule).toHaveAttribute('role', 'button');
-    expect(ifftModule).toHaveAttribute('role', 'button');
+    for (const mod of [fftModule, spectralConvModule, ifftModule]) {
+      expect(mod).toHaveAttribute('role', 'button');
+      expect(mod).toHaveAttribute('tabindex', '0');
+      const cls = mod.getAttribute('class') ?? '';
+      expect(cls).toContain('studio-svg-hit');
+      expect(cls).not.toContain('focus:outline-none');
+    }
 
     // Click Spectral Conv module -> displays mathematical explanation and KaTeX equation
     fireEvent.click(spectralConvModule);
@@ -208,8 +219,10 @@ describe('ArchitectureDiffStudio', () => {
       const panelA = screen.getByTestId('studio-panel-a');
       const svg = panelA.querySelector(`svg[data-blueprint="${tc.family}"]`);
       expect(svg, `Expected SVG blueprint for ${tc.family}`).not.toBeNull();
+      expect(svg).toHaveAttribute('role', 'group');
 
       const mod = within(panelA).getByTestId(`blueprint-module-${tc.moduleId}`);
+      expect(mod.getAttribute('class') ?? '').not.toContain('focus:outline-none');
       fireEvent.keyDown(mod, { key: ' ' });
       const inspector = within(panelA).getByTestId('non-deeponet-module-inspector');
       expect(inspector.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(1);
