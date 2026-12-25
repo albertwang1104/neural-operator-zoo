@@ -1,20 +1,31 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  BookOpen,
   CalendarRange,
+  ChevronRight,
   Clock,
+  Download,
   GitFork,
   LayoutGrid,
   RotateCcw,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { useCorpus } from '../context/CorpusContext';
 import { useTheme } from '../context/ThemeContext';
-import { KaTeXBlock } from '../components/math/KaTeXMath';
+import { KaTeXInline, MathText } from '../components/math/KaTeXMath';
 import { GenealogyDag } from '../components/genealogy/GenealogyDag';
 import { TimelineView } from '../components/genealogy/TimelineView';
 import { DirectoryGrid } from '../components/genealogy/DirectoryGrid';
 import { PaperPreviewDrawer } from '../components/genealogy/PaperPreviewDrawer';
 import { getTrackAccentColor } from '../components/genealogy/layoutDagre';
+import { GUIDED_READING_PATHS } from '../components/genealogy/guidedPaths';
+import {
+  downloadTextFile,
+  exportPapersToBibtex,
+} from '../components/matrix/exportUtils';
+import type { Paper } from '../types/corpus';
 
 export type OverviewViewMode = 'dag' | 'timeline' | 'directory';
 
@@ -37,9 +48,9 @@ const VIEW_TABS: Array<{
   label: string;
   icon: typeof GitFork;
 }> = [
-  { id: 'dag', label: '系譜圖（DAG）', icon: GitFork },
-  { id: 'timeline', label: '時間軸（Timeline）', icon: Clock },
-  { id: 'directory', label: '文獻目錄（Directory）', icon: LayoutGrid },
+  { id: 'dag', label: '系譜圖 DAG', icon: GitFork },
+  { id: 'timeline', label: '年代時間軸', icon: Clock },
+  { id: 'directory', label: '文獻目錄', icon: LayoutGrid },
 ];
 
 export function OverviewPage() {
@@ -58,9 +69,16 @@ export function OverviewPage() {
   const [hasPdeDemoOnly, setHasPdeDemoOnly] = useState(false);
   const [yearMin, setYearMin] = useState(MIN_YEAR_BOUND);
   const [yearMax, setYearMax] = useState(MAX_YEAR_BOUND);
+  const [filtersExpanded, setFiltersExpanded] = useState(true);
+  const [activePathId, setActivePathId] = useState<string | null>(null);
 
   // Slide-over drawer state
   const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
+
+  const activePath = useMemo(
+    () => GUIDED_READING_PATHS.find((path) => path.id === activePathId) ?? null,
+    [activePathId],
+  );
 
   const handleSetView = useCallback(
     (nextView: OverviewViewMode) => {
@@ -80,7 +98,35 @@ export function OverviewPage() {
     [setSearchParams],
   );
 
+  const clearManualFilters = useCallback(() => {
+    setSelectedTracks([]);
+    setPhysicsOnly(false);
+    setComplexGeoOnly(false);
+    setHasCodeOnly(false);
+    setHasPdeDemoOnly(false);
+    setYearMin(MIN_YEAR_BOUND);
+    setYearMax(MAX_YEAR_BOUND);
+  }, []);
+
+  const handleSelectGuidedPath = useCallback(
+    (pathId: string) => {
+      setActivePathId((prev) => {
+        if (prev === pathId) {
+          return null;
+        }
+        return pathId;
+      });
+      clearManualFilters();
+    },
+    [clearManualFilters],
+  );
+
+  const handleClearGuidedPath = useCallback(() => {
+    setActivePathId(null);
+  }, []);
+
   const toggleTrack = useCallback((trackId: string) => {
+    setActivePathId(null);
     setSelectedTracks((prev) =>
       prev.includes(trackId)
         ? prev.filter((id) => id !== trackId)
@@ -92,6 +138,7 @@ export function OverviewPage() {
     const parsed = Number(rawValue);
     if (Number.isNaN(parsed)) return;
     const clamped = Math.max(MIN_YEAR_BOUND, Math.min(MAX_YEAR_BOUND, parsed));
+    setActivePathId(null);
     setYearMin(clamped);
     setYearMax((prevMax) => (clamped > prevMax ? clamped : prevMax));
   }, []);
@@ -100,28 +147,26 @@ export function OverviewPage() {
     const parsed = Number(rawValue);
     if (Number.isNaN(parsed)) return;
     const clamped = Math.max(MIN_YEAR_BOUND, Math.min(MAX_YEAR_BOUND, parsed));
+    setActivePathId(null);
     setYearMax(clamped);
     setYearMin((prevMin) => (clamped < prevMin ? clamped : prevMin));
   }, []);
 
-  const hasActiveFilters =
-    selectedTracks.length > 0 ||
-    physicsOnly ||
-    complexGeoOnly ||
-    hasCodeOnly ||
-    hasPdeDemoOnly ||
-    yearMin !== MIN_YEAR_BOUND ||
-    yearMax !== MAX_YEAR_BOUND;
+  const activeFilterCount =
+    selectedTracks.length +
+    (physicsOnly ? 1 : 0) +
+    (complexGeoOnly ? 1 : 0) +
+    (hasCodeOnly ? 1 : 0) +
+    (hasPdeDemoOnly ? 1 : 0) +
+    (yearMin !== MIN_YEAR_BOUND || yearMax !== MAX_YEAR_BOUND ? 1 : 0) +
+    (activePathId ? 1 : 0);
+
+  const hasActiveFilters = activeFilterCount > 0;
 
   const resetFilters = useCallback(() => {
-    setSelectedTracks([]);
-    setPhysicsOnly(false);
-    setComplexGeoOnly(false);
-    setHasCodeOnly(false);
-    setHasPdeDemoOnly(false);
-    setYearMin(MIN_YEAR_BOUND);
-    setYearMax(MAX_YEAR_BOUND);
-  }, []);
+    clearManualFilters();
+    setActivePathId(null);
+  }, [clearManualFilters]);
 
   const trackCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -131,7 +176,18 @@ export function OverviewPage() {
     return counts;
   }, [corpus.papers]);
 
+  const activePathPapers = useMemo<Paper[]>(() => {
+    if (!activePath) return [];
+    return activePath.paperIds
+      .map((id) => paperById.get(id))
+      .filter((paper): paper is Paper => Boolean(paper));
+  }, [activePath, paperById]);
+
   const filteredPapers = useMemo(() => {
+    if (activePath) {
+      return activePathPapers;
+    }
+
     const selectedTrackSet = new Set(selectedTracks);
     return corpus.papers.filter((paper) => {
       if (selectedTrackSet.size > 0 && !selectedTrackSet.has(paper.track)) {
@@ -158,6 +214,8 @@ export function OverviewPage() {
       return true;
     });
   }, [
+    activePath,
+    activePathPapers,
     corpus.papers,
     selectedTracks,
     physicsOnly,
@@ -168,6 +226,14 @@ export function OverviewPage() {
     yearMax,
   ]);
 
+  const handleExportFilteredBibtex = useCallback(() => {
+    const bib = exportPapersToBibtex(filteredPapers);
+    const filename = activePath
+      ? `neural-operator-zoo-path-${activePath.id}.bib`
+      : 'neural-operator-zoo-corpus.bib';
+    downloadTextFile(filename, bib, 'application/x-bibtex;charset=utf-8');
+  }, [activePath, filteredPapers]);
+
   const selectedPaper = selectedPaperId
     ? (paperById.get(selectedPaperId) ?? null)
     : null;
@@ -177,214 +243,307 @@ export function OverviewPage() {
   }, []);
 
   return (
-    <section className="space-y-6">
-      {/* Compact Editorial Header */}
-      <div className="editorial-card rounded-xl p-5 sm:p-7">
-        <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <p className="font-mono text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-              Neural Operator Lineage Atlas · 1995–2026
-            </p>
-            <h1 className="font-editorial mt-1.5 text-3xl font-semibold text-ink sm:text-4xl">
-              全景演化與文獻圖譜
+    <section className="space-y-2">
+      {/* Flat Editorial Masthead & Filter Toolbar */}
+      <div className="space-y-1.5 border-b border-hairline pb-2">
+        {/* Row 1: Title + Concise Inline Equation + Segmented View Switcher + Filter Toggle + BibTeX Export */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5 gap-y-1">
+            <h1 className="font-editorial text-2xl leading-tight font-semibold tracking-tight text-ink">
+              DeepONet 與算子學習演化系譜
             </h1>
-            <p className="editorial-prose mt-2.5 text-sm text-ink-secondary sm:text-[15px]">
-              從 Chen &amp; Chen (1995) 泛函通用逼近定理到 DeepONet、物理約束、
-              基底與幾何擴展、乃至於 2024–2026 基礎算子模型，完整梳理算子學習的
-              演進脈絡與分支關聯。
-            </p>
-
-            {/* Summary counters */}
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs text-ink-secondary">
-              <span>
-                <strong className="text-ink">{corpus.papers.length}</strong>{' '}
-                篇核實文獻
-              </span>
-              <span>
-                <strong className="text-ink">{corpus.tracks.length}</strong>{' '}
-                條演化主線
-              </span>
-              <span>
-                <strong className="text-ink">{corpus.edges.length}</strong>{' '}
-                條系譜關聯
-              </span>
-            </div>
-          </div>
-
-          {/* Core DeepONet Decomposition Box */}
-          <div className="rounded-xl border border-hairline bg-subtle/60 px-4 py-3 lg:col-span-5">
-            <p className="font-mono text-[10px] font-semibold tracking-wider text-ink-muted uppercase">
-              核心 Branch–Trunk 算子分解
-            </p>
-            <KaTeXBlock
-              math="\mathcal{G}(u)(y) = \sum_{k=1}^{p} b_k(u)\,\tau_k(y) + b_0"
-              className="mt-1"
-            />
-            <p className="mt-1 text-center text-[11px] text-ink-muted">
-              Branch 編碼輸入函數 <span className="font-mono">u</span> · Trunk
-              建構目標空間基底 <span className="font-mono">τₖ(y)</span>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Multi-Facet Filter Toolbar & View Switcher */}
-      <div className="editorial-card space-y-4 rounded-xl p-4 sm:p-5">
-        {/* Top Row: View Mode Switcher + Filtered Count + Reset */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3.5">
-          <div
-            role="tablist"
-            aria-label="視圖切換"
-            className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-hairline bg-subtle/70 p-1"
-          >
-            {VIEW_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = viewMode === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => handleSetView(tab.id)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
-                    isActive
-                      ? 'bg-surface text-ink shadow-xs'
-                      : 'text-ink-secondary hover:text-ink'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-3">
             <span
-              data-testid="filtered-paper-count"
-              className="font-mono text-xs text-ink-secondary"
+              className="hidden items-center text-sm text-ink-secondary xl:inline-flex"
+              aria-label="核心 Branch-Trunk 算子分解公式"
             >
-              顯示{' '}
-              <strong className="text-ink">{filteredPapers.length}</strong> /{' '}
-              {corpus.papers.length} 篇
+              <KaTeXInline math="\mathcal{G}(u)(y) = \sum b_k(u)\,\tau_k(y) + b_0" />
             </span>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
-              >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                重設篩選
-              </button>
-            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Connected Segmented View Switcher */}
+            <div
+              role="tablist"
+              aria-label="視圖切換"
+              className="inline-flex items-center rounded-lg border border-hairline bg-subtle p-0.5"
+            >
+              {VIEW_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = viewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => handleSetView(tab.id)}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors sm:text-sm ${
+                      isActive
+                        ? 'bg-surface text-ink shadow-xs'
+                        : 'text-ink-secondary hover:text-ink'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Collapsible Filter Strip Toggle */}
+            <button
+              type="button"
+              aria-expanded={filtersExpanded}
+              onClick={() => setFiltersExpanded((prev) => !prev)}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[13px] font-medium transition-colors sm:text-sm ${
+                hasActiveFilters
+                  ? 'border-accent bg-accent/10 text-accent'
+                  : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="tabular-nums">
+                {hasActiveFilters ? `篩選 (${activeFilterCount})` : '篩選條件'}
+              </span>
+            </button>
+
+            {/* Compact Batch BibTeX Export */}
+            <button
+              type="button"
+              onClick={handleExportFilteredBibtex}
+              disabled={filteredPapers.length === 0}
+              title={`匯出目前篩選的 ${filteredPapers.length} 篇文獻 BibTeX`}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-[13px] font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>匯出 .bib</span>
+            </button>
           </div>
         </div>
 
-        {/* Row 2: Six Academic Track Color Pills */}
-        <div className="space-y-1.5">
-          <span className="font-mono text-[10px] font-semibold tracking-wider text-ink-muted uppercase">
-            演化主線（可複選）
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {corpus.tracks.map((track) => {
-              const active = selectedTracks.includes(track.id);
-              const accent = getTrackAccentColor(track, isDark);
-              const count = trackCounts.get(track.id) ?? 0;
+        {/* Row 2: Compact Single-Line Track Strip */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {corpus.tracks.map((track) => {
+            const active = selectedTracks.includes(track.id);
+            const accent = getTrackAccentColor(track, isDark);
+            const count = trackCounts.get(track.id) ?? 0;
 
-              return (
-                <button
-                  key={track.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => toggleTrack(track.id)}
-                  style={{
-                    borderColor: active ? accent : 'var(--border-hairline)',
-                    backgroundColor: active
-                      ? `${accent}20`
-                      : 'var(--bg-surface)',
-                    color: active ? accent : 'var(--ink-secondary)',
+            return (
+              <button
+                key={track.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleTrack(track.id)}
+                style={{
+                  borderColor: active ? accent : 'var(--border-hairline)',
+                  backgroundColor: active
+                    ? `${accent}1A`
+                    : 'var(--bg-surface)',
+                  color: active ? accent : 'var(--ink-secondary)',
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] leading-5 font-medium transition-colors hover:border-border-strong"
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: accent }}
+                  aria-hidden="true"
+                />
+                <span>{track.titleZh}</span>
+                <span className="text-[13px] opacity-75 tabular-nums">
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Expandable Quick Filters, Year Range, Guided Reading Paths & Filtered Count */}
+        {filtersExpanded && (
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <QuickFilterPill
+                  label="Physics-Informed"
+                  active={physicsOnly}
+                  onToggle={() => {
+                    setActivePathId(null);
+                    setPhysicsOnly((prev) => !prev);
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:border-border-strong"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: accent }}
+                />
+                <QuickFilterPill
+                  label="複雜幾何"
+                  active={complexGeoOnly}
+                  onToggle={() => {
+                    setActivePathId(null);
+                    setComplexGeoOnly((prev) => !prev);
+                  }}
+                />
+                <QuickFilterPill
+                  label="有官方 Repo"
+                  active={hasCodeOnly}
+                  onToggle={() => {
+                    setActivePathId(null);
+                    setHasCodeOnly((prev) => !prev);
+                  }}
+                />
+                <QuickFilterPill
+                  label="含 PDE 實證"
+                  active={hasPdeDemoOnly}
+                  onToggle={() => {
+                    setActivePathId(null);
+                    setHasPdeDemoOnly((prev) => !prev);
+                  }}
+                />
+
+                {/* Compact Year Range (1995-2026) */}
+                <div className="ml-1 inline-flex items-center gap-1.5 text-[13px] text-ink-secondary">
+                  <CalendarRange
+                    className="h-3.5 w-3.5 text-ink-muted"
                     aria-hidden="true"
                   />
-                  <span>{track.titleZh}</span>
-                  <span className="font-mono text-[10px] opacity-75">
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+                  <select
+                    aria-label="起始年份"
+                    value={yearMin}
+                    onChange={(e) => handleYearMinChange(e.target.value)}
+                    className="rounded-md border border-hairline bg-surface px-1.5 py-0.5 text-[13px] leading-5 text-ink tabular-nums focus:border-accent focus:outline-none"
+                  >
+                    {YEAR_OPTIONS.map((yr) => (
+                      <option key={`min-${yr}`} value={yr}>
+                        {yr}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-ink-muted">–</span>
+                  <select
+                    aria-label="結束年份"
+                    value={yearMax}
+                    onChange={(e) => handleYearMaxChange(e.target.value)}
+                    className="rounded-md border border-hairline bg-surface px-1.5 py-0.5 text-[13px] leading-5 text-ink tabular-nums focus:border-accent focus:outline-none"
+                  >
+                    {YEAR_OPTIONS.map((yr) => (
+                      <option key={`max-${yr}`} value={yr}>
+                        {yr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-        {/* Row 3: Quick Attribute Filters + Year Range */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 font-mono text-[10px] font-semibold tracking-wider text-ink-muted uppercase">
-              快速篩選
-            </span>
-            <QuickFilterPill
-              label="Physics-Informed"
-              active={physicsOnly}
-              onToggle={() => setPhysicsOnly((prev) => !prev)}
-            />
-            <QuickFilterPill
-              label="複雜幾何"
-              active={complexGeoOnly}
-              onToggle={() => setComplexGeoOnly((prev) => !prev)}
-            />
-            <QuickFilterPill
-              label="有官方 Repo"
-              active={hasCodeOnly}
-              onToggle={() => setHasCodeOnly((prev) => !prev)}
-            />
-            <QuickFilterPill
-              label="含 PDE 實證"
-              active={hasPdeDemoOnly}
-              onToggle={() => setHasPdeDemoOnly((prev) => !prev)}
-            />
-          </div>
+              <div className="flex items-center gap-2.5 text-[13px]">
+                <span
+                  data-testid="filtered-paper-count"
+                  className="text-ink-secondary tabular-nums"
+                >
+                  顯示{' '}
+                  <strong className="font-semibold text-ink">
+                    {filteredPapers.length}
+                  </strong>{' '}
+                  / {corpus.papers.length} 篇
+                </span>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border-strong bg-surface px-2 py-0.5 text-[13px] leading-5 font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    重設篩選
+                  </button>
+                )}
+              </div>
+            </div>
 
-          {/* Year Range Filter (1995-2026) */}
-          <div className="flex items-center gap-2 text-xs text-ink-secondary">
-            <CalendarRange
-              className="h-3.5 w-3.5 text-ink-muted"
-              aria-hidden="true"
-            />
-            <span className="font-mono text-[11px] text-ink-muted">年份</span>
-            <select
-              aria-label="起始年份"
-              value={yearMin}
-              onChange={(e) => handleYearMinChange(e.target.value)}
-              className="rounded-md border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink focus:border-accent focus:outline-none"
+            {/* Compact Single-Line Guided Reading Path Selector */}
+            <div
+              role="group"
+              aria-label="導覽閱讀路徑"
+              className="flex flex-wrap items-center gap-1.5 text-[13px]"
             >
-              {YEAR_OPTIONS.map((yr) => (
-                <option key={`min-${yr}`} value={yr}>
-                  {yr}
-                </option>
-              ))}
-            </select>
-            <span className="text-ink-muted">–</span>
-            <select
-              aria-label="結束年份"
-              value={yearMax}
-              onChange={(e) => handleYearMaxChange(e.target.value)}
-              className="rounded-md border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink focus:border-accent focus:outline-none"
-            >
-              {YEAR_OPTIONS.map((yr) => (
-                <option key={`max-${yr}`} value={yr}>
-                  {yr}
-                </option>
-              ))}
-            </select>
+              <span className="inline-flex items-center gap-1 font-medium text-ink-muted">
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                導覽閱讀路徑：
+              </span>
+              {GUIDED_READING_PATHS.map((path) => {
+                const isActive = activePathId === path.id;
+                return (
+                  <button
+                    key={path.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    aria-label={path.ariaLabel}
+                    title={path.descriptionZh}
+                    onClick={() => handleSelectGuidedPath(path.id)}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-0.5 text-[13px] leading-5 font-medium tabular-nums transition-colors ${
+                      isActive
+                        ? 'border-accent bg-accent/12 text-accent'
+                        : 'border-hairline bg-subtle/60 text-ink-secondary hover:border-border-strong hover:text-ink'
+                    }`}
+                  >
+                    <span aria-hidden="true">
+                      <MathText text={path.labelZh} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* Active Guided Reading Trail (Single-Line Ordered Clickable Sequence) */}
+        {activePath && activePathPapers.length > 0 && (
+          <div
+            data-testid="guided-reading-trail"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-subtle/70 px-3 py-1.5 text-[13px]"
+          >
+            <div className="flex min-w-0 flex-wrap items-center gap-1">
+              <span className="mr-1 font-semibold text-accent">
+                <MathText text={activePath.labelZh} />：
+              </span>
+              {activePathPapers.map((paper, idx) => (
+                <span key={paper.id} className="inline-flex items-center gap-1">
+                  {idx > 0 && (
+                    <ChevronRight
+                      className="h-3 w-3 shrink-0 text-ink-muted"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPaperId(paper.id)}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-0.5 text-[13px] font-medium tabular-nums transition-colors ${
+                      selectedPaperId === paper.id
+                        ? 'border-accent bg-accent/12 text-accent'
+                        : 'border-hairline bg-surface text-ink hover:border-accent/60 hover:text-accent'
+                    }`}
+                  >
+                    <span className="text-ink-muted">{idx + 1}.</span>
+                    <span>{paper.shortName}</span>
+                    <span className="text-ink-muted">({paper.year})</span>
+                  </button>
+                </span>
+              ))}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleExportFilteredBibtex}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle"
+              >
+                <Download className="h-3 w-3" aria-hidden="true" />
+                匯出本路徑 .bib
+              </button>
+              <button
+                type="button"
+                onClick={handleClearGuidedPath}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[13px] font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+                清除路徑
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Main View Canvas */}
@@ -440,7 +599,7 @@ function QuickFilterPill({
       type="button"
       aria-pressed={active}
       onClick={onToggle}
-      className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+      className={`cursor-pointer rounded-md border px-2.5 py-0.5 text-[13px] font-medium transition-colors ${
         active
           ? 'border-accent bg-accent/12 text-accent'
           : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'

@@ -11,9 +11,9 @@
 
 | 層級 | 頁面路由 | 核心能力 |
 | --- | --- | --- |
-| **Macro（宏觀譜系）** | `#/` Overview & `#/paper/:id` | **37 篇已查證論文**、**50 條演化有向邊**、**6 大主題軌道（Tracks）**。支援 Dagre 有向無環圖（DAG）演化圖譜、時間軸（Timeline）與卡片目錄（Directory）切換；點擊節點可開啟側欄快速預覽（Slide-Over Drawer）或進入完整論文精讀頁（含 KaTeX 公式推導、上下游脈絡、一鍵 BibTeX 複製與內嵌 PDE 預覽）。支援 `Cmd/Ctrl + K` 全域檢索。 |
+| **Macro（宏觀譜系）** | `#/` Overview & `#/paper/:id` | **47 篇已查證論文**（涵蓋 1995–2026 前沿基礎模型與 KAN／共形 UQ／RK4 時間積分變體）、**70 條演化有向邊**、**6 大主題軌道（Tracks）**。支援 Dagre 有向無環圖（DAG）演化圖譜、時間軸（Timeline）與卡片目錄（Directory）切換；提供 **3 條導覽閱讀路徑（Guided Reading Paths）** 與篩選集合一鍵 **批次匯出 `.bib`**；點擊節點可開啟側欄快速預覽（Slide-Over Drawer）或進入完整論文精讀頁（含 KaTeX 公式推導、上下游脈絡、一鍵 BibTeX 複製與內嵌 PDE 預覽）。支援 `Cmd/Ctrl + K` 全域檢索。 |
 | **Meso（中觀架構）** | `#/studio` Studio A | **6 區塊 Vanilla DeepONet 差異引擎（Diff Engine）**：針對 `input`、`branch`、`trunk`、`fusion`、`loss`、`geometry` 六大模組以視覺化高亮與公式對照呈現每篇變體論文的具體改動；支援 **雙論文並排比較（Compare Mode）**。非 DeepONet 論文自動切換至 **5 套專屬互動架構藍圖**（`fno`、`gno`、`cno`、`transformer`、`foundation`）並提供對照 DeepONet 的結構權衡表。內建 **Branch–Trunk 基底合成互動實驗室**（即時調整基底秩 $p$ 與係數 $b_k(u)$ 觀察 $\sum_{k=1}^{p} b_k(u)\tau_k(y)$ 的函數重建）。 |
-| **Micro（微觀數值）** | `#/studio` Studio B & `#/matrix` Matrix | **4 組可重現 CPU PDE 基準實驗**：涵蓋 1D 反導數（正交基底與兩階段 QR）、1D 線性遷移波（Kolmogorov $n$-width 瓶頸與 Shift-DeepONet）、1D 黏性 Burgers 方程（少資料下 `torch.autograd` 物理殘差 vs. 1D FNO 時空切片）與 2D Darcy 流（4 面板熱圖、同步十字準線與 Top-8 空間基底模態）。**Matrix 比較矩陣**支援多維度篩選排序、釘選 2 篇一鍵跳轉 Compare Mode，以及 Markdown / CSV 匯出。 |
+| **Micro（微觀數值）** | `#/studio` Studio B & `#/matrix` Matrix | **4 組可重現 CPU PDE 基準實驗**：涵蓋 1D 反導數（正交基底與兩階段 QR）、1D 線性遷移波（Kolmogorov $n$-width 瓶頸與 Shift-DeepONet）、1D 黏性 Burgers 方程（少資料下 `torch.autograd` 物理殘差 vs. 1D FNO 時空切片）與 2D Darcy 流（4 面板熱圖、同步十字準線與 **2D Rank-$p$ 空間模態即時截斷重建**）；並提供 **相對 $L^2$ 誤差衰減曲線** 與 **參數量–精度 Pareto 前緣散點圖**。**Matrix 比較矩陣**內建 **4 題選型決策精靈（Decision Wizard）**（輸出 Top 3 推薦與一鍵雙論文 Diff Studio 對比）、多維度篩選排序、釘選最多 4 篇並排比較，以及一鍵 **CSV / Markdown / 批次 `.bib`（含釘選 `.bib`）** 匯出。 |
 
 ---
 
@@ -25,7 +25,7 @@
 # 1. 安裝前端相依套件
 npm ci
 
-# 2. 編譯並驗證 37 篇論文與 50 條譜系邊（輸出 src/generated/corpus.json）
+# 2. 編譯並驗證 47 篇論文與 70 條譜系邊（輸出 src/generated/corpus.json）
 npm run build:corpus
 
 # 3. 啟動本地開發伺服器（Vite）
@@ -170,8 +170,8 @@ neural-operator-zoo/
 ├── .github/workflows/deploy.yml   # GitHub Actions CI 驗證與 Pages 自動部署
 ├── data/
 │   ├── tracks.yaml                # 6 大研究軌道定義與色票
-│   ├── edges.yaml                 # 50 條文獻演化有向邊
-│   └── papers/*.yaml              # 37 篇已查證論文深度分析檔
+│   ├── edges.yaml                 # 70 條文獻演化有向邊
+│   └── papers/*.yaml              # 47 篇已查證論文深度分析檔
 ├── scripts/
 │   ├── build-corpus.ts            # YAML -> src/generated/corpus.json 編譯與驗證器
 │   └── import_bibtex.py           # Zotero BibTeX 匯入與 arXiv/OpenAlex 補全 CLI

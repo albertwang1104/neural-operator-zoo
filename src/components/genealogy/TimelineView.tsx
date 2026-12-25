@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Code2, FlaskConical, GitBranch, RotateCcw } from 'lucide-react';
+import { GitBranch, RotateCcw } from 'lucide-react';
 import { useCorpus } from '../../context/CorpusContext';
 import { useTheme } from '../../context/ThemeContext';
 import { MathText } from '../math/KaTeXMath';
@@ -77,7 +77,7 @@ export function TimelineView({
 
   if (papers.length === 0) {
     return (
-      <div className="editorial-card flex flex-col items-center justify-center rounded-xl px-6 py-16 text-center">
+      <div className="flex flex-col items-center justify-center rounded-xl border border-hairline bg-subtle/40 px-6 py-16 text-center">
         <p className="font-editorial text-lg font-medium text-ink">
           沒有符合目前篩選條件的文獻
         </p>
@@ -88,7 +88,7 @@ export function TimelineView({
           <button
             type="button"
             onClick={onResetFilters}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-subtle"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             重設篩選
@@ -129,11 +129,11 @@ export function TimelineView({
                 >
                   {era.title}
                 </h2>
-                <p className="mt-0.5 text-xs text-ink-secondary sm:text-sm">
+                <p className="mt-0.5 text-sm text-ink-secondary">
                   {era.subtitle}
                 </p>
               </div>
-              <span className="rounded-full border border-hairline bg-subtle px-2.5 py-0.5 font-mono text-xs text-ink-secondary">
+              <span className="text-[13px] font-medium text-ink-secondary tabular-nums">
                 {items.length} 篇
               </span>
             </div>
@@ -147,6 +147,23 @@ export function TimelineView({
                 const inCount = incomingEdges.get(paper.id)?.length ?? 0;
                 const outCount = outgoingEdges.get(paper.id)?.length ?? 0;
 
+                const metaSegments: string[] = [
+                  String(paper.year),
+                  paper.venue,
+                ];
+                if (paper.matrixAttributes.physicsInformed) {
+                  metaSegments.push('Physics-Informed');
+                }
+                if (paper.matrixAttributes.complexGeometry === 'Native') {
+                  metaSegments.push('複雜幾何');
+                }
+                if (paper.pdeDemoIds.length > 0) {
+                  metaSegments.push('含 PDE 實證');
+                }
+                if (paper.links.code) {
+                  metaSegments.push('Repo');
+                }
+
                 return (
                   <button
                     key={paper.id}
@@ -159,34 +176,31 @@ export function TimelineView({
                         ? accentColor
                         : 'var(--border-hairline)',
                       boxShadow: isSelected
-                        ? `0 0 0 1.5px ${accentColor}, var(--shadow-card)`
+                        ? `0 0 0 1.5px ${accentColor}`
                         : undefined,
                     }}
-                    className="editorial-card group relative flex w-full cursor-pointer overflow-hidden rounded-xl text-left transition-all hover:-translate-y-0.5 hover:border-border-strong"
+                    className="group relative flex w-full cursor-pointer overflow-hidden rounded-xl border bg-surface text-left transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong"
                   >
                     <div
-                      className="w-1.5 shrink-0"
+                      className="w-1 shrink-0"
                       style={{ backgroundColor: accentColor }}
                       aria-hidden="true"
                     />
                     <div className="flex min-w-0 flex-1 flex-col p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-semibold text-ink-secondary">
-                            {paper.year}
-                          </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                        <span
+                          className="inline-flex items-center gap-1.5 font-medium"
+                          style={{ color: accentColor }}
+                        >
                           <span
-                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
-                            style={{
-                              backgroundColor: `${accentColor}18`,
-                              color: accentColor,
-                            }}
-                          >
-                            {track?.titleZh ?? paper.track}
-                          </span>
-                        </div>
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted">
-                          <GitBranch className="h-3 w-3" aria-hidden="true" />
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: accentColor }}
+                            aria-hidden="true"
+                          />
+                          {track?.titleZh ?? paper.track}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-ink-muted tabular-nums">
+                          <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
                           ↑{inCount} · ↓{outCount}
                         </span>
                       </div>
@@ -194,47 +208,19 @@ export function TimelineView({
                       <h3 className="font-editorial mt-2 text-base font-semibold text-ink group-hover:text-accent">
                         {paper.shortName}
                       </h3>
-                      <p className="mt-0.5 line-clamp-1 text-xs text-ink-muted">
+                      <p className="mt-0.5 line-clamp-1 text-[13px] text-ink-muted">
                         {paper.authors.slice(0, 3).join(', ')}
-                        {paper.authors.length > 3 ? ' et al.' : ''} ·{' '}
-                        {paper.venue}
+                        {paper.authors.length > 3 ? ' et al.' : ''}
                       </p>
 
-                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
+                      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-secondary">
                         <MathText text={paper.summary} />
                       </p>
 
-                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                        {paper.matrixAttributes.physicsInformed && (
-                          <span className="rounded border border-hairline bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary">
-                            Physics-Informed
-                          </span>
-                        )}
-                        {paper.matrixAttributes.complexGeometry ===
-                          'Native' && (
-                          <span className="rounded border border-hairline bg-subtle px-1.5 py-0.5 text-[10px] text-ink-secondary">
-                            複雜幾何
-                          </span>
-                        )}
-                        {paper.pdeDemoIds.length > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded border border-hairline bg-subtle px-1.5 py-0.5 text-[10px] text-accent">
-                            <FlaskConical
-                              className="h-2.5 w-2.5"
-                              aria-hidden="true"
-                            />
-                            PDE 實證
-                          </span>
-                        )}
-                        {paper.links.code && (
-                          <span className="inline-flex items-center gap-1 rounded border border-hairline bg-subtle px-1.5 py-0.5 text-[10px] text-ink-secondary">
-                            <Code2
-                              className="h-2.5 w-2.5"
-                              aria-hidden="true"
-                            />
-                            Repo
-                          </span>
-                        )}
-                      </div>
+                      {/* Quiet typographic metadata row */}
+                      <p className="mt-3 text-[13px] leading-snug text-ink-muted tabular-nums">
+                        {metaSegments.join(' · ')}
+                      </p>
                     </div>
                   </button>
                 );

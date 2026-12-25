@@ -7,12 +7,15 @@ import {
   type DeepONetBlockId,
   type Paper,
 } from '../../types/corpus';
+import { SVG_TEXT_HALO_PROPS, renderSvgMathSpans } from './svgMathText';
 
 export interface VanillaDeepONetBlueprintProps {
   paper: Paper;
   trackColor: string;
   selectedBlock: DeepONetBlockId | null;
   onSelectBlock: (blockId: DeepONetBlockId) => void;
+  hoveredBlock?: DeepONetBlockId | null;
+  onHoverBlock?: (blockId: DeepONetBlockId | null) => void;
   compact?: boolean;
 }
 
@@ -39,7 +42,7 @@ export const DEEPONET_BASELINE_BLOCKS: Record<
       '基準保留（未改動）：於固定感測點 $\\{x_1, \\dots, x_m\\}$ 離散採樣輸入函數 $u$，形成有限維向量 $\\mathbf{u} \\in \\mathbb{R}^m$ 送入 Branch 網路。',
     baselineEquation:
       '\\mathbf{u} = \\big[u(x_1),\\, u(x_2),\\, \\dots,\\, u(x_m)\\big]^\\top \\in \\mathbb{R}^m',
-    box: { x: 24, y: 40, w: 176, h: 86 },
+    box: { x: 24, y: 46, w: 176, h: 86 },
   },
   branch: {
     id: 'branch',
@@ -50,7 +53,7 @@ export const DEEPONET_BASELINE_BLOCKS: Record<
       '基準保留（未改動）：以標準前饋網路（MLP/CNN）將感測向量 $\\mathbf{u}$ 編碼為 $p$ 維基底展開係數 $\\mathbf{b}(u) \\in \\mathbb{R}^p$。',
     baselineEquation:
       '\\mathbf{b}(u) = \\big[b_1(u),\\, \\dots,\\, b_p(u)\\big]^\\top = \\operatorname{Branch}_\\theta(\\mathbf{u})',
-    box: { x: 256, y: 40, w: 186, h: 86 },
+    box: { x: 256, y: 46, w: 186, h: 86 },
   },
   geometry: {
     id: 'geometry',
@@ -60,7 +63,7 @@ export const DEEPONET_BASELINE_BLOCKS: Record<
     baselineRole:
       '基準保留（未改動）：直接以歐氏空間單點查詢座標 $y \\in \\Omega \\subset \\mathbb{R}^d$ 作為輸入，未引入額外幾何編碼、符號距離場（SDF）或流形微分算子。',
     baselineEquation: 'y \\in \\Omega \\subset \\mathbb{R}^d',
-    box: { x: 24, y: 162, w: 176, h: 86 },
+    box: { x: 24, y: 172, w: 176, h: 86 },
   },
   trunk: {
     id: 'trunk',
@@ -71,7 +74,7 @@ export const DEEPONET_BASELINE_BLOCKS: Record<
       '基準保留（未改動）：以全連接 MLP 接收查詢座標 $y$ 並輸出 $p$ 個可學習連續空間基底函數 $\\boldsymbol{\\tau}(y) \\in \\mathbb{R}^p$。',
     baselineEquation:
       '\\boldsymbol{\\tau}(y) = \\big[\\tau_1(y),\\, \\dots,\\, \\tau_p(y)\\big]^\\top = \\operatorname{Trunk}_\\theta(y)',
-    box: { x: 256, y: 162, w: 186, h: 86 },
+    box: { x: 256, y: 172, w: 186, h: 86 },
   },
   fusion: {
     id: 'fusion',
@@ -82,18 +85,18 @@ export const DEEPONET_BASELINE_BLOCKS: Record<
       '基準保留（未改動）：於末層對 Branch 係數與 Trunk 基底執行靜態線性內積並加上常數偏置 $b_0$，將算子輸出展開於 $p$ 維線性子空間。',
     baselineEquation:
       '\\mathcal{G}_\\theta(u)(y) = \\sum_{k=1}^{p} b_k(u)\\,\\tau_k(y) + b_0',
-    box: { x: 500, y: 100, w: 158, h: 92 },
+    box: { x: 500, y: 108, w: 158, h: 92 },
   },
   loss: {
     id: 'loss',
     shortLabel: 'Loss / Objective',
     zhLabel: '損失函數 / 物理約束',
-    subLabel: 'L_data(G_θ(u)(y), G(u)(y))',
+    subLabel: 'ℒ_{data}(G_{θ}(u)(y), G(u)(y))',
     baselineRole:
       '基準保留（未改動）：純資料驅動的均方誤差（MSE）監督損失，於成對觀測三元組 $(u^{(i)}, y_j, G(u^{(i)})(y_j))$ 上最小化預測殘差。',
     baselineEquation:
       '\\mathcal{L}_{\\text{data}}(\\theta) = \\frac{1}{NQ}\\sum_{i=1}^{N}\\sum_{j=1}^{Q}\\left|\\mathcal{G}_\\theta(u^{(i)})(y_j) - \\mathcal{G}(u^{(i)})(y_j)\\right|^2',
-    box: { x: 256, y: 286, w: 402, h: 74 },
+    box: { x: 256, y: 298, w: 402, h: 76 },
   },
 };
 
@@ -138,6 +141,8 @@ export function VanillaDeepONetBlueprint({
   trackColor,
   selectedBlock,
   onSelectBlock,
+  hoveredBlock = null,
+  onHoverBlock,
   compact = false,
 }: VanillaDeepONetBlueprintProps) {
   const rawUid = useId();
@@ -190,19 +195,19 @@ export function VanillaDeepONetBlueprint({
   return (
     <div className="space-y-3">
       {/* Legend & Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-ink-secondary uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />
             DeepONet 6-Block Blueprint
           </span>
           {architectureDiff.isBaselineOrTheory ? (
-            <span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
-              基準架構 / 理論框架
+            <span className="text-[13px] font-medium text-ink-muted">
+              · 基準架構 / 理論框架
             </span>
           ) : (
             <span
-              className="rounded-full px-2 py-0.5 font-mono text-[11px] font-medium"
+              className="rounded-full px-2 py-0.5 text-[13px] font-medium tabular-nums"
               style={{
                 backgroundColor: `${trackColor}1a`,
                 color: trackColor,
@@ -215,7 +220,7 @@ export function VanillaDeepONetBlueprint({
         </div>
 
         <div
-          className="flex flex-wrap items-center gap-2.5 text-[11px] text-ink-muted"
+          className="flex flex-wrap items-center gap-2.5 text-[13px] text-ink-muted"
           aria-label="變更類型圖例"
         >
           <span className="inline-flex items-center gap-1">
@@ -242,11 +247,14 @@ export function VanillaDeepONetBlueprint({
         </div>
       </div>
 
-      {/* Interactive Distill-style 6-Block SVG */}
-      <div className="overflow-hidden rounded-xl border border-hairline bg-subtle/60 p-2 sm:p-3">
+      {/* Interactive Distill-style 6-Block SVG (horizontally scrollable on 390px mobile) */}
+      <div
+        data-testid="blueprint-scroll-container"
+        className="overflow-x-auto rounded-xl border border-hairline bg-subtle/60 p-2 sm:p-3"
+      >
         <svg
-          viewBox="0 0 820 384"
-          className="h-auto w-full select-none"
+          viewBox="0 0 820 398"
+          className="h-auto w-full min-w-[640px] select-none"
           role="group"
           aria-label={`${paper.shortName} DeepONet 6-block architecture diff schematic`}
           data-blueprint="deeponet"
@@ -295,7 +303,7 @@ export function VanillaDeepONetBlueprint({
             x="4"
             y="4"
             width="812"
-            height="376"
+            height="390"
             rx="12"
             fill="var(--bg-canvas)"
             stroke="var(--border-hairline)"
@@ -305,7 +313,7 @@ export function VanillaDeepONetBlueprint({
             x="4"
             y="4"
             width="812"
-            height="376"
+            height="390"
             rx="12"
             fill={`url(#${dotGridId})`}
           />
@@ -318,16 +326,18 @@ export function VanillaDeepONetBlueprint({
             fontSize="10.5"
             fontFamily="var(--font-mono)"
             letterSpacing="0.06em"
+            {...SVG_TEXT_HALO_PROPS}
           >
             INPUT FUNCTION PATHWAY (BRANCH)
           </text>
           <text
             x="28"
-            y="148"
+            y="154"
             fill="var(--ink-muted)"
             fontSize="10.5"
             fontFamily="var(--font-mono)"
             letterSpacing="0.06em"
+            {...SVG_TEXT_HALO_PROPS}
           >
             QUERY COORDINATE &amp; DOMAIN PATHWAY (TRUNK)
           </text>
@@ -335,7 +345,7 @@ export function VanillaDeepONetBlueprint({
           {/* Signal Flow Connectors */}
           {/* 1. input -> branch */}
           <path
-            d="M 200 83 L 248 83"
+            d="M 200 89 L 248 89"
             fill="none"
             stroke={inputToBranchActive ? trackColor : 'var(--border-strong)'}
             strokeWidth={inputToBranchActive ? 2 : 1.5}
@@ -343,7 +353,7 @@ export function VanillaDeepONetBlueprint({
           />
           {inputToBranchActive && (
             <path
-              d="M 200 83 L 248 83"
+              d="M 200 89 L 248 89"
               fill="none"
               stroke={trackColor}
               strokeWidth="2.4"
@@ -353,7 +363,7 @@ export function VanillaDeepONetBlueprint({
 
           {/* 2. geometry -> trunk */}
           <path
-            d="M 200 205 L 248 205"
+            d="M 200 215 L 248 215"
             fill="none"
             stroke={geomToTrunkActive ? trackColor : 'var(--border-strong)'}
             strokeWidth={geomToTrunkActive ? 2 : 1.5}
@@ -361,7 +371,7 @@ export function VanillaDeepONetBlueprint({
           />
           {geomToTrunkActive && (
             <path
-              d="M 200 205 L 248 205"
+              d="M 200 215 L 248 215"
               fill="none"
               stroke={trackColor}
               strokeWidth="2.4"
@@ -371,7 +381,7 @@ export function VanillaDeepONetBlueprint({
 
           {/* 3. branch -> fusion */}
           <path
-            d="M 442 83 C 474 83, 472 132, 493 132"
+            d="M 442 89 C 474 89, 472 140, 493 140"
             fill="none"
             stroke={branchToFusionActive ? trackColor : 'var(--border-strong)'}
             strokeWidth={branchToFusionActive ? 2 : 1.5}
@@ -379,7 +389,7 @@ export function VanillaDeepONetBlueprint({
           />
           {branchToFusionActive && (
             <path
-              d="M 442 83 C 474 83, 472 132, 493 132"
+              d="M 442 89 C 474 89, 472 140, 493 140"
               fill="none"
               stroke={trackColor}
               strokeWidth="2.4"
@@ -389,7 +399,7 @@ export function VanillaDeepONetBlueprint({
 
           {/* 4. trunk -> fusion */}
           <path
-            d="M 442 205 C 474 205, 472 160, 493 160"
+            d="M 442 215 C 474 215, 472 168, 493 168"
             fill="none"
             stroke={trunkToFusionActive ? trackColor : 'var(--border-strong)'}
             strokeWidth={trunkToFusionActive ? 2 : 1.5}
@@ -397,7 +407,7 @@ export function VanillaDeepONetBlueprint({
           />
           {trunkToFusionActive && (
             <path
-              d="M 442 205 C 474 205, 472 160, 493 160"
+              d="M 442 215 C 474 215, 472 168, 493 168"
               fill="none"
               stroke={trackColor}
               strokeWidth="2.4"
@@ -407,7 +417,7 @@ export function VanillaDeepONetBlueprint({
 
           {/* 5. fusion -> output */}
           <path
-            d="M 658 146 L 693 146"
+            d="M 658 154 L 693 154"
             fill="none"
             stroke={fusionToOutputActive ? trackColor : 'var(--border-strong)'}
             strokeWidth={fusionToOutputActive ? 2 : 1.5}
@@ -415,7 +425,7 @@ export function VanillaDeepONetBlueprint({
           />
           {fusionToOutputActive && (
             <path
-              d="M 658 146 L 693 146"
+              d="M 658 154 L 693 154"
               fill="none"
               stroke={trackColor}
               strokeWidth="2.4"
@@ -425,7 +435,7 @@ export function VanillaDeepONetBlueprint({
 
           {/* 6. Output -> Loss residual evaluation feedback */}
           <path
-            d="M 748 182 L 748 323 L 666 323"
+            d="M 748 190 L 748 336 L 666 336"
             fill="none"
             stroke={lossActive ? trackColor : 'var(--border-strong)'}
             strokeWidth={lossActive ? 2 : 1.4}
@@ -434,7 +444,7 @@ export function VanillaDeepONetBlueprint({
           />
           {lossActive && (
             <path
-              d="M 748 182 L 748 323 L 666 323"
+              d="M 748 190 L 748 336 L 666 336"
               fill="none"
               stroke={trackColor}
               strokeWidth="2.4"
@@ -444,7 +454,7 @@ export function VanillaDeepONetBlueprint({
 
           {/* 7. Autograd / gradient feedback from Loss to Trunk */}
           <path
-            d="M 349 286 L 349 256"
+            d="M 349 298 L 349 266"
             fill="none"
             stroke={lossActive ? trackColor : 'var(--border-strong)'}
             strokeWidth={lossActive ? 1.8 : 1.25}
@@ -453,19 +463,21 @@ export function VanillaDeepONetBlueprint({
           />
           <text
             x="358"
-            y="274"
+            y="283"
             fill={lossActive ? trackColor : 'var(--ink-muted)'}
-            fontSize="10"
+            fontSize="10.5"
             fontFamily="var(--font-mono)"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
           >
-            ∇θ / ∂y autograd
+            {renderSvgMathSpans('∇_{θ} / ∂y autograd')}
           </text>
 
           {/* Terminal Output Node G_θ(u)(y) */}
           <g aria-label="Operator Output G(u)(y)">
             <rect
               x="700"
-              y="110"
+              y="118"
               width="96"
               height="72"
               rx="10"
@@ -476,7 +488,7 @@ export function VanillaDeepONetBlueprint({
             />
             <text
               x="748"
-              y="134"
+              y="142"
               textAnchor="middle"
               fill="var(--ink-muted)"
               fontSize="10"
@@ -486,18 +498,18 @@ export function VanillaDeepONetBlueprint({
             </text>
             <text
               x="748"
-              y="156"
+              y="164"
               textAnchor="middle"
               fill="var(--ink-primary)"
               fontSize="13.5"
               fontWeight="600"
               fontFamily="var(--font-serif)"
             >
-              Gθ(u)(y)
+              {renderSvgMathSpans('G_{θ}(u)(y)')}
             </text>
             <text
               x="748"
-              y="172"
+              y="180"
               textAnchor="middle"
               fill="var(--ink-secondary)"
               fontSize="10"
@@ -514,9 +526,11 @@ export function VanillaDeepONetBlueprint({
             const changeType = getChangeType(blockId);
             const badge = changeType ? CHANGE_BADGE_STYLE[changeType] : null;
             const isSelected = activeBlockId === blockId;
+            const isHovered = hoveredBlock === blockId;
+            const isHighlighted = isSelected || isHovered;
             const strokeColor = modified
               ? trackColor
-              : isSelected
+              : isHighlighted
                 ? 'var(--accent-primary)'
                 : 'var(--border-strong)';
 
@@ -526,19 +540,22 @@ export function VanillaDeepONetBlueprint({
                 role="button"
                 tabIndex={0}
                 aria-pressed={isSelected}
-                aria-label={`${info.zhLabel} (${info.shortLabel}) — ${
+                aria-label={`${info.zhLabel} (${info.shortLabel})：${
                   badge ? `${badge.zh} (${badge.en})` : '基準保留'
                 }`}
                 data-testid={`deeponet-block-${blockId}`}
                 data-block-id={blockId}
                 data-modified={modified ? 'true' : 'false'}
+                data-highlighted={isHighlighted ? 'true' : 'false'}
                 data-change-type={changeType ?? 'unchanged'}
                 onClick={() => onSelectBlock(blockId)}
+                onMouseEnter={() => onHoverBlock?.(blockId)}
+                onMouseLeave={() => onHoverBlock?.(null)}
                 onKeyDown={(e) => handleKeyDown(e, blockId)}
                 className="studio-svg-hit"
               >
-                {/* Selection halo */}
-                {isSelected && (
+                {/* Selection / bidirectional hover halo */}
+                {isHighlighted && (
                   <rect
                     x={x - 4}
                     y={y - 4}
@@ -547,8 +564,9 @@ export function VanillaDeepONetBlueprint({
                     rx="13"
                     fill="none"
                     stroke={modified ? trackColor : 'var(--accent-primary)'}
-                    strokeWidth="2"
-                    strokeOpacity="0.55"
+                    strokeWidth={isSelected ? '2.2' : '1.8'}
+                    strokeDasharray={isSelected ? undefined : '4 3'}
+                    strokeOpacity={isSelected ? '0.62' : '0.72'}
                   />
                 )}
 
@@ -561,19 +579,19 @@ export function VanillaDeepONetBlueprint({
                   rx="10"
                   fill="var(--bg-surface)"
                   stroke={strokeColor}
-                  strokeWidth={modified ? (isSelected ? 2.4 : 2) : 1.35}
+                  strokeWidth={modified ? (isHighlighted ? 2.4 : 2) : isHighlighted ? 1.8 : 1.35}
                 />
 
-                {/* Accent tint overlay for modified blocks */}
-                {modified && (
+                {/* Accent tint overlay for modified or hovered blocks */}
+                {(modified || isHovered) && (
                   <rect
                     x={x + 1}
                     y={y + 1}
                     width={w - 2}
                     height={h - 2}
                     rx="9"
-                    fill={trackColor}
-                    fillOpacity={isSelected ? 0.14 : 0.08}
+                    fill={modified ? trackColor : 'var(--accent-primary)'}
+                    fillOpacity={isHighlighted ? 0.14 : 0.08}
                   />
                 )}
 
@@ -589,20 +607,22 @@ export function VanillaDeepONetBlueprint({
                   />
                 )}
 
-                {/* Diff badge pill (top-right) */}
+                {/* Diff badge pill floated cleanly above top-right corner for generous breathing room */}
                 {badge && (
                   <g>
                     <rect
                       x={x + w - 68}
-                      y={y + 8}
-                      width="60"
-                      height="18"
-                      rx="9"
+                      y={y - 10}
+                      width="62"
+                      height="19"
+                      rx="9.5"
                       fill={badge.svgFill}
+                      stroke="var(--bg-canvas)"
+                      strokeWidth="2.2"
                     />
                     <text
-                      x={x + w - 38}
-                      y={y + 20.5}
+                      x={x + w - 37}
+                      y={y + 2.8}
                       textAnchor="middle"
                       fill={badge.svgText}
                       fontSize="9.5"
@@ -614,10 +634,10 @@ export function VanillaDeepONetBlueprint({
                   </g>
                 )}
 
-                {/* Block Title (EN + ZH) */}
+                {/* Block Title (EN + ZH) with clean top clearance */}
                 <text
                   x={x + 14}
-                  y={y + 24}
+                  y={y + 25}
                   fill="var(--ink-muted)"
                   fontSize="10"
                   fontWeight="600"
@@ -627,7 +647,7 @@ export function VanillaDeepONetBlueprint({
                 </text>
                 <text
                   x={x + 14}
-                  y={y + 46}
+                  y={y + 47}
                   fill="var(--ink-primary)"
                   fontSize="13.5"
                   fontWeight="600"
@@ -636,12 +656,12 @@ export function VanillaDeepONetBlueprint({
                 </text>
                 <text
                   x={x + 14}
-                  y={y + h - 14}
+                  y={y + h - 13}
                   fill={modified ? trackColor : 'var(--ink-secondary)'}
                   fontSize="11"
                   fontFamily="var(--font-mono)"
                 >
-                  {info.subLabel}
+                  {renderSvgMathSpans(info.subLabel)}
                 </text>
               </g>
             );
@@ -660,16 +680,21 @@ export function VanillaDeepONetBlueprint({
           const modified = isBlockModified(blockId);
           const changeType = getChangeType(blockId);
           const isSelected = activeBlockId === blockId;
+          const isHovered = hoveredBlock === blockId;
           return (
             <button
               key={blockId}
               type="button"
               onClick={() => onSelectBlock(blockId)}
+              onMouseEnter={() => onHoverBlock?.(blockId)}
+              onMouseLeave={() => onHoverBlock?.(null)}
               aria-pressed={isSelected}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[13px] transition-colors ${
                 isSelected
-                  ? 'border-accent bg-accent text-white dark:text-slate-950 font-medium'
-                  : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
+                  ? 'border-accent bg-accent font-medium text-white dark:text-slate-950'
+                  : isHovered
+                    ? 'border-accent bg-subtle text-ink'
+                    : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
               }`}
             >
               {changeType && (
@@ -685,7 +710,7 @@ export function VanillaDeepONetBlueprint({
               )}
               <span>{info.zhLabel}</span>
               {modified && changeType && (
-                <span className="font-mono text-[10px] opacity-85">
+                <span className="text-xs opacity-85">
                   {CHANGE_BADGE_STYLE[changeType].en}
                 </span>
               )}
@@ -697,18 +722,18 @@ export function VanillaDeepONetBlueprint({
       {/* Selected Block Annotation Inspector */}
       <div
         data-testid="deeponet-block-inspector"
-        className={`rounded-xl border border-hairline bg-surface ${
+        className={`rounded-lg bg-subtle/60 ${
           compact ? 'p-3.5' : 'p-4 sm:p-5'
         }`}
         style={
           activeChangeType
-            ? { borderLeftWidth: '4px', borderLeftColor: trackColor }
+            ? { borderLeftWidth: '3px', borderLeftColor: trackColor }
             : undefined
         }
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            <span className="text-[13px] font-medium text-ink-muted">
               {activeBaseline.shortLabel}
             </span>
             <span className="text-sm font-semibold text-ink">
@@ -718,15 +743,15 @@ export function VanillaDeepONetBlueprint({
 
           {activeChangeType ? (
             <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${CHANGE_BADGE_STYLE[activeChangeType].pillClass}`}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[13px] font-medium ${CHANGE_BADGE_STYLE[activeChangeType].pillClass}`}
             >
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               {CHANGE_BADGE_STYLE[activeChangeType].zh} ·{' '}
               {CHANGE_BADGE_STYLE[activeChangeType].en}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-subtle px-2.5 py-0.5 font-mono text-[11px] text-ink-secondary">
-              <Info className="h-3 w-3" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-[13px] text-ink-secondary">
+              <Info className="h-3.5 w-3.5" aria-hidden="true" />
               基準保留 · Unchanged
             </span>
           )}
@@ -734,7 +759,7 @@ export function VanillaDeepONetBlueprint({
 
         {activeAnnotation ? (
           <div className="mt-2.5 space-y-1.5">
-            <h4 className="text-sm font-semibold text-ink">
+            <h4 className="text-base font-semibold text-ink">
               <MathText text={activeAnnotation.title} />
             </h4>
             <p className="text-sm leading-relaxed text-ink-secondary">
@@ -746,7 +771,7 @@ export function VanillaDeepONetBlueprint({
             <p className="text-sm leading-relaxed text-ink-secondary">
               <MathText text={activeBaseline.baselineRole} />
             </p>
-            <div className="rounded-lg border border-hairline bg-subtle/60 px-3 py-1.5">
+            <div className="rounded-lg bg-surface px-3 py-1.5">
               <KaTeXBlock math={activeBaseline.baselineEquation} />
             </div>
           </div>

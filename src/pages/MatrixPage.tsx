@@ -7,6 +7,7 @@ import {
   Check,
   Columns3,
   Copy,
+  Download,
   FileSpreadsheet,
   FileText,
   Layers,
@@ -22,9 +23,11 @@ import { searchPapers } from '../components/layout/CommandSearchModal';
 import { KaTeXBlock, MathText } from '../components/math/KaTeXMath';
 import {
   downloadTextFile,
+  exportPapersToBibtex,
   exportPapersToCsv,
   exportPapersToMarkdown,
 } from '../components/matrix/exportUtils';
+import { DecisionWizardPanel } from '../components/matrix/DecisionWizardPanel';
 import type { Paper, Track } from '../types/corpus';
 
 const MAX_PINNED_PAPERS = 4;
@@ -200,11 +203,11 @@ async function copyTextWithFallback(text: string): Promise<boolean> {
 
 function BoolBadge({ value }: { value: boolean }) {
   return value ? (
-    <span className="inline-flex items-center rounded-full border border-emerald-600/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+    <span className="inline-flex items-center rounded-full border border-emerald-600/30 bg-emerald-500/10 px-2 py-0.5 text-[13px] font-medium text-emerald-700 dark:text-emerald-300">
       Yes
     </span>
   ) : (
-    <span className="font-mono text-xs text-ink-muted">—</span>
+    <span className="text-[13px] text-ink-muted">–</span>
   );
 }
 
@@ -306,7 +309,6 @@ export function MatrixPage() {
       if (prev.key === colId) {
         return { key: prev.key, dir: prev.dir === 'asc' ? 'desc' : 'asc' };
       }
-      // Default boolean / ranked columns to descending (best / Yes first), text/method to asc
       const defaultDesc =
         colId === 'physicsInformed' ||
         colId === 'multiInput' ||
@@ -397,6 +399,12 @@ export function MatrixPage() {
     [hiddenColumns],
   );
 
+  const methodColumn = MATRIX_COLUMNS[0];
+  const scrollableColumns = useMemo(
+    () => visibleColumns.filter((col) => col.id !== 'method'),
+    [visibleColumns],
+  );
+
   const pinnedPapers = useMemo(
     () =>
       pinnedIds
@@ -423,6 +431,24 @@ export function MatrixPage() {
     );
   }, [filteredAndSortedPapers, trackById]);
 
+  const handleExportBibtex = useCallback(() => {
+    const bib = exportPapersToBibtex(filteredAndSortedPapers);
+    downloadTextFile(
+      'neural-operator-zoo-filtered.bib',
+      bib,
+      'application/x-bibtex;charset=utf-8',
+    );
+  }, [filteredAndSortedPapers]);
+
+  const handleExportPinnedBibtex = useCallback(() => {
+    const bib = exportPapersToBibtex(pinnedPapers);
+    downloadTextFile(
+      'neural-operator-zoo-pinned.bib',
+      bib,
+      'application/x-bibtex;charset=utf-8',
+    );
+  }, [pinnedPapers]);
+
   const handleCopyMarkdown = useCallback(async () => {
     const md = exportPapersToMarkdown(filteredAndSortedPapers, trackById);
     const ok = await copyTextWithFallback(md);
@@ -436,46 +462,69 @@ export function MatrixPage() {
     }, 2500);
   }, [filteredAndSortedPapers, trackById]);
 
+  const isMethodSorted = sort.key === 'method';
+  const methodAriaSort = isMethodSorted
+    ? sort.dir === 'asc'
+      ? 'ascending'
+      : 'descending'
+    : 'none';
+
   return (
-    <div className="space-y-6">
-      {/* Page Header & Export Toolbar */}
-      <section className="editorial-card rounded-xl p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+    <div className="space-y-4">
+      {/* Compact Flat Header & Export Toolbar */}
+      <div className="border-b border-hairline pb-4">
+        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-end">
           <div>
-            <p className="font-mono text-xs tracking-wider text-ink-muted uppercase">
-              Comparative Matrix · 10 Structured Attributes
-            </p>
-            <h1 className="font-editorial mt-1.5 text-3xl font-semibold text-ink">
+            <h1 className="font-editorial text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
               橫向比較矩陣
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-secondary tabular-nums">
               跨六大研究主線對照 {corpus.papers.length}{' '}
-              篇算子學習文獻的輸入表示、離散無關性、複雜幾何能力、物理約束與計算複雜度；支援多維排序、釘選最多{' '}
-              {MAX_PINNED_PAPERS} 篇並排比較，以及一鍵匯出 CSV / Markdown 表格。
+              篇算子學習文獻的輸入表示、離散無關性、複雜幾何能力、物理約束與計算複雜度；支援多維排序、選型決策精靈、釘選最多{' '}
+              {MAX_PINNED_PAPERS} 篇並排比較，以及一鍵匯出 CSV / Markdown /
+              BibTeX。
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
+              onClick={handleExportBibtex}
+              disabled={filteredAndSortedPapers.length === 0}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
+              <Download
+                className="h-3.5 w-3.5 text-ink-secondary"
+                aria-hidden="true"
+              />
+              匯出 BibTeX (.bib)
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
+            >
+              <FileSpreadsheet
+                className="h-3.5 w-3.5 text-ink-secondary"
+                aria-hidden="true"
+              />
               匯出 CSV
             </button>
             <button
               type="button"
               onClick={handleExportMarkdown}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
             >
-              <FileText className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
+              <FileText
+                className="h-3.5 w-3.5 text-ink-secondary"
+                aria-hidden="true"
+              />
               匯出 Markdown
             </button>
             <button
               type="button"
               onClick={handleCopyMarkdown}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
             >
               {copyStatus === 'copied' ? (
                 <>
@@ -495,19 +544,29 @@ export function MatrixPage() {
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
+                  <Copy
+                    className="h-3.5 w-3.5 text-ink-secondary"
+                    aria-hidden="true"
+                  />
                   <span>複製 Markdown</span>
                 </>
               )}
             </button>
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* Filter & Column Visibility Controls */}
+      {/* Collapsible 4-Question Decision Wizard */}
+      <DecisionWizardPanel
+        papers={corpus.papers}
+        trackById={trackById}
+        isDark={isDark}
+      />
+
+      {/* Hairline-Separated Filter & Column Visibility Bar */}
       <section
         aria-label="矩陣篩選工具列"
-        className="editorial-card space-y-4 rounded-xl p-4 sm:p-5"
+        className="space-y-3 border-b border-hairline pb-4"
       >
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           {/* Search Input */}
@@ -523,13 +582,13 @@ export function MatrixPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜尋方法名、作者、PDE 或關鍵詞（如 Darcy、POD、FNO）..."
-              className="w-full rounded-lg border border-hairline bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+              className="w-full rounded-lg border border-hairline bg-surface py-1.5 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />
           </div>
 
           {/* Right Controls: Column Toggle, Count & Reset */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-ink-secondary">
+            <span className="text-[13px] text-ink-secondary tabular-nums">
               顯示 {filteredAndSortedPapers.length} / {corpus.papers.length} 篇
             </span>
 
@@ -537,9 +596,9 @@ export function MatrixPage() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-subtle/70 px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-subtle/70 px-2.5 py-1.5 text-[13px] font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
               >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 重設篩選
               </button>
             )}
@@ -549,9 +608,12 @@ export function MatrixPage() {
                 type="button"
                 onClick={() => setColumnMenuOpen((prev) => !prev)}
                 aria-expanded={columnMenuOpen}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink tabular-nums transition-colors hover:border-border-strong hover:bg-subtle/70"
               >
-                <Columns3 className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
+                <Columns3
+                  className="h-3.5 w-3.5 text-ink-secondary"
+                  aria-hidden="true"
+                />
                 顯示欄位 ({visibleColumns.length}/{MATRIX_COLUMNS.length})
               </button>
 
@@ -562,25 +624,25 @@ export function MatrixPage() {
                   className="editorial-card absolute right-0 z-30 mt-2 w-56 rounded-xl p-3"
                 >
                   <div className="mb-2 flex items-center justify-between border-b border-hairline pb-1.5">
-                    <span className="text-xs font-semibold text-ink">
+                    <span className="text-[13px] font-semibold text-ink">
                       選擇顯示欄位
                     </span>
                     <button
                       type="button"
                       onClick={() => setHiddenColumns(new Set())}
-                      className="text-[11px] text-accent hover:underline"
+                      className="text-[13px] text-accent hover:underline"
                     >
                       全選
                     </button>
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     {MATRIX_COLUMNS.filter((col) => !col.alwaysVisible).map(
                       (col) => {
                         const visible = !hiddenColumns.has(col.id);
                         return (
                           <label
                             key={col.id}
-                            className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs text-ink hover:bg-subtle/60"
+                            className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-[13px] text-ink hover:bg-subtle/60"
                           >
                             <input
                               type="checkbox"
@@ -602,8 +664,8 @@ export function MatrixPage() {
 
         {/* Multi-Track Filter Pills */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted">
-            <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+          <span className="mr-1 inline-flex items-center gap-1 text-[13px] font-medium text-ink-muted">
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             主線：
           </span>
           {corpus.tracks.map((track) => {
@@ -615,9 +677,9 @@ export function MatrixPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleTrack(track.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-medium transition-colors ${
                   active
-                    ? 'shadow-xs'
+                    ? ''
                     : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
                 }`}
                 style={
@@ -631,7 +693,7 @@ export function MatrixPage() {
                 }
               >
                 <span
-                  className="h-1.5 w-1.5 rounded-full"
+                  className="h-2 w-2 rounded-full"
                   style={{ backgroundColor: color }}
                   aria-hidden="true"
                 />
@@ -642,15 +704,15 @@ export function MatrixPage() {
         </div>
 
         {/* Boolean Attribute Quick Filters */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
-          <span className="text-[11px] font-medium text-ink-muted">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[13px] font-medium text-ink-muted">
             屬性篩選：
           </span>
           <button
             type="button"
             aria-pressed={filterPhysicsInformed}
             onClick={() => setFilterPhysicsInformed((prev) => !prev)}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-lg border px-2.5 py-0.5 text-[13px] font-medium transition-colors ${
               filterPhysicsInformed
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
@@ -662,7 +724,7 @@ export function MatrixPage() {
             type="button"
             aria-pressed={filterMultiInput}
             onClick={() => setFilterMultiInput((prev) => !prev)}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-lg border px-2.5 py-0.5 text-[13px] font-medium transition-colors ${
               filterMultiInput
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
@@ -674,7 +736,7 @@ export function MatrixPage() {
             type="button"
             aria-pressed={filterUqSupport}
             onClick={() => setFilterUqSupport((prev) => !prev)}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-lg border px-2.5 py-0.5 text-[13px] font-medium transition-colors ${
               filterUqSupport
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
@@ -686,7 +748,7 @@ export function MatrixPage() {
             type="button"
             aria-pressed={filterNativeGeometry}
             onClick={() => setFilterNativeGeometry((prev) => !prev)}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-lg border px-2.5 py-0.5 text-[13px] font-medium transition-colors ${
               filterNativeGeometry
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
@@ -697,14 +759,43 @@ export function MatrixPage() {
         </div>
       </section>
 
-      {/* Main Academic Comparison Table */}
-      <section className="editorial-card overflow-hidden rounded-xl">
+      {/* Full-Bleed Academic Booktabs Matrix with Sticky First Column & Mobile Right-Edge Fade */}
+      <section className="relative">
         <div className="overflow-x-auto">
-          <table className="booktabs-table text-xs sm:text-sm">
+          <table className="booktabs-table text-[13px] sm:text-sm">
             <thead>
-              <tr className="bg-subtle/40 text-xs font-semibold text-ink-secondary">
-                <th className="w-16 text-center">對比</th>
-                {visibleColumns.map((col) => {
+              <tr className="bg-subtle/40 text-[13px] font-semibold text-ink-secondary">
+                {/* Sticky Left First Column: Method & Year */}
+                <th
+                  aria-sort={methodAriaSort}
+                  className="sticky left-0 z-20 min-w-[11rem] border-r border-hairline bg-surface whitespace-nowrap"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort(methodColumn.id)}
+                    className={`inline-flex items-center gap-1 font-semibold transition-colors hover:text-ink ${
+                      isMethodSorted ? 'text-accent' : 'text-ink-secondary'
+                    }`}
+                  >
+                    <span>{methodColumn.label}</span>
+                    {isMethodSorted ? (
+                      sort.dir === 'asc' ? (
+                        <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      )
+                    ) : (
+                      <ArrowUpDown
+                        className="h-3 w-3 opacity-50"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                </th>
+
+                <th className="w-16 text-center whitespace-nowrap">對比</th>
+
+                {scrollableColumns.map((col) => {
                   const isSorted = sort.key === col.id;
                   const ariaSort = isSorted
                     ? sort.dir === 'asc'
@@ -712,7 +803,11 @@ export function MatrixPage() {
                       : 'descending'
                     : 'none';
                   return (
-                    <th key={col.id} aria-sort={ariaSort} className="whitespace-nowrap">
+                    <th
+                      key={col.id}
+                      aria-sort={ariaSort}
+                      className="whitespace-nowrap"
+                    >
                       <button
                         type="button"
                         onClick={() => handleSort(col.id)}
@@ -723,9 +818,15 @@ export function MatrixPage() {
                         <span>{col.label}</span>
                         {isSorted ? (
                           sort.dir === 'asc' ? (
-                            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                            <ArrowUp
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
                           ) : (
-                            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            <ArrowDown
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
                           )
                         ) : (
                           <ArrowUpDown
@@ -765,6 +866,25 @@ export function MatrixPage() {
                         isPinned ? 'bg-accent/6' : ''
                       }`}
                     >
+                      {/* 1. Sticky Left First Column: Method & Year */}
+                      <td
+                        className="sticky left-0 z-10 min-w-[11rem] border-r border-hairline bg-surface"
+                        data-paper-year={paper.year}
+                      >
+                        <Link
+                          to={`/paper/${paper.id}`}
+                          className="font-editorial text-sm font-semibold text-ink no-underline hover:text-accent hover:underline"
+                        >
+                          {paper.shortName}
+                        </Link>
+                        {' '}
+                        <div className="mt-0.5 text-[13px] text-ink-muted tabular-nums">
+                          <span>{paper.year}</span>
+                          {' · '}
+                          <span className="truncate">{paper.venue}</span>
+                        </div>
+                      </td>
+
                       {/* Pin Action Cell */}
                       <td className="text-center">
                         <button
@@ -796,35 +916,15 @@ export function MatrixPage() {
                         </button>
                       </td>
 
-                      {/* 1. Method & Year */}
-                      <td className="min-w-[11rem]" data-paper-year={paper.year}>
-                        <Link
-                          to={`/paper/${paper.id}`}
-                          className="font-editorial text-sm font-semibold text-ink no-underline hover:text-accent hover:underline"
-                        >
-                          {paper.shortName}
-                        </Link>
-                        {' '}
-                        <div className="mt-0.5 font-mono text-[11px] text-ink-muted">
-                          <span>{paper.year}</span>
-                          {' · '}
-                          <span className="truncate">{paper.venue}</span>
-                        </div>
-                      </td>
-
                       {/* 2. Track */}
                       {!hiddenColumns.has('track') && (
                         <td className="min-w-[8.5rem]">
                           <span
-                            className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium"
-                            style={{
-                              borderColor: `${trackColor}44`,
-                              backgroundColor: `${trackColor}14`,
-                              color: trackColor,
-                            }}
+                            className="inline-flex items-center gap-1.5 text-[13px] font-medium"
+                            style={{ color: trackColor }}
                           >
                             <span
-                              className="h-1.5 w-1.5 shrink-0 rounded-full"
+                              className="h-2 w-2 shrink-0 rounded-full"
                               style={{ backgroundColor: trackColor }}
                               aria-hidden="true"
                             />
@@ -835,21 +935,21 @@ export function MatrixPage() {
 
                       {/* 3. Input Representation */}
                       {!hiddenColumns.has('inputRepresentation') && (
-                        <td className="min-w-[11rem] max-w-[15rem] break-words text-xs leading-relaxed text-ink">
+                        <td className="min-w-[11rem] max-w-[15rem] break-words text-[13px] leading-relaxed text-ink">
                           {attrs.inputRepresentation}
                         </td>
                       )}
 
                       {/* 4. Discretization Invariance */}
                       {!hiddenColumns.has('discretizationInvariant') && (
-                        <td className="whitespace-nowrap font-mono text-xs text-ink">
+                        <td className="whitespace-nowrap text-[13px] text-ink tabular-nums">
                           {attrs.discretizationInvariant}
                         </td>
                       )}
 
                       {/* 5. Complex Geometry */}
                       {!hiddenColumns.has('complexGeometry') && (
-                        <td className="whitespace-nowrap font-mono text-xs text-ink">
+                        <td className="whitespace-nowrap text-[13px] text-ink tabular-nums">
                           {attrs.complexGeometry}
                         </td>
                       )}
@@ -877,33 +977,24 @@ export function MatrixPage() {
 
                       {/* 9. Data Requirement */}
                       {!hiddenColumns.has('dataRequirement') && (
-                        <td className="min-w-[7.5rem] font-mono text-xs text-ink-secondary">
+                        <td className="min-w-[7.5rem] text-[13px] text-ink-secondary tabular-nums">
                           {attrs.dataRequirement}
                         </td>
                       )}
 
                       {/* 10. Complexity / Primary PDEs */}
                       {!hiddenColumns.has('complexityPdes') && (
-                        <td className="min-w-[13rem] max-w-[18rem] break-words text-xs">
-                          <p className="font-mono text-[11px] text-ink">
+                        <td className="min-w-[13rem] max-w-[18rem] break-words text-[13px]">
+                          <p className="font-medium text-ink tabular-nums">
                             {attrs.complexity}
                           </p>
                           {attrs.primaryPdes.length > 0 && (
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              {attrs.primaryPdes.slice(0, 4).map((pde) => (
-                                <span
-                                  key={pde}
-                                  className="rounded border border-hairline bg-subtle/60 px-1.5 py-0.2 text-[10px] text-ink-secondary"
-                                >
-                                  {pde}
-                                </span>
-                              ))}
-                              {attrs.primaryPdes.length > 4 && (
-                                <span className="font-mono text-[10px] text-ink-muted">
-                                  +{attrs.primaryPdes.length - 4}
-                                </span>
-                              )}
-                            </div>
+                            <p className="mt-1 text-[13px] text-ink-muted">
+                              {attrs.primaryPdes.slice(0, 4).join(' · ')}
+                              {attrs.primaryPdes.length > 4
+                                ? ` · +${attrs.primaryPdes.length - 4}`
+                                : ''}
+                            </p>
                           )}
                         </td>
                       )}
@@ -914,6 +1005,13 @@ export function MatrixPage() {
             </tbody>
           </table>
         </div>
+
+        {/* Subtle right-edge horizontal scroll fade hint on mobile */}
+        <div
+          aria-hidden="true"
+          data-testid="matrix-scroll-fade"
+          className="pointer-events-none absolute top-0 right-0 bottom-0 w-8 bg-gradient-to-l from-canvas to-transparent md:hidden"
+        />
       </section>
 
       {/* Sticky Pin-to-Compare Bar */}
@@ -929,7 +1027,7 @@ export function MatrixPage() {
         >
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-accent">
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent tabular-nums">
                 <Pin className="h-3.5 w-3.5" aria-hidden="true" />
                 已釘選 {pinnedPapers.length} / {MAX_PINNED_PAPERS} 篇
               </span>
@@ -938,7 +1036,7 @@ export function MatrixPage() {
                 {pinnedPapers.map((paper) => (
                   <span
                     key={paper.id}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-2.5 py-1 text-[13px] font-medium text-ink tabular-nums"
                   >
                     <span>
                       {paper.shortName} ({paper.year})
@@ -960,7 +1058,7 @@ export function MatrixPage() {
               {pinnedPapers.length === 2 && (
                 <Link
                   to={`/studio?tab=diff&paper=${pinnedPapers[0].id}&compare=${pinnedPapers[1].id}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover dark:text-slate-950"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-[13px] font-medium text-white no-underline transition-colors hover:bg-accent-hover dark:text-slate-950"
                 >
                   <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                   在 Diff Studio 並排對比
@@ -969,11 +1067,26 @@ export function MatrixPage() {
 
               <button
                 type="button"
+                onClick={handleExportPinnedBibtex}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
+              >
+                <Download
+                  className="h-3.5 w-3.5 text-ink-secondary"
+                  aria-hidden="true"
+                />
+                匯出釘選 .bib
+              </button>
+
+              <button
+                type="button"
                 disabled={pinnedPapers.length < 2}
                 onClick={() => setCompareModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Columns3 className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
+                <Columns3
+                  className="h-3.5 w-3.5 text-ink-secondary"
+                  aria-hidden="true"
+                />
                 展開並排對照
               </button>
 
@@ -983,7 +1096,7 @@ export function MatrixPage() {
                   setPinnedIds([]);
                   setCompareModalOpen(false);
                 }}
-                className="rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                className="cursor-pointer rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-[13px] text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
               >
                 清空釘選
               </button>
@@ -1007,20 +1120,20 @@ export function MatrixPage() {
             style={{ boxShadow: 'var(--shadow-modal)' }}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-6 py-4">
-              <div>
-                <p className="font-mono text-[11px] text-ink-muted uppercase">
-                  Side-by-Side Comparison · {pinnedPapers.length} Papers
-                </p>
+              <div className="flex items-baseline gap-2.5">
                 <h2 className="font-editorial text-xl font-semibold text-ink">
                   釘選文獻並排對照
                 </h2>
+                <span className="text-[13px] text-ink-muted tabular-nums">
+                  {pinnedPapers.length} 篇
+                </span>
               </div>
 
               <div className="flex items-center gap-2">
                 {pinnedPapers.length === 2 && (
                   <Link
                     to={`/studio?tab=diff&paper=${pinnedPapers[0].id}&compare=${pinnedPapers[1].id}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover dark:text-slate-950"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white no-underline transition-colors hover:bg-accent-hover dark:text-slate-950"
                   >
                     <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                     在 Diff Studio 並排對比
@@ -1038,7 +1151,7 @@ export function MatrixPage() {
             </div>
 
             <div className="max-h-[calc(88vh-5rem)] overflow-auto p-6">
-              <table className="booktabs-table text-xs">
+              <table className="booktabs-table text-[13px]">
                 <thead>
                   <tr>
                     <th className="w-36 font-semibold text-ink-muted">
@@ -1051,11 +1164,11 @@ export function MatrixPage() {
                         <th key={paper.id} className="min-w-[14rem]">
                           <Link
                             to={`/paper/${paper.id}`}
-                            className="font-editorial text-base font-semibold text-ink no-underline hover:text-accent hover:underline"
+                            className="font-editorial text-base font-semibold text-ink tabular-nums no-underline hover:text-accent hover:underline"
                           >
                             {paper.shortName} ({paper.year})
                           </Link>
-                          <div className="mt-1 flex items-center gap-1.5 text-[11px] font-normal text-ink-secondary">
+                          <div className="mt-1 flex items-center gap-1.5 text-[13px] font-normal text-ink-secondary">
                             <span
                               className="h-2 w-2 rounded-full"
                               style={{ backgroundColor: color }}
@@ -1072,7 +1185,7 @@ export function MatrixPage() {
                   <tr>
                     <td className="font-medium text-ink-secondary">發表出處</td>
                     {pinnedPapers.map((p) => (
-                      <td key={p.id} className="font-mono text-ink">
+                      <td key={p.id} className="text-ink tabular-nums">
                         {p.venue} ({p.year})
                       </td>
                     ))}
@@ -1098,7 +1211,7 @@ export function MatrixPage() {
                       解析度無關性
                     </td>
                     {pinnedPapers.map((p) => (
-                      <td key={p.id} className="font-mono text-ink">
+                      <td key={p.id} className="text-ink tabular-nums">
                         {p.matrixAttributes.discretizationInvariant}
                       </td>
                     ))}
@@ -1106,7 +1219,7 @@ export function MatrixPage() {
                   <tr>
                     <td className="font-medium text-ink-secondary">複雜幾何</td>
                     {pinnedPapers.map((p) => (
-                      <td key={p.id} className="font-mono text-ink">
+                      <td key={p.id} className="text-ink tabular-nums">
                         {p.matrixAttributes.complexGeometry}
                       </td>
                     ))}
@@ -1116,10 +1229,14 @@ export function MatrixPage() {
                       物理約束 / 多輸入 / UQ
                     </td>
                     {pinnedPapers.map((p) => (
-                      <td key={p.id} className="font-mono text-ink">
+                      <td key={p.id} className="text-ink tabular-nums">
                         {[
-                          p.matrixAttributes.physicsInformed ? 'PI: Yes' : 'PI: No',
-                          p.matrixAttributes.multiInput ? 'Multi: Yes' : 'Multi: No',
+                          p.matrixAttributes.physicsInformed
+                            ? 'PI: Yes'
+                            : 'PI: No',
+                          p.matrixAttributes.multiInput
+                            ? 'Multi: Yes'
+                            : 'Multi: No',
                           p.matrixAttributes.uqSupport ? 'UQ: Yes' : 'UQ: No',
                         ].join(' · ')}
                       </td>
@@ -1128,7 +1245,7 @@ export function MatrixPage() {
                   <tr>
                     <td className="font-medium text-ink-secondary">資料需求</td>
                     {pinnedPapers.map((p) => (
-                      <td key={p.id} className="font-mono text-ink">
+                      <td key={p.id} className="text-ink tabular-nums">
                         {p.matrixAttributes.dataRequirement}
                       </td>
                     ))}
@@ -1136,7 +1253,10 @@ export function MatrixPage() {
                   <tr>
                     <td className="font-medium text-ink-secondary">複雜度</td>
                     {pinnedPapers.map((p) => (
-                      <td key={p.id} className="break-words font-mono text-ink">
+                      <td
+                        key={p.id}
+                        className="break-words text-ink tabular-nums"
+                      >
                         {p.matrixAttributes.complexity}
                       </td>
                     ))}

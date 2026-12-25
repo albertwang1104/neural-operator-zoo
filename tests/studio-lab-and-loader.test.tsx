@@ -337,7 +337,8 @@ describe('PdeBenchmarkExplorer', () => {
     const darcyView = screen.getByTestId('pde-view-2d');
     expect(darcyView).toBeInTheDocument();
 
-    const plotAreas = within(darcyView).getAllByTestId('canvas2d-plot-area');
+    const darcyMainGrid = within(darcyView).getByTestId('darcy-main-grid');
+    const plotAreas = within(darcyMainGrid).getAllByTestId('canvas2d-plot-area');
     expect(plotAreas).toHaveLength(4);
 
     // Mock bounding rect and hover panel 0 -> synchronized crosshairs appear on all 4 panels
@@ -354,7 +355,7 @@ describe('PdeBenchmarkExplorer', () => {
     });
     fireEvent.mouseMove(plotAreas[0], { clientX: 80, clientY: 80 });
     expect(
-      within(darcyView).getAllByTestId('canvas2d-crosshair-v'),
+      within(darcyMainGrid).getAllByTestId('canvas2d-crosshair-v'),
     ).toHaveLength(4);
 
     // Expand Top-8 2D Spatial Basis Modes Gallery
@@ -406,6 +407,9 @@ describe('PdeBenchmarkExplorer', () => {
         screen.getByRole('tab', { name: /使用者自訂算子.*本地預覽|本地預覽.*使用者自訂算子/i }),
       ).toBeInTheDocument();
     });
+
+    // Local preview dataset also displays the Relative L² Error horizontal comparison bar
+    expect(screen.getByTestId('rel-l2-bar-comparison')).toBeInTheDocument();
 
     // Remove ephemeral local preview tab
     fireEvent.click(
@@ -460,14 +464,16 @@ describe('PdeBenchmarkExplorer', () => {
     await waitFor(() => {
       const darcyView = screen.getByTestId('pde-view-2d');
       expect(darcyView).toBeInTheDocument();
+      const mainGrid = within(darcyView).getByTestId('darcy-main-grid');
       expect(
-        within(darcyView).getAllByTestId('canvas2d-plot-area'),
+        within(mainGrid).getAllByTestId('canvas2d-plot-area'),
       ).toHaveLength(4);
-      const fnoBtn = within(darcyView).getByRole('button', {
+      const modelSelector = within(darcyView).getByTestId('darcy-model-selector');
+      const fnoBtn = within(modelSelector).getByRole('button', {
         name: /^2D FNO/i,
       });
       expect(fnoBtn).toHaveAttribute('aria-pressed', 'true');
-      const podBtn = within(darcyView).getByRole('button', {
+      const podBtn = within(modelSelector).getByRole('button', {
         name: /POD-DeepONet/i,
       });
       expect(podBtn).toBeDisabled();
@@ -622,5 +628,265 @@ describe('StudioPage & PaperDetailPage integration', () => {
         within(pdeSlot).getByTestId('pde-view-1d-spacetime'),
       ).toBeInTheDocument();
     });
+  });
+
+  it('renders zero visible ASCII subscripts (u_t, u_xx, Ĝ_p, φ_1) or raw RdBu_r slug across BranchTrunkLab and PdeBenchmarkExplorer', async () => {
+    const { container } = render(
+      <StrictMode>
+        <ThemeProvider>
+          <CorpusProvider initialCorpus={corpus}>
+            <MemoryRouter initialEntries={['/studio?tab=lab']}>
+              <BranchTrunkLab
+                initialProblemId="antiderivative_1d"
+                initialDatasets={{
+                  antiderivative_1d: antiderivFixture,
+                  advection_1d: advectionFixture,
+                }}
+              />
+              <PdeBenchmarkExplorer
+                preloadedManifest={manifestFixture}
+                preloadedDatasets={allPreloadedDatasets}
+                initialProblemId="darcy_2d"
+              />
+            </MemoryRouter>
+          </CorpusProvider>
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    // Expand Top-8 2D modes gallery so mode titles are mounted
+    fireEvent.click(screen.getByTestId('toggle-modes-gallery'));
+
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/\bu_t\b|\bu_xx\b|\bRdBu_r\b|Ĝ_p|φ_1|τ_1|b_1/);
+    expect(text).toContain('Mode φ₁(x, y)');
+  });
+});
+
+describe('Wave 3 Subtractive Scientific Visuals & Relative L2 Showcase', () => {
+  it('renders the Cross-PDE Relative L2 booktabs summary table with % + scientific notation + reduction multipliers and switches tabs on row click', () => {
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <CorpusProvider initialCorpus={corpus}>
+            <MemoryRouter initialEntries={['/studio?tab=lab']}>
+              <PdeBenchmarkExplorer
+                preloadedManifest={manifestFixture}
+                preloadedDatasets={allPreloadedDatasets}
+                initialProblemId="antiderivative_1d"
+              />
+            </MemoryRouter>
+          </CorpusProvider>
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    const table = screen.getByTestId('rel-l2-summary-table');
+    expect(table).toBeInTheDocument();
+
+    // Displays all 4 implemented PDE benchmarks
+    expect(table).toHaveTextContent('1D Antiderivative');
+    expect(table).toHaveTextContent('1D Linear Advection');
+    expect(table).toHaveTextContent('1D Viscous Burgers');
+    expect(table).toHaveTextContent('2D Darcy Flow');
+
+    // Displays both percentage and scientific notation plus exact multipliers vs Vanilla
+    const qrRow = within(table).getByTestId(
+      'summary-row-antiderivative_1d-two_step_qr_deeponet',
+    );
+    expect(qrRow).toHaveTextContent('2.00%');
+    expect(qrRow).toHaveTextContent('2.00e-2');
+    expect(qrRow).toHaveTextContent('8.6×');
+
+    const burgersFnoRow = within(table).getByTestId(
+      'summary-row-burgers_1d-fno_1d',
+    );
+    expect(burgersFnoRow).toHaveTextContent('1.27%');
+    expect(burgersFnoRow).toHaveTextContent('1.27e-2');
+    expect(burgersFnoRow).toHaveTextContent('43.1×');
+
+    const darcyFnoRow = within(table).getByTestId(
+      'summary-row-darcy_2d-fno_2d',
+    );
+    expect(darcyFnoRow).toHaveTextContent('2.31%');
+    expect(darcyFnoRow).toHaveTextContent('2.31e-2');
+    expect(darcyFnoRow).toHaveTextContent('6.3×');
+
+    // Clicking a Darcy row switches the active tab to 2D Darcy
+    fireEvent.click(darcyFnoRow);
+    expect(screen.getByTestId('pde-view-2d')).toBeInTheDocument();
+
+    // Per-tab Relative L² horizontal bar comparison displays Sample vs Mean sorted lowest error first
+    const barComp = screen.getByTestId('rel-l2-bar-comparison');
+    const barRows = within(barComp).getAllByTestId(/^rel-l2-row-/);
+    expect(barRows).toHaveLength(3);
+    expect(barComp).toHaveTextContent(/Sample Rel L²|當前樣本/);
+    expect(barComp).toHaveTextContent(/Mean Rel L²|測試集平均/);
+  });
+
+  it('renders Visual A (Log/Linear convergence toggle + cumulative energy spectrum) and Visual B (zero-centered bidirectional b_k + marginal Delta Rel L2) in BranchTrunkLab', () => {
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <BranchTrunkLab
+            initialProblemId="antiderivative_1d"
+            initialDatasets={{
+              antiderivative_1d: antiderivFixture,
+              advection_1d: advectionFixture,
+            }}
+          />
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    // Visual A: defaults to Log scale and toggles cleanly to Linear
+    const scaleToggle = screen.getByTestId('convergence-scale-toggle');
+    const logBtn = within(scaleToggle).getByRole('button', { name: 'Log' });
+    const linearBtn = within(scaleToggle).getByRole('button', {
+      name: 'Linear',
+    });
+    expect(logBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(linearBtn).toHaveAttribute('aria-pressed', 'false');
+
+    const convPanel = screen.getByTestId('convergence-plot-panel');
+    expect(convPanel.textContent).toContain('[log]');
+    expect(
+      within(convPanel).getByTestId('plot1d-direct-labels'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(linearBtn);
+    expect(linearBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(convPanel.textContent).not.toContain('[log]');
+
+    // Synchronized Cumulative Mode Energy small-multiple with direct labels
+    const energyPanel = screen.getByTestId('cumulative-energy-plot');
+    expect(energyPanel).toBeInTheDocument();
+    expect(energyPanel).toHaveTextContent(/累積模態能量譜/);
+    expect(
+      within(energyPanel).getByTestId('plot1d-direct-labels'),
+    ).toBeInTheDocument();
+
+    // Redundant numeric aside table is removed
+    expect(
+      screen.queryByText(/當前樣本 Rank p = .* 跨模型對比/),
+    ).not.toBeInTheDocument();
+
+    // Visual B: Zero-centered bidirectional b_k(u) bars + marginal ΔRel L² badges
+    const weightChart = screen.getByTestId('bidirectional-weight-chart');
+    expect(
+      within(weightChart).getByTestId('zero-axis-hairline'),
+    ).toBeInTheDocument();
+    // Vanilla MLP has both positive & negative coefficients AND both improving & worsening marginal deltas
+    expect(
+      weightChart.querySelectorAll('[data-coeff-sign="positive"]').length,
+    ).toBeGreaterThan(0);
+    expect(
+      weightChart.querySelectorAll('[data-coeff-sign="negative"]').length,
+    ).toBeGreaterThan(0);
+    expect(
+      weightChart.querySelectorAll('[data-delta-sign="improve"]').length,
+    ).toBeGreaterThan(0);
+    expect(
+      weightChart.querySelectorAll('[data-delta-sign="worsen"]').length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('renders Visual C (2D Darcy Rank-p dynamic reconstruction slider + Log Rel L2 curve) and updates live Rel L2 smoothly', () => {
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <CorpusProvider initialCorpus={corpus}>
+            <MemoryRouter initialEntries={['/studio?tab=lab']}>
+              <PdeBenchmarkExplorer
+                preloadedManifest={manifestFixture}
+                preloadedDatasets={allPreloadedDatasets}
+                initialProblemId="darcy_2d"
+              />
+            </MemoryRouter>
+          </CorpusProvider>
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    const rankPanel = screen.getByTestId('darcy-rank-panel');
+    expect(rankPanel).toBeInTheDocument();
+
+    // POD-DeepONet selected by default
+    const podToggle = within(rankPanel).getByTestId(
+      'darcy-rank-model-pod_deeponet',
+    );
+    const vanillaToggle = within(rankPanel).getByTestId(
+      'darcy-rank-model-vanilla_deeponet',
+    );
+    expect(podToggle).toHaveAttribute('aria-pressed', 'true');
+
+    const slider = within(rankPanel).getByTestId(
+      'darcy-rank-slider',
+    ) as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: '1' } });
+    const errAt1 = parsePercentOrFloat(
+      within(rankPanel).getByTestId('darcy-rank-rel-l2').textContent ?? '',
+    );
+
+    fireEvent.change(slider, { target: { value: '8' } });
+    const errAt8 = parsePercentOrFloat(
+      within(rankPanel).getByTestId('darcy-rank-rel-l2').textContent ?? '',
+    );
+    expect(errAt8).toBeLessThan(errAt1);
+    expect(errAt8).toBeLessThan(0.06);
+
+    // Switch to Vanilla DeepONet -> error at rank 8 is substantially higher than POD
+    fireEvent.click(vanillaToggle);
+    expect(vanillaToggle).toHaveAttribute('aria-pressed', 'true');
+    const vanillaErrAt8 = parsePercentOrFloat(
+      within(rankPanel).getByTestId('darcy-rank-rel-l2').textContent ?? '',
+    );
+    expect(vanillaErrAt8).toBeGreaterThan(errAt8);
+
+    // Log convergence curve with direct labels renders inside the 2D rank panel
+    expect(
+      within(rankPanel).getByTestId('plot1d-direct-labels'),
+    ).toBeInTheDocument();
+  });
+
+  it('renders Visual D (ParetoScatterPlot) with direct haloed point labels, directional cue, and click-to-switch PDE tab', () => {
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <CorpusProvider initialCorpus={corpus}>
+            <MemoryRouter initialEntries={['/studio?tab=lab']}>
+              <PdeBenchmarkExplorer
+                preloadedManifest={manifestFixture}
+                preloadedDatasets={allPreloadedDatasets}
+                initialProblemId="antiderivative_1d"
+              />
+            </MemoryRouter>
+          </CorpusProvider>
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    const pareto = screen.getByTestId('pareto-scatter-plot');
+    const svg = pareto.querySelector('svg[role="group"]');
+    expect(svg).not.toBeNull();
+
+    // Quiet directional cue in lower-left corner
+    expect(within(pareto).getByTestId('pareto-direction-cue')).toHaveTextContent(
+      '更精準且更輕量 ↙',
+    );
+
+    // Direct point labels with paint-order stroke halos (all 11 models across 4 PDEs)
+    const directLabels = pareto.querySelectorAll('text[data-pareto-label]');
+    expect(directLabels.length).toBe(11);
+    for (const label of Array.from(directLabels)) {
+      expect(label.getAttribute('paint-order')).toBe('stroke');
+    }
+
+    // Clicking the Burgers 1D FNO Pareto node switches to the Burgers spacetime tab
+    const burgersFnoPoint = within(pareto).getByTestId(
+      'pareto-point-burgers_1d-fno_1d',
+    );
+    fireEvent.click(burgersFnoPoint);
+    expect(screen.getByTestId('pde-view-1d-spacetime')).toBeInTheDocument();
   });
 });

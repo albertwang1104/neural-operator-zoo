@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
@@ -66,36 +66,38 @@ export function Header({ onOpenSearch }: HeaderProps) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname, location.search]);
+
   return (
     <header
       className="sticky top-0 z-40 border-b border-hairline backdrop-blur-md"
       style={{ backgroundColor: 'var(--bg-header)' }}
     >
-      <div className="mx-auto flex h-15 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-15 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
         {/* Academic Wordmark */}
         <Link
           to="/"
           onClick={() => setMobileMenuOpen(false)}
-          className="group flex items-center gap-2.5 text-ink no-underline"
+          className="group flex min-w-0 shrink-0 items-center gap-2 text-ink no-underline sm:gap-2.5"
         >
           <span
-            className="flex h-7 w-7 items-center justify-center rounded-md border border-hairline bg-surface font-editorial text-sm font-semibold text-accent shadow-xs transition-colors group-hover:border-accent"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-hairline bg-surface font-editorial text-sm font-semibold text-accent shadow-xs transition-colors group-hover:border-accent"
             aria-hidden="true"
           >
             𝒢
           </span>
-          <div className="flex flex-col leading-tight">
-            <span className="font-editorial text-[1.05rem] font-semibold tracking-tight text-ink">
-              Neural Operator Zoo
-            </span>
-            <span className="hidden text-[10px] font-medium tracking-wider text-ink-muted uppercase sm:block">
-              DeepONet &amp; Operator Learning Atlas
-            </span>
-          </div>
+          <span className="whitespace-nowrap font-editorial text-[1.15rem] leading-none font-semibold tracking-tight text-ink">
+            Neural Operator Zoo
+          </span>
         </Link>
 
         {/* Primary Desktop Navigation */}
-        <nav aria-label="主導覽列" className="hidden items-center gap-1 md:flex">
+        <nav
+          aria-label="主導覽列"
+          className="hidden h-full items-center gap-1 md:flex"
+        >
           {NAV_ITEMS.map((item) => {
             const active = item.isActive(location.pathname, location.search);
             return (
@@ -103,16 +105,23 @@ export function Header({ onOpenSearch }: HeaderProps) {
                 key={item.label}
                 to={item.to}
                 aria-current={active ? 'page' : undefined}
-                className={`relative rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                className={`relative inline-flex h-full items-center px-3 text-sm font-medium whitespace-nowrap transition-colors ${
                   active
-                    ? 'bg-subtle text-ink'
-                    : 'text-ink-secondary hover:bg-subtle/60 hover:text-ink'
+                    ? 'text-ink'
+                    : 'text-ink-secondary hover:text-ink'
                 }`}
               >
-                {item.label}
+                <span
+                  className={`rounded-md px-2.5 py-1 transition-colors ${
+                    active ? 'bg-subtle' : 'hover:bg-subtle/60'
+                  }`}
+                >
+                  {item.label}
+                </span>
                 {active && (
                   <span
-                    className="absolute inset-x-3 -bottom-[11px] h-[2px] rounded-full bg-accent"
+                    data-testid="nav-active-indicator"
+                    className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-accent"
                     aria-hidden="true"
                   />
                 )}
@@ -127,7 +136,7 @@ export function Header({ onOpenSearch }: HeaderProps) {
             type="button"
             onClick={onOpenSearch}
             aria-label="搜尋文獻"
-            className="inline-flex h-8.5 items-center gap-2 rounded-lg border border-hairline bg-surface px-2.5 text-xs text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+            className="inline-flex h-8.5 items-center gap-2 rounded-lg border border-hairline bg-surface px-2.5 text-[13px] text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
           >
             <Search className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">搜尋文獻</span>

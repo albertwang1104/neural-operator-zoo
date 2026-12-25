@@ -1,0 +1,144 @@
+id: moya2025conformalized
+shortName: Conformalized-DeepONet
+title: "Conformalized-DeepONet: A Distribution-Free Framework for Uncertainty Quantification in Deep Operator Networks"
+authors:
+  - Christian Moya
+  - Amirhossein Mollaali
+  - Zecheng Zhang
+  - Lu Lu
+  - Guang Lin
+year: 2025
+venue: "Physica D: Nonlinear Phenomena, 471, 134418"
+track: multi-uq
+tags:
+  - conformal-prediction
+  - uncertainty-quantification
+  - distribution-free
+  - quantile-deeponet
+  - pinball-loss
+  - multi-fidelity
+links:
+  arxiv: "https://arxiv.org/abs/2402.15406"
+  doi: "https://doi.org/10.1016/j.physd.2024.134418"
+  code: null
+  project: null
+bibtex: |
+  @article{moya2025conformalized,
+    title={Conformalized-DeepONet: A distribution-free framework for uncertainty quantification in deep operator networks},
+    author={Moya, Christian and Mollaali, Amirhossein and Zhang, Zecheng and Lu, Lu and Lin, Guang},
+    journal={Physica D: Nonlinear Phenomena},
+    volume={471},
+    pages={134418},
+    year={2025},
+    publisher={Elsevier},
+    doi={10.1016/j.physd.2024.134418}
+  }
+summary: >
+  Conformalized-DeepONet 將無分佈假設且具非漸近有限樣本覆蓋保證的切分共形預測（split conformal prediction）
+  系統性引入深度算子網路回歸任務，解決既有貝氏（B-DeepONet）與機率式（Prob-DeepONet）方法僅能提供啟發式、
+  無覆蓋率保證信賴區間的關鍵缺陷。論文一方面以標準化殘差評分校準既有 B-DeepONet 與 Prob-DeepONet 的預測區間，
+  另一方面全新設計以雙分位數分支與彈珠損失（pinball loss）訓練的 Quantile-DeepONet，
+  結合共形分位數回歸（CQR）形成具空間自適應寬度且嚴格滿足 $\mathbb{P}\{G_{\text{test}}\in C(u_{\text{test}},x_{\text{test}})\}\ge 1-\alpha$
+  的預測區間，並於非線性擺、擴散反應、黏性 Burgers 與多保真跳躍函數上驗證近 $95\%$ 覆蓋率（$\alpha=0.05$）。
+problemBackground: >
+  在安全關鍵科學計算與工程應用中，標準 DeepONet 僅輸出單一點估計，面對少量訓練樣本、量測雜訊或模型過參數化時難以評估預測可信度。
+  雖然作者先前已開發 B-DeepONet（以副本交換 SGLD 取樣參數集成）與 Prob-DeepONet（輸出高斯均值與對數標準差），
+  但兩者皆仰賴高斯似然等參數分佈假設與繁複超參數微調，所產生的信賴區間本質上仍屬啟發式估計——在未經繁重調參時，
+  Prob-DeepONet 於測試集上的實際覆蓋率甚至可能低至 $3.80\%$–$8.99\%$，且 B-DeepONet 推論需執行 $M$ 次完整網路前向傳播而成本高昂。
+  因此算子學習迫切需要一套無須先驗分佈假設、模型無關且在有限樣本下具嚴格數學覆蓋保證的不確定度量化框架。
+mathFormulation:
+  equation: >
+    \begin{aligned}
+    s_{\text{prob}}(\mathbf{u}, x, G) &= \frac{|G - \mu(\mathbf{u})(x)|}{\sigma(\mathbf{u})(x)}, \qquad C_{\text{prob}}(\mathbf{u}, x) = \big[\mu(\mathbf{u})(x) - q\,\sigma(\mathbf{u})(x),\; \mu(\mathbf{u})(x) + q\,\sigma(\mathbf{u})(x)\big] \\
+    s_{\text{CQR}}(\mathbf{u}, x, G) &= \max\!\big\{t_{\alpha/2}^{\theta^{*}}(\mathbf{u})(x) - G,\; G - t_{1-\alpha/2}^{\theta^{*}}(\mathbf{u})(x)\big\}, \qquad C_{\text{CQR}}(\mathbf{u}, x) = \big[t_{\alpha/2}^{\theta^{*}}(\mathbf{u})(x) - q,\; t_{1-\alpha/2}^{\theta^{*}}(\mathbf{u})(x) + q\big]
+    \end{aligned}
+  explanation: >
+    Conformalized-DeepONet 提供兩條基於切分共形預測（split conformal prediction）的校準路徑，
+    給定目標未覆蓋率 $\alpha\in(0,1)$ 與獨立同分佈（可交換）校準集 $\{(\mathbf{u}^{(i)}, x^{(i)}, G^{(i)})\}_{i=1}^{n}$：
+    （1）對既有 Prob-DeepONet 或 B-DeepONet 產生的均值 $\mu(\mathbf{u})(x)$ 與啟發式標準差 $\sigma(\mathbf{u})(x)$，
+    定義不一致性評分 $s_{\text{prob}}=|G-\mu(\mathbf{u})(x)|/\sigma(\mathbf{u})(x)$，計算校準分數的
+    $\lceil(n+1)(1-\alpha)\rceil/n$ 分位數 $q$，將區間乘性縮放為 $\mu \pm q\sigma$（Algorithm 1）。
+    （2）由於 $\sigma$ 未必與目標分佈分位數高度相關，作者新提出 Quantile-DeepONet：
+    透過共享底層與獨立頂層的雙頭 Branch 與 Trunk 內積 $t_{\gamma}^{\theta}(\mathbf{u})(x)=\sum_{k=1}^{K}b_{k}^{\gamma}(\mathbf{u})\tau_{k}^{\gamma}(x)$
+    同時估計條件下／上分位數 $\gamma\in\{\alpha/2, 1-\alpha/2\}$，並以彈珠損失（pinball loss）
+    $\rho_{\gamma}(y,\hat{y})=\gamma(y-\hat{y})\mathbb{I}_{y>\hat{y}}+(1-\gamma)(\hat{y}-y)\mathbb{I}_{y\le\hat{y}}$ 訓練；
+    再以 CQR 評分 $s_{\text{CQR}}$ 在校準集求取修正量 $q$，加性擴縮預測區間（Algorithm 2），兼顧覆蓋保證與局部自適應區間寬度。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - fusion
+    - loss
+  vanillaFormula: >
+    \mathcal{G}_{\theta}(\mathbf{u})(x) = \sum_{k=1}^{K} b_{k}(\mathbf{u})\,\tau_{k}(x), \qquad \mathcal{L}_{\text{MSE}}(\theta) = \frac{1}{N}\sum_{i=1}^{N}\big(G^{(i)} - \mathcal{G}_{\theta}(\mathbf{u}^{(i)})(x^{(i)})\big)^{2}
+  variantFormula: >
+    t_{\gamma}^{\theta}(\mathbf{u})(x) = \sum_{k=1}^{K} b_{k}^{\gamma}(\mathbf{u})\,\tau_{k}^{\gamma}(x) \; (\gamma \in \{\tfrac{\alpha}{2}, 1-\tfrac{\alpha}{2}\}), \quad C(\mathbf{u},x) = \big[t_{\alpha/2}^{\theta^{*}}-q,\; t_{1-\alpha/2}^{\theta^{*}}+q\big]
+  blockAnnotations:
+    fusion:
+      changeType: modified
+      title: 雙分位數內積融合與共形區間校準層
+      delta: >
+        在 Quantile-DeepONet 中將單一內積輸出擴展為兩組獨立內積頭，分別輸出下分位數 $t_{\alpha/2}(\mathbf{u})(x)$ 與上分位數 $t_{1-\alpha/2}(\mathbf{u})(x)$
+        （亦可對接 Prob-DeepONet 的 $(\mu,\sigma)$ 或 B-DeepONet 的集成統計）；推論輸出端再套用校準分位數 $q$，
+        構成無分佈假設、空間自適應寬度的保證覆蓋預測區間 $C(\mathbf{u}_{\text{test}}, x_{\text{test}})$。
+    loss:
+      changeType: replaced
+      title: 彈珠分位數損失與切分共形校準（Split Conformal / CQR）
+      delta: >
+        以非對稱彈珠損失（pinball loss）$\frac{1}{N}\sum_{i=1}^{N}\rho_{\gamma}(G^{(i)}, t_{\gamma}^{\theta}(\mathbf{u}^{(i)})(x^{(i)}))$
+        取代標準 MSE 損失訓練條件分位數（或沿用 Prob-DeepONet 負對數似然），並結合無須重訓的後處理切分共形校準階段，
+        在保留模型無關特性的同時提供嚴格有限樣本邊際覆蓋保證。
+  deeponetContrast: null
+theoryGuarantees: >
+  依據共形校準覆蓋保證定理（Theorem 3.1; Vovk et al., 2005; Angelopoulos & Bates, 2021）及共形分位數回歸理論（Romano et al., 2019），
+  只要校準集三元組 $\{(\mathbf{u}^{(i)}, x^{(i)}, G^{(i)})\}_{i=1}^{n}$ 與新測試樣本 $(\mathbf{u}_{\text{test}}, x_{\text{test}}, G_{\text{test}})$
+  滿足可交換性（exchangeability，例如 i.i.d. 採樣），且 $q$ 取為校準分數的 $\lceil(n+1)(1-\alpha)\rceil/n$ 分位數，
+  則無論底層資料分佈、雜訊形態或 DeepONet 逼近品質為何，最終預測區間均嚴格滿足非漸近、無分佈假設的邊際覆蓋下界
+  $\mathbb{P}\{G_{\text{test}} \in C(\mathbf{u}_{\text{test}}, x_{\text{test}})\} \ge 1 - \alpha$。此保證對任意評分函數 $s$ 皆成立，
+  惟僅保證邊際覆蓋而非任意子群之條件覆蓋。
+benchmarks:
+  - pde: 'Nonlinear Gravity Pendulum ODE ($ds_1/dt = s_2$, $ds_2/dt = -k\sin s_1 + u(t)$, $N=5{,}000$, $n=500$)'
+    metric: 'Average coverage % across 100 test trajectories (target $1-\alpha = 95\%$, $\alpha=0.05$)'
+    result: 'Conformalized Prob-DeepONet: $94.69\%$; Conformalized Quantile-DeepONet: $95.86\%$ vs. Prob-DeepONet: $3.80\%$; Quantile-DeepONet: $55.31\%$'
+    source: 'Table 3, Section 4.1, arXiv:2402.15406v1'
+    notes: '消融實驗（Figures 4–5）進一步證實共形區間寬度隨查詢點 $x$ 自適應變化，且校準樣本數達 $n=1{,}000$ 即穩定集中於 $95\%$ 目標覆蓋率。'
+  - pde: '1D Nonlinear Diffusion-Reaction PDE ($\partial s/\partial t = D\partial^2 s/\partial x^2 + ks^2 + u(x)$, $N=10{,}000$, $n=1{,}000$)'
+    metric: 'Average coverage % across 100 test trajectories (target $95\%$, $\alpha=0.05$)'
+    result: 'Conformalized Prob-DeepONet: $96.26\%$; Conformalized Quantile-DeepONet: $95.64\%$ vs. Prob-DeepONet: $8.99\%$; Quantile-DeepONet: $83.09\%$'
+    source: 'Table 4, Section 4.2, arXiv:2402.15406v1'
+    notes: '未校準的 Prob-DeepONet 嚴重過度自信（僅 $8.99\%$ 覆蓋），而 Quantile-DeepONet 基線已達 $83.09\%$，經共形校準後兩者皆精準達標。'
+  - pde: '1D Viscous Burgers Equation ($\partial u_s/\partial t + \frac{1}{2}\partial(u_s^2)/\partial x = \alpha\partial^2 u_s/\partial x^2$, $\alpha=0.05$, $N=30{,}000$, $n=3{,}000$)'
+    metric: 'Average coverage % across 100 test trajectories (target $95\%$, $\alpha=0.05$)'
+    result: 'Conformalized Prob-DeepONet: $94.88\%$; Conformalized Quantile-DeepONet: $95.96\%$ vs. Prob-DeepONet: $7.84\%$; Quantile-DeepONet: $72.91\%$'
+    source: 'Table 5, Section 4.3, arXiv:2402.15406v1'
+    notes: '即便在低品質的 Prob-DeepONet 基線（$7.84\%$）上，切分共形校準仍能將覆蓋率校正至 $94.88\%$，而 Conformalized Quantile-DeepONet 達 $95.96\%$。'
+  - pde: 'Multi-Fidelity 1D Jump Function ($N_{\text{LF}}=3{,}800$, $N_{\text{HF}}=760$, calibration $n=380$)'
+    metric: 'Average coverage % across 100 high-fidelity test trajectories (target $95\%$, $\alpha=0.05$)'
+    result: 'Multi-fidelity Conformalized Prob-DeepONet: $97.02\%$ vs. Multi-fidelity Prob-DeepONet: $82.07\%$'
+    source: 'Table 6, Section 5, arXiv:2402.15406v1'
+    notes: '驗證切分共形預測的模型無關性，可無縫套用於多保真殘差 Prob-DeepONet，並在間斷跳躍與轉折處自動加寬不確定度區間。'
+limitations:
+  - '覆蓋保證嚴格仰賴校準集與測試集之間的可交換性（exchangeability / i.i.d. 假設），面對外推（distribution shift）、非自治動態系統或聯邦異質分佈時可能失效。'
+  - '切分共形預測須從可用資料中撥出獨立的校準集（論文取 $n = N/10$ 或高保真樣本的一半），在高保真模擬資料極度稀缺時會壓縮訓練樣本量。'
+  - 'Theorem 3.1 提供的是對點狀三元組的邊際覆蓋（marginal coverage）保證，尚未提供整條函數軌跡在無窮維函數空間上的同時（simultaneous / uniform）覆蓋保證。'
+extensions:
+  - 'Conformalized QAF-DeepONet（Mollaali et al., Neural Networks 2025）：結合聯邦預訓練、微調與共形分位數預測，應用於 39 匯流排電力系統故障後電壓軌跡 UQ。'
+  - 'Conformalized-KANs（Mollaali et al., MLST 2026）與 Conformalized Quantum DeepONet Ensembles（2026）：將切分共形框架推廣至集成 KAN 與量子正交神經算子。'
+  - '函數空間同時共形預測（Ma et al., 2024; Millard & Baheri, ICLR 2026）：透過函數範數評分將點狀覆蓋提升至整張 PDE 解場的同時覆蓋帶。'
+matrixAttributes:
+  inputRepresentation: 'Discretized input function u(y₁, …, yₘ) + query coordinate x + held-out calibration triplets'
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: false
+  multiInput: false
+  uqSupport: true
+  dataRequirement: Medium
+  complexity: 'O(1) Quantile/Prob-DeepONet training + O(n log n) post-hoc conformal quantile calibration'
+  primaryPdes:
+    - Nonlinear Pendulum ODE
+    - 1D Diffusion-Reaction
+    - 1D Viscous Burgers
+    - Multi-Fidelity 1D Jump Function
+pdeDemoIds:
+  - burgers_1d

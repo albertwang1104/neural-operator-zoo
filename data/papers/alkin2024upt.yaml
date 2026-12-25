@@ -1,0 +1,122 @@
+id: alkin2024upt
+shortName: UPT
+title: "Universal Physics Transformers: A Framework For Efficiently Scaling Neural Operators"
+authors:
+  - Benedikt Alkin
+  - Andreas Fürst
+  - Simon Schmid
+  - Lukas Gruber
+  - Markus Holzleitner
+  - Johannes Brandstetter
+year: 2024
+venue: "NeurIPS 2024 (Advances in Neural Information Processing Systems 37)"
+track: operator-baselines
+tags:
+  - transformer
+  - universal-physics-transformer
+  - latent-rollout
+  - supernode-pooling
+  - perceiver
+  - eulerian-and-lagrangian
+  - scaling-neural-operators
+links:
+  arxiv: "https://arxiv.org/abs/2402.12365"
+  doi: null
+  code: "https://github.com/ml-jku/UPT"
+  project: "https://ml-jku.github.io/UPT/"
+bibtex: |
+  @inproceedings{alkin2024upt,
+    title={Universal Physics Transformers: A Framework For Efficiently Scaling Neural Operators},
+    author={Alkin, Benedikt and F{\"u}rst, Andreas and Schmid, Simon and Gruber, Lukas and Holzleitner, Markus and Brandstetter, Johannes},
+    booktitle={Advances in Neural Information Processing Systems (NeurIPS)},
+    volume={37},
+    year={2024},
+    eprint={2402.12365},
+    archivePrefix={arXiv}
+  }
+summary: |
+  Universal Physics Transformers（UPT）提出一種統一且高度可擴展的神經算子學習範式，打破長期以來 Eulerian 網格模擬（偏好 CNN/FNO）與 Lagrangian 粒子模擬（偏好 GNN）各自為政的架構壁壘。UPT 採用「階層式超節點編碼器 $\mathcal{E}$ → 固定規模潛在空間 Transformer 逼近器 $\mathcal{A}$ → Perceiver 交叉注意力任意點查詢解碼器 $\mathcal{D}$」三階段架構，完全不依賴規則網格或粒子拓撲作為潛在結構，可將高達 $4.2\text{M}$ 個空間點壓縮至極少固定潛在 Token（如 $64$ 至 $512$ 個）中運算。更透過「反編碼（Inverse Encoding）」與「反解碼（Inverse Decoding）」雙重重建訓練目標解耦各模組職責，實現純潛在空間時間推進（Latent Rollout），推論速度較物理空間自回歸快逾 $5$ 倍、較傳統有限體積求解器 `pisoFoam` 快達 $400$ 倍，並在 3D ShapeNet-Car、大規模暫態圓柱繞流、規則網格 Navier-Stokes/ShallowWater 與 3D Lagrangian Taylor-Green 渦流上展現卓越精度與擴展性。
+problemBackground: |
+  當神經算子擴展至大規模三維非結構網格或數百萬粒子模擬時，既有架構面臨嚴峻瓶頸：(1) FNO 與 GINO 將表徵映射至規則三維潛在網格，其每層記憶體需求隨網格解析度呈立方 $\mathcal{O}(w_x w_y w_z)$ 暴增；(2) 既有幾何 Transformer（如 GNOT、OFormer）與 GNN 的潛在節點數與輸入點數成正比（$n_{\text{tokens}} \propto n_{\text{points}}$），輸入擴展至數十萬點即遭遇顯存極限；(3) 傳統數值與神經求解器在 Eulerian 網格與 Lagrangian 粒子間缺乏統一表徵，且在物理空間逐步自回歸編解碼會對大型系統造成沉重推論延遲。UPT 旨在打造兼具跨離散格式統一性、固定潛在空間可擴展性與任意時空座標查詢能力的通用算子框架。
+mathFormulation:
+  equation: |
+    \mathcal{E}: \mathbf{u}_{i,k}^t \in \mathbb{R}^{k \times d} \xrightarrow{\text{Embed}} \mathbb{R}^{k \times h} \xrightarrow{\text{MP}} \mathbb{R}^{n_s \times h} \xrightarrow{\text{Transformer}} \mathbb{R}^{n_s \times h} \xrightarrow{\text{Perceiver}} \mathbf{z}_i^t \in \mathbb{R}^{n_{\text{latent}} \times h}, \quad
+    \mathcal{A}: \mathbf{z}_i^t \mapsto \mathbf{z}_i^{t'}, \quad
+    \mathcal{D}: \big(\mathbf{z}_i^{t'}, \{\mathbf{y}_i^1, \dots, \mathbf{y}_i^{k'}\}\big) \mapsto \hat{\mathbf{u}}_{i,k'}^{t'} \in \mathbb{R}^{k' \times d}
+  explanation: |
+    UPT 將連續算子近似分解為 $\hat{\mathcal{G}} = \mathcal{D} \circ \mathcal{A} \circ \mathcal{E}$ 三部分：(1) 階層編碼器 $\mathcal{E}$ 先對 $k$ 個網格點或粒子嵌入位置編碼，接著隨機選取 $n_s$ 個超節點（Supernodes，自動依網格或粒子密度實現隱式重要性採樣），以單向半徑圖訊息傳遞（MP）彙聚局部鄰域資訊，再經 Transformer 區塊與具 $n_{\text{latent}} \ll n_s \ll k$ 個可學習查詢向量的 Perceiver 池化層壓縮為固定形狀潛在表徵 $\mathbf{z}_i^t \in \mathbb{R}^{n_{\text{latent}} \times h}$；(2) 逼近器 $\mathcal{A}$ 為標準 Transformer，直接在固定大小的潛在空間內迭代推進時間至 $\mathbf{z}_i^{t'}$，並於所有 Transformer 與 Perceiver 層引入 DiT 調變（依時間步 $t$ 與邊界／入口流速等條件計算縮放、平移與閘控參數）；(3) 解碼器 $\mathcal{D}$ 類似條件神經場（Conditional Neural Field），以任意 $k'$ 個查詢位置 $\{\mathbf{y}_i^j\}$ 的位置編碼作為 Query、以潛在狀態 $\mathbf{z}_i^{t'}$ 作為 Key/Value 執行無交互交叉注意力，線性高效重建任意空間點的物理場。
+architectureDiff:
+  family: transformer
+  baseDiagram: transformer
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \mathbf{z}^{t+\Delta t} = \mathcal{A}\!\big(\mathbf{z}^t;\, c\big), \quad
+    \hat{\mathbf{u}}^{t'}(\mathbf{y}) = \mathcal{D}\!\big(\mathbf{z}^{t'},\, \mathbf{y}\big) = \operatorname{CrossAttn}\!\big(\operatorname{PE}(\mathbf{y}),\, \mathbf{z}^{t'},\, \mathbf{z}^{t'}\big)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      UPT 屬於「超節點壓縮編碼 → 固定維度潛在 Transformer 動力演化 → 條件神經場交叉注意力解碼」的通用三段式潛在神經算子範式，透過反編碼／反解碼重建損失實現全潛在空間 rollout；DeepONet 則以 Branch Net 編碼固定感測輸入、Trunk Net 編碼單點查詢座標並直接以淺層內積線性融合。
+    inputHandling: |
+      DeepONet 要求輸入函數採樣於固定感測點陣列；UPT 編碼器可直接吃入任意點數、任意非結構網格或不同粒子數的點雲 $\mathbf{u}_{i,k}^t \in \mathbb{R}^{k \times d}$，經超節點半徑圖聚合與 Perceiver 池化映射至固定形狀 $\mathbb{R}^{n_{\text{latent}} \times h}$，並支援 DiT 邊界／參數條件調變。
+    discretization: |
+      兩者輸出端皆支援於空間域內任意連續座標獨立查詢（UPT 解碼器無查詢點間交互，與條件神經場等價），但 UPT 在輸入端亦具離散收斂性（Discretization Convergent，Fig. 5 右側證實訓練於 $8\text{K}$–$24\text{K}$ 點可在未見解析度與不同超節點數下穩定泛化），且潛在空間複雜度完全脫鉤於輸入網格規模。
+    strengthsVsDeepONet:
+      - 單一統一架構同時涵蓋 3D 穩態非結構氣動（ShapeNet-Car）、大規模暫態非結構網格流體（$29\text{K}$–$59\text{K}$ 點）、規則網格 PDE 與 3D Lagrangian SPH 粒子動力學（TGV3D），且單卡可擴展至 $4.2\text{M}$ 輸入點（Fig. 2）。
+      - 潛在空間推進（Latent Rollout）免去每步重新編解碼高維物理網格的開銷，在 $68\text{M}$ 規模下單軌跡 GPU 推論僅需 $0.3\text{ s}$（物理空間自回歸需 $2.0\text{ s}$、`pisoFoam` 需 $120\text{ s}$），並使 Lagrangian 場模擬無須追蹤個別粒子位置即可在任意時間點查詢完整速度場。
+      - 在規則網格 Navier-Stokes 上，僅 $30\text{M}$ 參數的 UPT-B 即以 $2.69\%$ 相對 $L_2$ 誤差超越 $500\text{M}$ 預訓練微調的 DPOT-L（$2.78\%$）與 $1.03\text{B}$ 的 DPOT-H（$3.79\%$）。
+    tradeoffsVsDeepONet:
+      - 端到端啟用反編碼（Inverse Encoding）與反解碼（Inverse Decoding）雙重重建損失以支援潛在 rollout 會帶來不可忽略的訓練計算額外開銷（Appendix A），且固定超節點壓縮對超精細局部邊界層仍需調整超節點與潛在 Token 數。
+      - 屬於純資料驅動算子框架，未內建如 PI-DeepONet 般對查詢座標自動微分施加 PDE 強殘差損失的物理約束機制。
+theoryGuarantees: |
+  Section 2 與 Table 5 系統性分析並建立 UPT 的算子分解框架與漸近複雜度上界：設網格點數為 $M$、圖最大度數為 $D$、規則潛在網格點數為 $G$、超節點數為 $S$（通常 $S \ll G$ 且 $n_{\text{latent}} \ll S$），單向超節點訊息傳遞與潛在 Transformer 計算使 UPT 的全域算子複雜度為 $\mathcal{O}(SD + S^2)$，徹底擺脫傳統 Transformer 的 $\mathcal{O}(M^2)$ 與 3D GINO 規則網格的 $\mathcal{O}(GD + G\log G)$ 立方記憶體膨脹。Table 5 同時對照所有主流算子家族，確立 UPT 是唯一同時具備「全域感受野（Global）」、「非結構網格支援（Irregular Grid）」、「離散收斂性（Discretization Convergent）」、「連續場學習（Learns Field）」與「潛在空間推演（Latent Rollout）」五項特性的架構。透過反編碼損失 $\|\mathcal{D}(\mathcal{E}(\mathbf{u}^t), \mathbf{x}) - \mathbf{u}^t\|$ 與反解碼損失 $\|\mathcal{E}(\mathbf{u}^{t'}) - \mathcal{A}(\mathcal{E}(\mathbf{u}^t))\|$，在端到端單階段訓練中嚴格分離編碼、演化與解碼職責。
+benchmarks:
+  - pde: "Transient 2D Pipe Flow with Random Obstacles (29K–59K adaptive mesh points, 100 steps)"
+    metric: "Full-trajectory rollout runtime (16 CPUs / 1 GPU) & Speedup vs pisoFoam"
+    result: "UPT-68M (latent): 3s CPU / 0.3s GPU (400× speedup); UPT-68M (autoreg.): 46s / 2.0s (60×); GINO-68M: 48s / 1.2s (100×); pisoFoam: 120s CPU (1×)"
+    source: "Table 1, arXiv:2402.12365v5"
+    notes: 'Latent Rollout 較物理空間自回歸推論加速逾 $5\times$ 且精度相當（Fig. 5），並在 $8\text{M}$/$17\text{M}$/$68\text{M}$ 各規模的測試 MSE 與關聯時間均顯著領先 GINO、FNO 與 U-Net。'
+  - pde: "2D Regular-Grid Navier-Stokes (PDEArena / DPOT protocol)"
+    metric: "Relative L2 error"
+    result: "UPT-T (1.8M): 5.08% (vs FNO 9.12%, FFNO 8.39%, GK-T 9.52%, OFormer 13.50%, GNOT 17.20%); UPT-S (13M): 3.12%; UPT-B (30M): 2.69%"
+    source: "Table 2(a) & Table 2(b), arXiv:2402.12365v5"
+    notes: '僅 $30\text{M}$ 參數從頭訓練的 UPT-B（$2.69\%$）超越預訓練微調的 DPOT-L（$500\text{M}$, $2.78\%$）、DPOT-H（$1.03\text{B}$, $3.79\%$）與 CViT-B（$30\text{M}$, $3.18\%$）。'
+  - pde: "2D Regular-Grid Shallow Water Climate Modeling (ShallowWater-2D)"
+    metric: "Relative L2 error"
+    result: "UPT-S (13M): 3.96% (vs FNO 268M: 3.97%, CViT-S 13M: 4.47%, U-Net 148M: 5.68%, DilResNet 4.2M: 13.20%)"
+    source: "Table 3, arXiv:2402.12365v5"
+    notes: 'UPT-S 僅用約 $1/20$ 參數即超越專為規則網格設計的 $268\text{M}$ FNO。'
+  - pde: "3D Steady-State ShapeNet-Car Surface Pressure (3.6K mesh points)"
+    metric: "Normalized Test MSE (×1e-2) / GPU Memory (GB) / Epoch Time (s, A100)"
+    result: "UPT (no SDF, 64 tokens): 2.31 / 0.6 GB / 4s (vs GINO 64^3: 2.34 / 19.8 GB / 900s); UPT (+SDF 64^3): 2.24 / 2.7 GB / 156s (vs GINO 2.14 / 19.8 GB / 900s)"
+    source: "Table 4, arXiv:2402.12365v5"
+    notes: '不使用 SDF 時 UPT 僅憑 $64$ 個潛在 Token 即以 $225\times$ 每 epoch 訓練速度與 $33\times$ 更低顯存超越 $64^3$（$262\text{K}$ 格點）的 GINO、FNO（$4.04$）與 U-Net（$6.13$）。'
+  - pde: "Scalability Limit & 3D Lagrangian SPH Taylor-Green Vortex (TGV3D)"
+    metric: "Max input points on single GPU / Multi-step velocity rollout"
+    result: "UPT-68M scales to 4.2M input points (128× of 32K base); TGV3D latent rollout with ΔT=10Δt outperforms GNS & SEGNN over long horizons"
+    source: "Figure 2 & Section 4.3 / Figure 7, arXiv:2402.12365v5"
+    notes: 'UPT 直接在潛在空間演化連續速度場而非逐粒子預測加速度再數值積分，可在任意規則或非規則座標即時查詢 3D 渦流場。'
+limitations:
+  - 啟用反編碼與反解碼雙重重建損失以支援潛在空間 rollout 會在訓練階段引入顯著額外計算與顯存開銷，需依應用在訓練成本與推論速度間取捨。
+  - 目前驗證仍以流體力學（穩態／暫態 CFD 與 SPH 渦流）為主，且均採單一資料集從頭監督訓練，尚未在大規模跨物理多領域語料上驗證基礎模型預訓練。
+  - 單點逐點解碼可能導致長步推演出現細微相位平移（Phase Shift），且面向千萬級粒子或更高解析度工業幾何時仍需延伸至錨點分支或多卡分散式設計。
+extensions:
+  - AB-UPT（Anchored-Branched Universal Physics Transformers, Alkin et al., TMLR 2025, arXiv:2502.09692）：Emmi AI 團隊延伸 UPT，以幾何錨點交叉注意力與分離式表面／體積分支將神經 CFD 代理擴展至全尺寸工業汽車與 3D 跨音速機翼模擬。
+  - NeuralDEM（2024）與大型工程 AI 基礎模型（如 Emmi AI Noether 框架）：將 UPT 潛在空間壓縮與跨格式編解碼思想推廣至耦合 CFD–DEM 多物理顆粒流模擬。
+matrixAttributes:
+  inputRepresentation: "任意點雲／非結構網格／粒子集（k×d 張量）與任意查詢座標 y（支援 DiT 時間與邊界條件調變）"
+  discretizationInvariant: "Yes"
+  complexGeometry: "Native"
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "Medium"
+  complexity: "O(S · D + S²)"
+  primaryPdes:
+    - "2D/3D Incompressible Navier-Stokes"
+    - "3D Steady RANS (ShapeNet-Car)"
+    - "2D Shallow Water Equations"
+    - "3D Lagrangian SPH Taylor-Green Vortex"
+pdeDemoIds: []

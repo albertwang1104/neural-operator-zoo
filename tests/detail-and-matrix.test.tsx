@@ -17,9 +17,11 @@ import { CorpusProvider } from '../src/context/CorpusContext';
 import { PaperDetailPage } from '../src/pages/PaperDetailPage';
 import { MatrixPage } from '../src/pages/MatrixPage';
 import {
+  exportPapersToBibtex,
   exportPapersToCsv,
   exportPapersToMarkdown,
 } from '../src/components/matrix/exportUtils';
+import { recommendOperators } from '../src/components/matrix/decisionWizard';
 
 const corpus = corpusData as unknown as Corpus;
 
@@ -264,6 +266,95 @@ describe('PaperDetailPage', () => {
     const matrixLink = screen.getByRole('link', { name: /瀏覽比較矩陣/ });
     expect(matrixLink).toHaveAttribute('href', '/matrix');
   });
+
+  it('keeps the full citation header static, reveals a compact single-line sticky mini-bar when scrolled past, and enforces 65ch prose and mobile overflow guards', async () => {
+    let observerCallback: ((entries: IntersectionObserverEntry[]) => void) | null =
+      null;
+    const origIO = globalThis.IntersectionObserver;
+
+    class MockIntersectionObserver implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = '';
+      readonly thresholds = [0];
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = (entries) => cb(entries, this);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+    }
+
+    globalThis.IntersectionObserver = MockIntersectionObserver;
+
+    try {
+      const { container } = renderPaperDetail('/paper/lu2021deeponet');
+
+      // Full citation header is static (normal flow), NOT sticky
+      const fullHeader = screen.getByTestId('sticky-citation-header');
+      expect(fullHeader.className).toContain('static');
+      expect(fullHeader.className).not.toContain('md:sticky');
+
+      // Compact mini-bar is hidden initially while full header is in view
+      expect(screen.queryByTestId('compact-sticky-bar')).not.toBeInTheDocument();
+
+      // Prose containers enforce 65ch reading width
+      const proseBlocks = Array.from(container.querySelectorAll('.editorial-prose'));
+      expect(proseBlocks.length).toBeGreaterThan(0);
+      for (const prose of proseBlocks) {
+        expect(prose.className).toContain('max-w-[65ch]');
+      }
+
+      // Equation blocks & benchmark table wrapper enforce min-w-0 max-w-full overflow-x-auto
+      const katexWrappers = Array.from(
+        container.querySelectorAll('.katex-block-wrapper'),
+      );
+      expect(katexWrappers.length).toBeGreaterThan(0);
+      for (const kw of katexWrappers) {
+        expect(kw.className).toContain('min-w-0');
+        expect(kw.className).toContain('max-w-full');
+        expect(kw.className).toContain('overflow-x-auto');
+      }
+
+      const tableParent = screen.getByRole('table').parentElement;
+      expect(tableParent?.className).toContain('min-w-0');
+      expect(tableParent?.className).toContain('max-w-full');
+      expect(tableParent?.className).toContain('overflow-x-auto');
+
+      // Simulate scrolling past full citation header -> compact sticky mini-bar appears
+      expect(observerCallback).not.toBeNull();
+      const { act } = await import('@testing-library/react');
+      act(() => {
+        observerCallback!([
+          { isIntersecting: false } as IntersectionObserverEntry,
+        ]);
+      });
+
+      const compactBar = screen.getByTestId('compact-sticky-bar');
+      expect(compactBar.className).toContain('h-[46px]');
+      expect(compactBar.className).toContain('md:sticky');
+      expect(within(compactBar).getByText('Vanilla DeepONet')).toBeInTheDocument();
+      expect(within(compactBar).getByText('(2021)')).toBeInTheDocument();
+      expect(
+        within(compactBar).getByRole('link', { name: /Diff Studio/i }),
+      ).toHaveAttribute('href', '/studio?tab=diff&paper=lu2021deeponet');
+      expect(
+        within(compactBar).getByRole('button', { name: /複製 BibTeX/i }),
+      ).toBeInTheDocument();
+
+      // Simulate scrolling back to top -> compact mini-bar hides
+      act(() => {
+        observerCallback!([
+          { isIntersecting: true } as IntersectionObserverEntry,
+        ]);
+      });
+      expect(screen.queryByTestId('compact-sticky-bar')).not.toBeInTheDocument();
+    } finally {
+      globalThis.IntersectionObserver = origIO;
+    }
+  });
 });
 
 describe('MatrixPage & exportUtils', () => {
@@ -475,5 +566,190 @@ describe('MatrixPage & exportUtils', () => {
       expect(screen.getByText(/複製失敗，請改用匯出/)).toBeInTheDocument();
     });
     expect(screen.queryByText(/已複製 Markdown/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the paper name column sticky at left-0 with opaque bg-surface and renders mobile right-edge scroll fade', () => {
+    renderMatrix();
+
+    const table = screen.getByRole('table');
+    const methodHeader = within(table).getByRole('columnheader', {
+      name: /方法與年份/,
+    });
+    expect(methodHeader.className).toContain('sticky');
+    expect(methodHeader.className).toContain('left-0');
+    expect(methodHeader.className).toContain('bg-surface');
+
+    const firstBodyRow = within(table).getAllByRole('row')[1];
+    const firstCell = within(firstBodyRow).getAllByRole('cell')[0];
+    expect(firstCell.className).toContain('sticky');
+    expect(firstCell.className).toContain('left-0');
+    expect(firstCell.className).toContain('z-10');
+    expect(firstCell.className).toContain('bg-surface');
+
+    expect(screen.getByTestId('matrix-scroll-fade')).toBeInTheDocument();
+  });
+
+  it('exports verbatim BibTeX entries with header comment via exportPapersToBibtex and exposes .bib actions on MatrixPage', () => {
+    const emptyBib = exportPapersToBibtex([]);
+    expect(emptyBib).toBe('% Exported from Neural Operator Zoo (0 papers)\n');
+
+    const sample = [
+      corpus.papers.find((p) => p.id === 'lu2021deeponet')!,
+      corpus.papers.find((p) => p.id === 'mccabe2026walrus')!,
+    ];
+    const bib = exportPapersToBibtex(sample);
+    expect(bib.startsWith('% Exported from Neural Operator Zoo (2 papers)\n\n')).toBe(
+      true,
+    );
+    expect(bib).toContain(sample[0].bibtex.trim());
+    expect(bib).toContain(sample[1].bibtex.trim());
+    expect(bib).toContain(`${sample[0].bibtex.trim()}\n\n${sample[1].bibtex.trim()}`);
+
+    // Mock URL object creation & anchor click to verify download wiring without jsdom navigation
+    const createObjectURL = vi.fn(() => 'blob:mock-bib');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: revokeObjectURL,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    renderMatrix();
+
+    // Top toolbar batch .bib export
+    const exportBibBtn = screen.getByRole('button', {
+      name: /匯出 BibTeX \(\.bib\)/,
+    });
+    fireEvent.click(exportBibBtn);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    // Pin 1 paper -> Pin-to-Compare bar appears with 匯出釘選 .bib
+    const table = screen.getByRole('table');
+    const pinButtons = within(table).getAllByRole('button', {
+      name: /釘選對比/,
+    });
+    fireEvent.click(pinButtons[0]);
+
+    const pinBar = screen.getByTestId('pin-compare-bar');
+    const exportPinnedBibBtn = within(pinBar).getByRole('button', {
+      name: /匯出釘選 \.bib/,
+    });
+    fireEvent.click(exportPinnedBibBtn);
+    expect(createObjectURL).toHaveBeenCalledTimes(2);
+    expect(clickSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('scores operators deterministically and renders interactive 4-question Decision Wizard with Top 3 recs and Top-2 Diff Studio link', () => {
+    // Pure recommender sanity across key SciML profiles
+    const uqRecs = recommendOperators(corpus.papers, {
+      geometry: 'any',
+      dataRegime: 'any',
+      extraNeed: 'uq',
+      inferenceScale: 'any',
+    });
+    expect(uqRecs).toHaveLength(3);
+    expect(uqRecs.every((r) => r.paper.matrixAttributes.uqSupport)).toBe(true);
+    expect(uqRecs.map((r) => r.paper.id)).toContain('moya2025conformalized');
+
+    const pretrainRecs = recommendOperators(corpus.papers, {
+      geometry: 'regular',
+      dataRegime: 'pretrain',
+      extraNeed: 'multi',
+      inferenceScale: 'any',
+    });
+    expect(pretrainRecs).toHaveLength(3);
+    expect(
+      pretrainRecs.every(
+        (r) => r.paper.matrixAttributes.dataRequirement === 'Pretrain + Few-shot',
+      ),
+    ).toBe(true);
+
+    renderMatrix();
+
+    const wizard = screen.getByTestId('decision-wizard-section');
+    // Starts collapsed cleanly so the comparison matrix remains above the fold
+    expect(
+      within(wizard).queryByTestId('wizard-recommendations'),
+    ).not.toBeInTheDocument();
+
+    // Expand the 4-question Decision Wizard
+    fireEvent.click(
+      within(wizard).getByRole('button', { name: /選型決策精靈/ }),
+    );
+    expect(
+      within(wizard).getByTestId('wizard-recommendations'),
+    ).toBeInTheDocument();
+
+    // Select UQ need + physics-informed regime -> Top 3 updates and exposes Top-2 Diff Studio link
+    fireEvent.click(
+      within(wizard).getByLabelText(/需要不確定度量化（UQ）/),
+    );
+    fireEvent.click(
+      within(wizard).getByLabelText(/資料稀缺但已知 PDE（物理約束）/),
+    );
+
+    const rec1 = within(wizard).getByTestId('wizard-rec-1');
+    const rec2 = within(wizard).getByTestId('wizard-rec-2');
+    const rec3 = within(wizard).getByTestId('wizard-rec-3');
+    expect(rec1).toBeInTheDocument();
+    expect(rec2).toBeInTheDocument();
+    expect(rec3).toBeInTheDocument();
+
+    const compareTop2Link = within(wizard).getByRole('link', {
+      name: /並排比較前 2 名/,
+    });
+    expect(compareTop2Link.getAttribute('href')).toMatch(
+      /^\/studio\?tab=diff&paper=[a-z0-9]+&compare=[a-z0-9]+$/,
+    );
+
+    // Every recommendation links directly to its paper detail page
+    const rec1DetailLink = within(rec1).getByRole('link', { name: /詳閱解析/ });
+    expect(rec1DetailLink.getAttribute('href')).toMatch(/^\/paper\/[a-z0-9]+$/);
+  });
+});
+
+describe('Wave 2 UI copy hygiene & structural regression checks', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('omits decorative 01-05 section prefixes and visible ASCII u_t/u_xx subscripts on PaperDetailPage', () => {
+    const { container } = renderPaperDetail('/paper/wang2021pideeponet');
+
+    // No decorative chapter numbers 01..05 next to section headings
+    const sectionIds = [
+      'section-background',
+      'section-math',
+      'section-theory',
+      'section-benchmarks',
+      'section-limitations',
+    ];
+    for (const [idx, secId] of sectionIds.entries()) {
+      const section = container.querySelector(`#${secId}`);
+      expect(section).not.toBeNull();
+      const heading = section!.querySelector('h2');
+      expect(heading).not.toBeNull();
+      const prefix = `0${idx + 1}`;
+      expect(heading!.textContent).not.toContain(prefix);
+      expect(heading!.previousElementSibling?.textContent?.trim()).not.toBe(
+        prefix,
+      );
+    }
+
+    // Zero raw ASCII u_t / u_xx / RdBu_r leaked in visible text or titles
+    const visibleText = container.textContent ?? '';
+    expect(visibleText).not.toMatch(/\bu_t\b|\bu_xx\b|\bRdBu_r\b/);
+    const linksWithTitle = Array.from(container.querySelectorAll('a[title]'));
+    for (const link of linksWithTitle) {
+      const title = link.getAttribute('title') ?? '';
+      expect(title).not.toMatch(/\bu_t\b|\bu_xx\b|\bRdBu_r\b/);
+    }
   });
 });

@@ -54,22 +54,22 @@ export function Layout({ children }: LayoutProps) {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-ink">
+    <div className="flex min-h-screen min-w-0 flex-col overflow-x-clip bg-canvas text-ink">
       <Header onOpenSearch={openSearch} />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 pt-4 pb-8 sm:px-6 sm:pt-5 lg:px-8">
         {children}
       </main>
 
-      <footer className="mt-16 border-t border-hairline bg-surface/60">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-2 px-4 py-6 text-xs text-ink-secondary sm:flex-row sm:items-center sm:px-6 lg:px-8">
+      <footer className="mt-12 border-t border-hairline bg-surface/60">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-2 px-4 py-5 text-[13px] text-ink-secondary sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <p className="font-editorial text-sm text-ink">
             Neural Operator Zoo{' '}
-            <span className="font-sans text-xs text-ink-muted">
-              — DeepONet 與算子學習互動知識庫
+            <span className="font-sans text-[13px] text-ink-muted">
+              · DeepONet 與算子學習互動知識庫
             </span>
           </p>
-          <p className="font-mono text-[11px] text-ink-muted">
+          <p className="text-[13px] text-ink-muted tabular-nums">
             {corpus.papers.length} papers · {corpus.tracks.length} tracks ·{' '}
             {corpus.edges.length} lineage edges
           </p>

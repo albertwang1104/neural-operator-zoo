@@ -434,7 +434,90 @@ describe('CorpusContext & Global Shell', () => {
     );
 
     expect(
-      screen.getByRole('heading', { name: '全景演化與文獻圖譜' }),
+      screen.getByRole('heading', { name: 'DeepONet 與算子學習演化系譜' }),
     ).toBeInTheDocument();
+  });
+
+  it('renders single-line whitespace-nowrap wordmark without uppercase subtitle, bottom-0 active indicator, and auto-closes mobile menu on route navigation', () => {
+    render(
+      <ThemeProvider>
+        <CorpusProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <AppRoutes />
+          </MemoryRouter>
+        </CorpusProvider>
+      </ThemeProvider>,
+    );
+
+    const header = screen.getByRole('banner');
+    const wordmark = within(header).getByText('Neural Operator Zoo');
+    expect(wordmark.className).toContain('whitespace-nowrap');
+    expect(wordmark.className).toContain('text-[1.15rem]');
+    expect(
+      within(header).queryByText(/DeepONet & Operator Learning Atlas/i),
+    ).not.toBeInTheDocument();
+
+    // Active nav indicator anchored cleanly at bottom-0
+    const activeIndicator = within(header).getByTestId('nav-active-indicator');
+    expect(activeIndicator.className).toContain('bottom-0');
+    expect(activeIndicator.className).not.toContain('-bottom-[11px]');
+
+    // Open mobile menu drawer
+    const menuBtn = within(header).getByRole('button', { name: '開啟導覽選單' });
+    fireEvent.click(menuBtn);
+    expect(
+      within(header).getByRole('navigation', { name: '行動版導覽列' }),
+    ).toBeInTheDocument();
+
+    // Navigate via Cmd+K + Enter (route change) -> mobile menu auto-closes
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    const dialog = screen.getByRole('dialog');
+    const searchInput = within(dialog).getByRole('searchbox');
+    fireEvent.change(searchInput, { target: { value: 'POD-DeepONet' } });
+    fireEvent.keyDown(searchInput, { key: 'Enter' });
+
+    expect(
+      within(header).queryByRole('navigation', { name: '行動版導覽列' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('has zero transition-all occurrences across src/ and Cool Architectural Paper White tokens in editorial.css', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const srcRoot = path.resolve(process.cwd(), 'src');
+
+    const walk = (dir: string): string[] => {
+      const results: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          results.push(...walk(full));
+        } else if (/\.(ts|tsx|css)$/.test(entry.name)) {
+          results.push(full);
+        }
+      }
+      return results;
+    };
+
+    const offending: string[] = [];
+    for (const file of walk(srcRoot)) {
+      const content = fs.readFileSync(file, 'utf8');
+      if (content.includes('transition-all')) {
+        offending.push(path.relative(srcRoot, file));
+      }
+    }
+    expect(offending).toEqual([]);
+
+    const css = fs.readFileSync(
+      path.join(srcRoot, 'styles/editorial.css'),
+      'utf8',
+    );
+    expect(css).toContain('--bg-canvas: #FFFFFF;');
+    expect(css).toContain('--bg-subtle: #F6F7F9;');
+    expect(css).toContain('--ink-muted: #5E6670;');
+    expect(css).toContain('--ink-muted: #8D98A7;');
+    expect(css).toContain('max-width: 65ch;');
+    expect(css).toContain('cubic-bezier(0.22, 1, 0.36, 1)');
+    expect(css).toContain('.react-flow__edge-path');
   });
 });

@@ -76,6 +76,114 @@ const QUICK_PRESETS: Array<{
   },
 ];
 
+interface EquationTermMapping {
+  targetId: string;
+  latex: string;
+  roleZh: string;
+}
+
+export const EQUATION_TERM_STRIPS: Record<
+  BlueprintFamily,
+  readonly EquationTermMapping[]
+> = {
+  deeponet: [
+    { targetId: 'input', latex: '$u(x)$', roleZh: '輸入感測' },
+    { targetId: 'branch', latex: '$b_k(u)$', roleZh: 'Branch 係數' },
+    { targetId: 'geometry', latex: '$y \\in \\Omega$', roleZh: '幾何座標' },
+    { targetId: 'trunk', latex: '$\\tau_k(y)$', roleZh: 'Trunk 基底' },
+    {
+      targetId: 'fusion',
+      latex: '$\\sum b_k \\cdot \\tau_k + b_0$',
+      roleZh: '內積融合',
+    },
+    {
+      targetId: 'loss',
+      latex: '$\\mathcal{L}_{\\text{physics}} / \\mathcal{L}_{\\text{data}}$',
+      roleZh: '損失與物理',
+    },
+  ],
+  fno: [
+    { targetId: 'lifting', latex: '$P(a)$', roleZh: '升維' },
+    { targetId: 'fft', latex: '$\\mathcal{F}(v_t)$', roleZh: 'FFT' },
+    {
+      targetId: 'spectral_conv',
+      latex: '$R_\\phi \\cdot \\mathcal{F} v_t$',
+      roleZh: '譜卷積',
+    },
+    { targetId: 'ifft', latex: '$\\mathcal{F}^{-1}$', roleZh: 'IFFT' },
+    { targetId: 'local_skip', latex: '$W v_t(x)$', roleZh: '局部殘差' },
+    { targetId: 'projection', latex: '$Q(v_T)$', roleZh: '解場投影' },
+  ],
+  gno: [
+    { targetId: 'graph_build', latex: '$N_r(x)$', roleZh: '鄰域圖' },
+    { targetId: 'edge_kernel', latex: '$\\kappa_\\phi(x, y)$', roleZh: '邊核網路' },
+    {
+      targetId: 'message_passing',
+      latex: '$\\frac{1}{|N_r|}\\sum \\kappa_\\phi v_t$',
+      roleZh: '積分聚合',
+    },
+    {
+      targetId: 'node_update',
+      latex: '$\\sigma(W v_t + \\mathcal{K}_\\phi) \\to Q$',
+      roleZh: '節點更新',
+    },
+  ],
+  cno: [
+    { targetId: 'cno_lifting', latex: '$P(u)$', roleZh: '帶限升維' },
+    { targetId: 'cno_skip', latex: '$\\mathcal{I}_l$', roleZh: '跳躍不變' },
+    {
+      targetId: 'cno_encoder_decoder',
+      latex: '$\\mathcal{D}/\\mathcal{U},\\, \\mathcal{K}_w$',
+      roleZh: '多尺度 U-Net',
+    },
+    {
+      targetId: 'cno_antialias',
+      latex: '$\\widetilde{\\sigma}_w$',
+      roleZh: '防混疊激活',
+    },
+    { targetId: 'cno_projection', latex: '$Q(v_L)$', roleZh: '輸出投影' },
+  ],
+  transformer: [
+    {
+      targetId: 'tokenization',
+      latex: '$\\mathbf{x}^0 \\in \\mathbb{R}^{N\\times C}$',
+      roleZh: 'Token 化',
+    },
+    {
+      targetId: 'physics_attention',
+      latex: '$\\operatorname{Attn}(\\mathbf{z}_{1:M})$',
+      roleZh: '算子注意力',
+    },
+    {
+      targetId: 'ffn_operator',
+      latex: '$\\operatorname{FFN}(\\operatorname{LN}(\\hat{\\mathbf{x}}))$',
+      roleZh: '前饋混合',
+    },
+    {
+      targetId: 'coord_decoding',
+      latex: '$\\operatorname{Dec}(y, \\mathbf{x}^L)$',
+      roleZh: '座標解碼',
+    },
+  ],
+  foundation: [
+    {
+      targetId: 'task_prompts',
+      latex: '$\\{(c_j, v_j)\\}_{j=1}^K$',
+      roleZh: '多 PDE 提示',
+    },
+    {
+      targetId: 'unified_backbone',
+      latex: '$\\operatorname{Backbone}_\\Theta(\\mathcal{P}; \\Delta t)$',
+      roleZh: '預訓練骨幹',
+    },
+    {
+      targetId: 'readout',
+      latex: '$\\hat{v}_q(y)$',
+      roleZh: '目標推論',
+    },
+  ],
+};
+
 function getTrackAccentColor(track: Track | undefined, isDark: boolean): string {
   if (!track) return isDark ? '#7CB4E8' : '#2B5B84';
   return isDark ? (track.darkColor ?? track.color) : track.color;
@@ -180,7 +288,7 @@ function PaperSelector({
 
   return (
     <div ref={containerRef} className="relative min-w-0 flex-1">
-      <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+      <span className="mb-1 block text-[13px] font-medium text-ink-muted">
         {label}
       </span>
       <button
@@ -203,10 +311,10 @@ function PaperSelector({
           <span className="truncate font-semibold text-ink">
             {selectedPaper.shortName}
           </span>
-          <span className="shrink-0 font-mono text-xs text-ink-muted">
+          <span className="shrink-0 text-[13px] text-ink-muted tabular-nums">
             ({selectedPaper.year})
           </span>
-          <span className="hidden shrink-0 rounded border border-hairline bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary sm:inline">
+          <span className="hidden shrink-0 rounded bg-subtle px-1.5 py-0.5 text-xs text-ink-secondary sm:inline">
             {FAMILY_LABELS[selectedPaper.architectureDiff.baseDiagram].short}
           </span>
         </span>
@@ -238,7 +346,7 @@ function PaperSelector({
               data-testid={`paper-selector-${slot}-search`}
               placeholder="搜尋論文簡稱、標題、年份或家族…"
               aria-label={`搜尋 ${label}`}
-              className="w-full bg-transparent text-xs text-ink placeholder:text-ink-muted focus:outline-none"
+              className="w-full bg-transparent text-[13px] text-ink placeholder:text-ink-muted focus:outline-none"
             />
             {query && (
               <button
@@ -254,7 +362,7 @@ function PaperSelector({
 
           <div className="max-h-72 overflow-y-auto p-1.5">
             {groupedPapers.length === 0 ? (
-              <p className="px-3 py-4 text-center text-xs text-ink-muted">
+              <p className="px-3 py-4 text-center text-[13px] text-ink-muted">
                 找不到符合「{query}」的論文
               </p>
             ) : (
@@ -262,7 +370,7 @@ function PaperSelector({
                 const trackColor = getTrackAccentColor(track, isDark);
                 return (
                   <div key={track.id} className="mb-2 last:mb-0">
-                    <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold text-ink-muted">
+                    <div className="flex items-center gap-1.5 px-2 py-1 text-[13px] font-semibold text-ink-muted">
                       <span
                         className="h-2 w-2 rounded-full"
                         style={{ backgroundColor: trackColor }}
@@ -284,9 +392,9 @@ function PaperSelector({
                               onSelect(paper.id);
                               setOpen(false);
                             }}
-                            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors ${
                               isCurrent
-                                ? 'bg-accent text-white dark:text-slate-950 font-medium'
+                                ? 'bg-accent font-medium text-white dark:text-slate-950'
                                 : 'text-ink hover:bg-subtle'
                             }`}
                           >
@@ -300,7 +408,7 @@ function PaperSelector({
                                 {paper.shortName}
                               </span>
                               <span
-                                className={`shrink-0 font-mono text-[11px] ${
+                                className={`shrink-0 text-[13px] tabular-nums ${
                                   isCurrent ? 'opacity-85' : 'text-ink-muted'
                                 }`}
                               >
@@ -308,7 +416,7 @@ function PaperSelector({
                               </span>
                             </span>
                             <span
-                              className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                              className={`shrink-0 rounded px-1.5 py-0.5 text-xs ${
                                 isCurrent
                                   ? 'bg-black/15 text-current'
                                   : 'bg-subtle text-ink-secondary'
@@ -361,43 +469,52 @@ function PaperDiffPanel({
   const { architectureDiff } = paper;
   const isDeepONet = architectureDiff.baseDiagram === 'deeponet';
   const familyInfo = FAMILY_LABELS[architectureDiff.baseDiagram];
+  const [hoveredTarget, setHoveredTarget] = useState<string | null>(null);
+
+  const activeTargetId = isDeepONet ? selectedBlock : selectedModule;
+  const equationTerms = EQUATION_TERM_STRIPS[architectureDiff.baseDiagram];
+
+  const handleSelectTarget = (targetId: string) => {
+    if (isDeepONet) {
+      onSelectBlock(targetId as DeepONetBlockId);
+    } else {
+      onSelectModule(targetId);
+    }
+  };
 
   return (
     <article
       data-testid={`studio-panel-${slot}`}
-      className="editorial-card flex flex-col gap-4 rounded-xl p-4 sm:p-5"
+      className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-4 sm:p-5"
       style={{ borderTopWidth: '3px', borderTopColor: trackColor }}
     >
       {/* Paper Header */}
       <header className="space-y-2 border-b border-hairline pb-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+          <div className="flex flex-wrap items-center gap-2">
             {compact && (
-              <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-ink-secondary">
+              <span className="rounded bg-subtle px-1.5 py-0.5 font-semibold text-ink-secondary">
                 Paper {slot.toUpperCase()}
               </span>
             )}
             <span
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
-              style={{
-                backgroundColor: `${trackColor}18`,
-                color: trackColor,
-                border: `1px solid ${trackColor}44`,
-              }}
+              className="inline-flex items-center gap-1.5 font-medium"
+              style={{ color: trackColor }}
             >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: trackColor }}
+                aria-hidden="true"
+              />
               {track?.titleZh ?? paper.track}
             </span>
-            <span className="rounded border border-hairline bg-subtle px-2 py-0.5 font-mono text-[11px] text-ink-secondary">
-              {familyInfo.label}
-            </span>
-            <span className="font-mono text-xs text-ink-muted">
-              {paper.year}
-            </span>
+            <span className="text-ink-muted">· {familyInfo.label}</span>
+            <span className="text-ink-muted tabular-nums">· {paper.year}</span>
           </div>
 
           <Link
             to={`/paper/${paper.id}`}
-            className="inline-flex items-center gap-1 text-xs font-medium text-accent transition-colors hover:text-accent-hover"
+            className="inline-flex items-center gap-1 text-[13px] font-medium text-accent transition-colors hover:text-accent-hover"
           >
             閱讀深度解析
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -408,13 +525,62 @@ function PaperDiffPanel({
           <h2 className="font-editorial text-xl font-semibold text-ink sm:text-2xl">
             {paper.shortName}
           </h2>
-          <p className="mt-0.5 text-xs text-ink-muted">{paper.title}</p>
+          <p className="mt-0.5 text-[13px] text-ink-muted">{paper.title}</p>
         </div>
 
         <p className="text-sm leading-relaxed text-ink-secondary">
           <MathText text={paper.summary} />
         </p>
       </header>
+
+      {/* Interactive Equation ↔ Diagram Bidirectional Term Strip */}
+      <div
+        data-testid="equation-term-strip"
+        role="group"
+        aria-label="公式符號與架構模組雙向聯動"
+        className="flex flex-wrap items-center gap-1.5 rounded-lg bg-subtle/60 px-3 py-2"
+      >
+        <span className="mr-1 text-[13px] font-medium text-ink-muted">
+          符號 ↔ 模組：
+        </span>
+        {equationTerms.map((term) => {
+          const isSelected = activeTargetId === term.targetId;
+          const isHovered = hoveredTarget === term.targetId;
+          const isActive = isSelected || isHovered;
+          return (
+            <button
+              key={term.targetId}
+              type="button"
+              data-testid={`eq-term-${term.targetId}`}
+              data-target-id={term.targetId}
+              data-active={isActive ? 'true' : 'false'}
+              aria-label={`${term.roleZh} (${term.targetId})`}
+              aria-pressed={isSelected}
+              onClick={() => handleSelectTarget(term.targetId)}
+              onMouseEnter={() => setHoveredTarget(term.targetId)}
+              onMouseLeave={() => setHoveredTarget(null)}
+              style={
+                isActive
+                  ? {
+                      borderColor: trackColor,
+                      backgroundColor: `${trackColor}18`,
+                    }
+                  : undefined
+              }
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[13px] transition-colors ${
+                isActive
+                  ? 'font-semibold text-ink'
+                  : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
+              }`}
+            >
+              <span className="text-ink" aria-hidden="true">
+                <MathText text={term.latex} />
+              </span>
+              <span className="text-xs text-ink-muted">{term.roleZh}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {/* Interactive Blueprint (DeepONet 6-Block OR 1 of 5 Non-DeepONet Schematics) */}
       {isDeepONet ? (
@@ -423,6 +589,8 @@ function PaperDiffPanel({
           trackColor={trackColor}
           selectedBlock={selectedBlock}
           onSelectBlock={onSelectBlock}
+          hoveredBlock={hoveredTarget as DeepONetBlockId | null}
+          onHoverBlock={setHoveredTarget}
           compact={compact}
         />
       ) : (
@@ -432,27 +600,26 @@ function PaperDiffPanel({
           trackColor={trackColor}
           selectedModule={selectedModule}
           onSelectModule={onSelectModule}
+          hoveredModule={hoveredTarget}
+          onHoverModule={setHoveredTarget}
           compact={compact}
         />
       )}
 
-      {/* Vanilla vs Variant KaTeX Formula Diff Card */}
+      {/* Vanilla vs Variant KaTeX Formula Diff */}
       <section
         data-testid="formula-diff-card"
         aria-label={`${paper.shortName} 公式對比`}
-        className="rounded-xl border border-hairline bg-subtle/40 p-3.5 sm:p-4"
+        className="border-t border-hairline pt-4"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+          <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-secondary">
             <Sparkles
               className="h-3.5 w-3.5"
               style={{ color: trackColor }}
               aria-hidden="true"
             />
             Vanilla DeepONet vs. {paper.shortName} 公式對比
-          </span>
-          <span className="font-mono text-[11px] text-ink-muted">
-            Formula Diff
           </span>
         </div>
 
@@ -461,19 +628,19 @@ function PaperDiffPanel({
             compact ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'
           }`}
         >
-          <div className="rounded-lg border border-hairline bg-surface p-3">
-            <div className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+          <div className="rounded-lg bg-subtle/60 p-3.5">
+            <div className="mb-1.5 text-[13px] font-medium text-ink-muted">
               Baseline · Vanilla DeepONet
             </div>
             <KaTeXBlock math={architectureDiff.vanillaFormula} />
           </div>
 
           <div
-            className="rounded-lg border bg-surface p-3"
-            style={{ borderColor: `${trackColor}66` }}
+            className="rounded-lg bg-subtle/60 p-3.5"
+            style={{ borderLeftWidth: '3px', borderLeftColor: trackColor }}
           >
             <div
-              className="mb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider"
+              className="mb-1.5 text-[13px] font-semibold"
               style={{ color: trackColor }}
             >
               {isDeepONet ? 'Variant' : 'Operator'} · {paper.shortName}
@@ -539,52 +706,52 @@ function CompareDiffSummary({
   return (
     <section
       data-testid="compare-diff-summary"
-      className="editorial-card rounded-xl p-4 sm:p-5"
+      className="border-t border-hairline pt-6"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <GitCompareArrows
             className="h-4 w-4 text-accent"
             aria-hidden="true"
           />
           <h3 className="font-editorial text-lg font-semibold text-ink">
-            雙篇結構化差異摘要（Side-by-Side Diff Summary）
+            雙篇結構化差異摘要
           </h3>
         </div>
-        <span className="font-mono text-xs text-ink-muted">
+        <span className="text-[13px] text-ink-muted">
           {paperA.shortName} vs. {paperB.shortName}
         </span>
       </div>
 
       {bothDeepONet && (
-        <div className="mb-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <div className="rounded-lg border border-hairline bg-subtle/50 p-3">
-            <div className="font-mono text-[11px] font-semibold uppercase text-ink-muted">
+        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-lg bg-subtle/60 p-3.5">
+            <div className="text-[13px] font-medium text-ink-muted tabular-nums">
               共同改動模組 ({sharedBlocks.length})
             </div>
-            <p className="mt-1 text-xs font-medium text-ink">
+            <p className="mt-1 text-sm font-medium text-ink">
               {formatBlockList(sharedBlocks)}
             </p>
           </div>
           <div
-            className="rounded-lg border border-hairline bg-subtle/50 p-3"
+            className="rounded-lg bg-subtle/60 p-3.5"
             style={{ borderLeftWidth: '3px', borderLeftColor: colorA }}
           >
-            <div className="font-mono text-[11px] font-semibold uppercase text-ink-muted">
+            <div className="text-[13px] font-medium text-ink-muted tabular-nums">
               僅 {paperA.shortName} 改動 ({onlyABlocks.length})
             </div>
-            <p className="mt-1 text-xs font-medium text-ink">
+            <p className="mt-1 text-sm font-medium text-ink">
               {formatBlockList(onlyABlocks)}
             </p>
           </div>
           <div
-            className="rounded-lg border border-hairline bg-subtle/50 p-3"
+            className="rounded-lg bg-subtle/60 p-3.5"
             style={{ borderLeftWidth: '3px', borderLeftColor: colorB }}
           >
-            <div className="font-mono text-[11px] font-semibold uppercase text-ink-muted">
+            <div className="text-[13px] font-medium text-ink-muted tabular-nums">
               僅 {paperB.shortName} 改動 ({onlyBBlocks.length})
             </div>
-            <p className="mt-1 text-xs font-medium text-ink">
+            <p className="mt-1 text-sm font-medium text-ink">
               {formatBlockList(onlyBBlocks)}
             </p>
           </div>
@@ -592,13 +759,11 @@ function CompareDiffSummary({
       )}
 
       <div className="overflow-x-auto">
-        <table className="booktabs-table text-xs sm:text-sm">
+        <table className="booktabs-table text-[13px] sm:text-sm">
           <thead>
             <tr>
-              <th className="w-36 font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-                比較維度
-              </th>
-              <th className="font-semibold text-ink">
+              <th className="w-36 font-semibold text-ink-muted">比較維度</th>
+              <th className="font-semibold text-ink tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <span
                     className="h-2.5 w-2.5 rounded-full"
@@ -608,7 +773,7 @@ function CompareDiffSummary({
                   {paperA.shortName} ({paperA.year})
                 </span>
               </th>
-              <th className="font-semibold text-ink">
+              <th className="font-semibold text-ink tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <span
                     className="h-2.5 w-2.5 rounded-full"
@@ -641,19 +806,19 @@ function CompareDiffSummary({
             </tr>
             <tr>
               <td className="font-medium text-ink">離散無關性</td>
-              <td className="font-mono text-xs">
+              <td className="tabular-nums">
                 {paperA.matrixAttributes.discretizationInvariant}
               </td>
-              <td className="font-mono text-xs">
+              <td className="tabular-nums">
                 {paperB.matrixAttributes.discretizationInvariant}
               </td>
             </tr>
             <tr>
               <td className="font-medium text-ink">複雜幾何支援</td>
-              <td className="font-mono text-xs">
+              <td className="tabular-nums">
                 {paperA.matrixAttributes.complexGeometry}
               </td>
-              <td className="font-mono text-xs">
+              <td className="tabular-nums">
                 {paperB.matrixAttributes.complexGeometry}
               </td>
             </tr>
@@ -669,10 +834,10 @@ function CompareDiffSummary({
             </tr>
             <tr>
               <td className="font-medium text-ink">計算複雜度</td>
-              <td>
+              <td className="tabular-nums">
                 <MathText text={paperA.matrixAttributes.complexity} />
               </td>
-              <td>
+              <td className="tabular-nums">
                 <MathText text={paperB.matrixAttributes.complexity} />
               </td>
             </tr>
@@ -883,8 +1048,8 @@ export function ArchitectureDiffStudio({
 
   return (
     <div className="space-y-5">
-      {/* Control Toolbar */}
-      <section className="editorial-card rounded-xl p-4 sm:p-5">
+      {/* Flat Control Toolbar */}
+      <section className="space-y-3 border-b border-hairline pb-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <PaperSelector
             slot="a"
@@ -901,7 +1066,7 @@ export function ArchitectureDiffStudio({
               type="button"
               onClick={handleToggleCompare}
               aria-pressed={compareMode}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-[13px] font-medium transition-colors ${
                 compareMode
                   ? 'border-accent bg-accent text-white dark:text-slate-950'
                   : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle'
@@ -917,7 +1082,7 @@ export function ArchitectureDiffStudio({
                 onClick={handleSwapPapers}
                 aria-label="對調 Paper A 與 Paper B"
                 title="對調 A ↔ B"
-                className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-2 text-[13px] font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
               >
                 <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">對調</span>
@@ -939,10 +1104,8 @@ export function ArchitectureDiffStudio({
         </div>
 
         {/* Quick-Pick Representative Presets */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-hairline pt-3">
-          <span className="mr-1 font-mono text-[11px] text-ink-muted">
-            快速範例：
-          </span>
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <span className="mr-1 text-[13px] text-ink-muted">快速範例：</span>
           {QUICK_PRESETS.map((preset) => {
             const isActive = preset.paperB
               ? compareMode &&
@@ -954,9 +1117,9 @@ export function ArchitectureDiffStudio({
                 key={preset.label}
                 type="button"
                 onClick={() => handleApplyPreset(preset.paperA, preset.paperB)}
-                className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
+                className={`rounded-full border px-2.5 py-0.5 text-[13px] transition-colors ${
                   isActive
-                    ? 'border-accent bg-accent text-white dark:text-slate-950 font-medium'
+                    ? 'border-accent bg-accent font-medium text-white dark:text-slate-950'
                     : 'border-hairline bg-subtle/60 text-ink-secondary hover:border-border-strong hover:text-ink'
                 }`}
               >

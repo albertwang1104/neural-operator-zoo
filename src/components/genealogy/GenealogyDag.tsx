@@ -3,10 +3,10 @@ import {
   Background,
   BackgroundVariant,
   Controls,
-  MarkerType,
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
+  ViewportPortal,
   useReactFlow,
   type NodeMouseHandler,
 } from '@xyflow/react';
@@ -16,10 +16,8 @@ import { useCorpus } from '../../context/CorpusContext';
 import { useTheme } from '../../context/ThemeContext';
 import type { LineageEdge, Paper } from '../../types/corpus';
 import {
-  EDGE_RELATION_ORDER,
-  EDGE_RELATION_STYLES,
+  applyDagFocusEdges,
   buildDagreLayout,
-  getEdgeRelationColor,
   getLineageChain,
   getTrackAccentColor,
   type LineageFlowEdge,
@@ -81,20 +79,18 @@ function GenealogyDagCanvas({
     [allEdges, visibleIdSet],
   );
 
-  const relationCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const edge of visibleLineageEdges) {
-      counts.set(edge.relation, (counts.get(edge.relation) ?? 0) + 1);
-    }
-    return counts;
-  }, [visibleLineageEdges]);
-
   const activeChain = useMemo(() => {
     if (!activeFocusId) {
       return null;
     }
     return getLineageChain(activeFocusId, visibleLineageEdges);
   }, [activeFocusId, visibleLineageEdges]);
+
+  const focusPaper = activeFocusId ? paperById.get(activeFocusId) : undefined;
+  const focusAccentColor = useMemo(() => {
+    const focusTrack = focusPaper ? trackById.get(focusPaper.track) : undefined;
+    return getTrackAccentColor(focusTrack, isDark);
+  }, [focusPaper, trackById, isDark]);
 
   const styledNodes: PaperFlowNode[] = useMemo(() => {
     if (!activeFocusId || !activeChain) {
@@ -138,34 +134,13 @@ function GenealogyDagCanvas({
     if (!activeFocusId || !activeChain) {
       return baseLayout.edges;
     }
-
-    return baseLayout.edges.map((edge) => {
-      const edgeKey = edge.data?.edgeKey ?? `${edge.source}->${edge.target}`;
-      const inChain = activeChain.edgeKeys.has(edgeKey);
-      const rel = edge.data?.relation ?? 'extends';
-      const strokeColor = getEdgeRelationColor(rel, isDark);
-      const relStyle = EDGE_RELATION_STYLES[rel];
-
-      return {
-        ...edge,
-        animated: inChain,
-        zIndex: inChain ? 15 : 0,
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          width: inChain ? 16 : 12,
-          height: inChain ? 16 : 12,
-          color: strokeColor,
-        },
-        style: {
-          ...edge.style,
-          stroke: strokeColor,
-          strokeWidth: inChain ? 2.5 : 1.2,
-          strokeDasharray: relStyle.strokeDasharray,
-          opacity: inChain ? 1 : 0.14,
-        },
-      };
-    });
-  }, [baseLayout.edges, activeFocusId, activeChain, isDark]);
+    return applyDagFocusEdges(
+      baseLayout.edges,
+      activeChain.edgeKeys,
+      focusAccentColor,
+      isDark,
+    );
+  }, [baseLayout.edges, activeFocusId, activeChain, focusAccentColor, isDark]);
 
   // Refit viewport smoothly when the filtered node set changes
   const paperKeySignature = useMemo(
@@ -178,7 +153,7 @@ function GenealogyDagCanvas({
       return;
     }
     const rafId = window.requestAnimationFrame(() => {
-      fitView({ padding: 0.16, duration: 220, maxZoom: 1.15 });
+      fitView({ padding: 0.14, duration: 220, maxZoom: 1.15 });
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [paperKeySignature, papers.length, fitView]);
@@ -205,7 +180,7 @@ function GenealogyDagCanvas({
   );
 
   const handleFitView = useCallback(() => {
-    fitView({ padding: 0.16, duration: 260, maxZoom: 1.15 });
+    fitView({ padding: 0.14, duration: 260, maxZoom: 1.15 });
   }, [fitView]);
 
   const miniMapNodeColor = useCallback(
@@ -216,12 +191,10 @@ function GenealogyDagCanvas({
     [trackById, isDark],
   );
 
-  const focusPaper = activeFocusId ? paperById.get(activeFocusId) : undefined;
-
   if (papers.length === 0) {
     return (
       <div className="space-y-3" data-testid="genealogy-dag-empty">
-        <div className="editorial-card flex flex-col items-center justify-center rounded-xl px-6 py-20 text-center">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-hairline bg-subtle/40 px-6 py-20 text-center">
           <p className="font-editorial text-lg font-medium text-ink">
             沒有符合目前篩選條件的文獻
           </p>
@@ -232,52 +205,30 @@ function GenealogyDagCanvas({
             <button
               type="button"
               onClick={onResetFilters}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-subtle"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               重設篩選
             </button>
           )}
         </div>
-        <EdgeRelationLegend isDark={isDark} relationCounts={relationCounts} />
       </div>
     );
   }
 
   return (
-    <div className="space-y-3" data-testid="genealogy-dag">
+    <div className="space-y-2.5" data-testid="genealogy-dag">
       <div
-        className="editorial-card relative h-[560px] w-full overflow-hidden rounded-xl sm:h-[640px]"
-        style={{ backgroundColor: isDark ? '#111317' : '#FAF8F4' }}
+        className="relative h-[520px] w-full overflow-hidden rounded-xl border border-hairline sm:h-[580px]"
+        style={{ backgroundColor: 'var(--bg-canvas)' }}
       >
-        {/* Top-left floating status / lineage focus indicator */}
-        <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2">
-          <div className="pointer-events-auto rounded-lg border border-hairline bg-surface/92 px-3 py-1.5 text-xs shadow-xs backdrop-blur-xs">
-            {focusPaper && activeChain ? (
-              <span className="text-ink">
-                <strong className="font-editorial font-semibold">
-                  {focusPaper.shortName}
-                </strong>
-                <span className="ml-2 font-mono text-[11px] text-ink-secondary">
-                  上游 {activeChain.ancestors.size} 篇 · 下游{' '}
-                  {activeChain.descendants.size} 篇
-                </span>
-              </span>
-            ) : (
-              <span className="text-ink-secondary">
-                懸停節點可高亮完整上下游系譜 · 點擊節點開啟側欄預覽（左→右依時間演化）
-              </span>
-            )}
-          </div>
-        </div>
-
         {/* Top-right fit view button */}
         <div className="absolute top-3 right-3 z-20">
           <button
             type="button"
             onClick={handleFitView}
             aria-label="重置視角至全圖"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface/92 px-2.5 py-1.5 text-xs font-medium text-ink-secondary shadow-xs backdrop-blur-xs transition-colors hover:border-border-strong hover:text-ink"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface/92 px-2.5 py-1.5 text-[13px] font-medium text-ink-secondary backdrop-blur-xs transition-colors hover:border-border-strong hover:text-ink"
           >
             <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">全圖適配</span>
@@ -293,7 +244,7 @@ function GenealogyDagCanvas({
           onNodeMouseLeave={handleNodeMouseLeave}
           onPaneClick={() => setHoveredPaperId(null)}
           fitView
-          fitViewOptions={{ padding: 0.16, maxZoom: 1.15 }}
+          fitViewOptions={{ padding: 0.14, maxZoom: 1.15 }}
           minZoom={0.18}
           maxZoom={1.8}
           nodesDraggable={false}
@@ -302,11 +253,75 @@ function GenealogyDagCanvas({
           proOptions={{ hideAttribution: true }}
           colorMode={isDark ? 'dark' : 'light'}
         >
+          {/* Subtle vertical chronological era swimlane bands locked to viewport pan/zoom */}
+          <ViewportPortal>
+            <div
+              data-testid="dag-era-swimlanes"
+              className="pointer-events-none"
+              style={{ position: 'absolute', inset: 0, zIndex: -1 }}
+            >
+              {baseLayout.eraSwimlanes.map((band, idx) => (
+                <div
+                  key={band.id}
+                  data-testid={`dag-era-band-${band.id}`}
+                  style={{
+                    position: 'absolute',
+                    left: band.xStart,
+                    top: band.yStart,
+                    width: band.width,
+                    height: band.height,
+                    borderRadius: 12,
+                    backgroundColor:
+                      idx % 2 === 1
+                        ? isDark
+                          ? 'rgba(148, 163, 184, 0.04)'
+                          : 'rgba(148, 163, 184, 0.055)'
+                        : 'transparent',
+                    borderLeft:
+                      idx > 0
+                        ? '1px dashed var(--border-hairline)'
+                        : undefined,
+                  }}
+                >
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 12,
+                      left: 14,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '3px 10px',
+                      borderRadius: 9999,
+                      backgroundColor: 'var(--bg-canvas)',
+                      border: '1px solid var(--border-hairline)',
+                      color: 'var(--ink-secondary)',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <span>{band.label}</span>
+                    <span
+                      style={{
+                        color: 'var(--ink-muted)',
+                        fontWeight: 500,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      ({band.paperCount})
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </ViewportPortal>
+
           <Background
             variant={BackgroundVariant.Dots}
             gap={20}
             size={1.25}
-            color={isDark ? '#2A303B' : '#D6CFC2'}
+            color={isDark ? '#2A303B' : '#D8DCE0'}
           />
           <Controls
             showInteractive={false}
@@ -316,7 +331,7 @@ function GenealogyDagCanvas({
           <MiniMap
             nodeColor={miniMapNodeColor}
             maskColor={
-              isDark ? 'rgba(17, 19, 23, 0.72)' : 'rgba(250, 248, 244, 0.72)'
+              isDark ? 'rgba(17, 19, 23, 0.72)' : 'rgba(255, 255, 255, 0.72)'
             }
             pannable
             zoomable
@@ -326,63 +341,37 @@ function GenealogyDagCanvas({
         </ReactFlow>
       </div>
 
-      {/* Color-coded edge relation legend */}
-      <EdgeRelationLegend isDark={isDark} relationCounts={relationCounts} />
-    </div>
-  );
-}
+      {/* Quiet single-line interaction guide & era strip below canvas frame */}
+      <div
+        data-testid="dag-hint-caption"
+        className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-secondary"
+      >
+        {focusPaper && activeChain ? (
+          <p className="text-ink tabular-nums">
+            <strong className="font-editorial font-semibold">
+              {focusPaper.shortName}
+            </strong>
+            <span className="ml-2 text-ink-secondary">
+              上游 {activeChain.ancestors.size} 篇 · 下游{' '}
+              {activeChain.descendants.size} 篇（連線標籤已顯示演化關係）
+            </span>
+          </p>
+        ) : (
+          <p>
+            懸停節點可高亮完整上下游系譜與連線關係標籤 · 點擊節點開啟側欄預覽（左→右依時代泳道演化）
+          </p>
+        )}
 
-function EdgeRelationLegend({
-  isDark,
-  relationCounts,
-}: {
-  isDark: boolean;
-  relationCounts: Map<string, number>;
-}) {
-  return (
-    <div
-      data-testid="edge-relation-legend"
-      className="editorial-card rounded-xl px-4 py-3"
-    >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-        <span className="font-mono text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
-          系譜關聯圖例
-        </span>
-        {EDGE_RELATION_ORDER.map((rel) => {
-          const meta = EDGE_RELATION_STYLES[rel];
-          const color = isDark ? meta.strokeDark : meta.strokeLight;
-          const count = relationCounts.get(rel) ?? 0;
-
-          return (
-            <div
-              key={rel}
-              className="inline-flex items-center gap-1.5 text-ink-secondary"
-            >
-              <svg
-                width="22"
-                height="10"
-                viewBox="0 0 22 10"
-                aria-hidden="true"
-                className="shrink-0"
-              >
-                <line
-                  x1="1"
-                  y1="5"
-                  x2="16"
-                  y2="5"
-                  stroke={color}
-                  strokeWidth="2"
-                  strokeDasharray={meta.strokeDasharray}
-                />
-                <polygon points="15,2 21,5 15,8" fill={color} />
-              </svg>
-              <span>{meta.labelZh}</span>
-              <span className="font-mono text-[10px] text-ink-muted">
-                ({count})
-              </span>
-            </div>
-          );
-        })}
+        <div
+          data-testid="dag-era-strip"
+          className="hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted tabular-nums lg:flex"
+        >
+          {baseLayout.eraSwimlanes.map((band) => (
+            <span key={band.id}>
+              {band.label} ({band.paperCount})
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   );

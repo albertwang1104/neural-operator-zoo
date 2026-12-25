@@ -1,0 +1,132 @@
+id: mccabe2024mpp
+shortName: MPP (AViT)
+title: "Multiple Physics Pretraining for Spatiotemporal Surrogate Models"
+authors:
+  - Michael McCabe
+  - Bruno Régaldo-Saint Blancard
+  - Liam Parker
+  - Ruben Ohana
+  - Miles Cranmer
+  - Alberto Bietti
+  - Michael Eickenberg
+  - Siavash Golkar
+  - Geraud Krawezik
+  - François Lanusse
+  - Mariel Pettee
+  - Tiberiu Tesileanu
+  - Kyunghyun Cho
+  - Shirley Ho
+year: 2024
+venue: "NeurIPS 2024 (Advances in Neural Information Processing Systems 37)"
+track: operator-baselines
+tags:
+  - foundation-model
+  - multi-physics-pretraining
+  - axial-vit
+  - revin
+  - autoregressive-pretraining
+  - 2d-to-3d-inflation
+  - pdebench
+links:
+  arxiv: "https://arxiv.org/abs/2310.02994"
+  doi: null
+  code: "https://github.com/PolymathicAI/multiple_physics_pretraining"
+  project: "https://papers.nips.cc/paper_files/paper/2024/hash/d7cb9db5ade2db7814fbd01ee59f4c7b-Abstract-Conference.html"
+bibtex: |
+  @inproceedings{mccabe2024mpp,
+    title={Multiple Physics Pretraining for Spatiotemporal Surrogate Models},
+    author={McCabe, Michael and R{\'e}galdo-Saint Blancard, Bruno and Parker, Liam and Ohana, Ruben and Cranmer, Miles and Bietti, Alberto and Eickenberg, Michael and Golkar, Siavash and Krawezik, Geraud and Lanusse, Fran{\c{c}}ois and Pettee, Mariel and Tesileanu, Tiberiu and Cho, Kyunghyun and Ho, Shirley},
+    booktitle={Advances in Neural Information Processing Systems (NeurIPS)},
+    volume={37},
+    year={2024},
+    eprint={2310.02994},
+    archivePrefix={arXiv}
+  }
+summary: |
+  Multiple Physics Pretraining（MPP）是 Polymathic AI 提出的首個大規模非線性時空多物理自回歸預訓練框架（提供 Tiny $7.6\text{M}$、Small $29\text{M}$、Base $116\text{M}$ 與 Large $409\text{M}$ 四種規模）。其核心理念建立於物理系統的「可組合性（Compositionality）」：眾多不同 PDE 共享對流、擴散與守恆律等底層機制。MPP 結合：(1) 可逆實例歸一化（RevIN）與子選擇 $1 \times 1$ 卷積共享場嵌入，將變數集合、數值尺度與解析度皆異質的多個物理系統投影至統一表徵空間；(2) 全軸向視覺轉換器（Axial ViT, AViT）骨幹搭配週期邊界調整的 T5 相對位置偏置；(3) 歸一化均方誤差（NMSE）損失與梯度累積任務平衡採樣。單一 MPP 預訓練模型不經微調即可在 PDEBench 多項流體與反應擴散基準上追平或超越專任務 FNO/UNet，並能以少樣本正向遷移至未見壓縮流體機制與 2D-to-3D 核膨脹（Inflation）模擬。
+problemBackground: |
+  傳統資料驅動代理模型（如 FNO、UNet、DeepONet）多針對單一固定 PDE 方程與特定參數分布從頭訓練，在數值模擬昂貴或觀測稀缺的低資料情境下難以泛化，更無法在具備不同狀態變數數量、物理尺度、邊界條件與時空解析度的異質物理系統間共享表徵。此外，既有多任務科學學習多侷限於線性穩態方程或 1D 低解析度系統，且直接混合多組非線性 PDE 訓練容易因物理量幅值懸殊與 GPU 負載不均導致梯度主導與訓練低效。MPP 旨在驗證單一大型 Transformer 能否同時學習多組非線性時空物理動力學，並將學得表徵正向遷移至未見物理機制與更高維度系統。
+mathFormulation:
+  equation: |
+    \mathbf{e}(x,t) = u(x,t)\mathbf{e}_u + v(x,t)\mathbf{e}_v + p(x,t)\mathbf{e}_p, \quad
+    u(x,t+\Delta t) = \langle \mathbf{e}(x,t+\Delta t), \mathbf{r}_u \rangle, \quad
+    \mathcal{L}_{\mathrm{NMSE}} = \frac{1}{|\mathcal{B}|}\sum_{S \in \mathcal{S}} \frac{\|\mathcal{M}(\mathbf{U}_t^S) - \mathbf{u}_{t+1}^S\|_2^2}{\|\mathbf{u}_{t+1}^S\|_2^2 + \epsilon}
+  explanation: |
+    對任意異質物理系統 $S$，輸入長度為 $T_S$（實驗中固定為 $16$ 幀）的歷史序列 $\mathbf{U}_t^S = [\mathbf{u}_{t-T_S\Delta t_S}^S, \dots, \mathbf{u}_t^S]$，模型首先透過可逆實例歸一化（RevIN）對各通道計算時空均值與標準差進行尺度統一，再依該系統所包含的場變數子集合，從全局共享 $1 \times 1$ 卷積濾波器中子選擇對應嵌入向量 $\mathbf{e}_u, \mathbf{e}_v, \mathbf{e}_p \in \mathbb{R}^{D^{\mathrm{emb}}}$（Eq. 1），將異質物理場線性投影至統一維度 $D^{\mathrm{emb}}$ 的共享空間，隨後以多層步長卷積（hMLP 風格）分塊送入 AViT 主幹。輸出端透過反卷積解碼並與各場專屬重建向量 $\mathbf{r}_u$ 取逐點內積（Eq. 2）及 RevIN 反歸一化得到下一步預測 $\mathcal{M}(\mathbf{U}_t^S) \approx \mathbf{u}_{t+1}^S$。訓練目標採用尺度不變的 NMSE（Eq. 3），使不同能量與幅值尺度的物理系統獲得均衡梯度更新。
+architectureDiff:
+  family: foundation
+  baseDiagram: foundation
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \mathbf{Z}^{(l)} = \operatorname{MLP}\!\Big(\operatorname{Attn}_T\!\big(\operatorname{Attn}_W\!\big(\operatorname{Attn}_H(\mathbf{Z}^{(l-1)})\big)\big)\Big), \quad
+    \mathcal{O}\!\big((HWT)^2\big) \longrightarrow \mathcal{O}\!\big(H^2 + W^2 + T^2\big)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      MPP 採用「多物理異質場共享嵌入＋全軸向時空 Transformer 自回歸預訓練」的基礎模型範式，透過單一共享主幹從歷史序列 $\mathbf{U}_t^S$ 隱式推斷未知物理參數並同時建模多類非線性 PDE；DeepONet 則針對單一固定算子以 Branch–Trunk 雙支路內積進行專任務監督學習。
+    inputHandling: |
+      DeepONet 以固定感測點向量輸入 Branch Net、以查詢座標輸入 Trunk Net，無法直接跨物理變數集合共享權重；MPP 透過 RevIN 統一各通道量綱並以子選擇 $1 \times 1$ 卷積動態組合不同系統的狀態變數（微調新物理場時僅需新增並隨機初始化對應嵌入通道），同時不依賴顯式 PDE 係數輸入。
+    discretization: |
+      MPP (AViT) 建立於均勻時空網格分塊（Patch size $16 \times 16$）與軸向注意力之上，搭配週期邊界調整之 T5 相對位置編碼（RPE），屬 Token-based 時空網格代理模型；DeepONet 具備連續座標查詢（Query-only）優勢，但缺乏軸向長程時空注意力與跨系統預訓練遷移能力。
+    strengthsVsDeepONet:
+      - 單一預訓練模型（MPP-AViT-B $116\text{M}$／MPP-AViT-L $409\text{M}$）無需微調即可同時求解淺水波、2D 反應擴散與多種馬赫數可壓縮 Navier-Stokes 方程，且微調後誤差進一步大幅領先專任務 FNO-B 與 UNet。
+      - 在未見物理機制的低資料遷移（「Near」與「Far」壓縮流體）上，MPP-AViT-B 在僅 $100$ 至 $800$ 筆樣本下全面超越從頭訓練與 VideoMAE 視訊預訓練模型，且單樣本峰值顯存僅 $24.7\text{ GB}$（VideoMAE 需 $79.3\text{ GB}$）。
+      - 軸向因子化結構可直接進行 2D-to-3D 卷積核膨脹（Kernel Inflation），在 3D 可壓縮 Navier-Stokes 上較從頭訓練分別降低 $11.7\%$（Random）與 $4.1\%$（Turbulent）NRMSE。
+    tradeoffsVsDeepONet:
+      - 受限於規則笛卡兒網格與固定空間分塊架構，無法像 DeepONet 或圖神經算子般原生處理非結構網格或任意單點連續座標查詢。
+      - 僅依賴純資料單步自回歸預測（無顯式 PDE 殘差約束），對長步展開穩定性與嚴格物理守恆律缺乏內建保證，且輸入需完整無雜訊網格觀測。
+theoryGuarantees: |
+  論文以 PDE 的物理「可組合性（Compositionality）」為核心假說（Section 4.1），先於 1D 週期線性對流方程 $\partial_t \psi + \nabla \cdot (v\psi) = 0$ 與擴散方程 $\partial_t \psi + \nabla \cdot (-\delta\nabla\psi) = 0$ 上分別預訓練，證明從未同時見過兩項的預訓練模型遷移至對流－擴散方程 $\partial_t \psi + \nabla \cdot (v\psi - \delta\nabla\psi) = 0$ 時在 $16$ 至 $10^5$ 樣本區間皆顯著優於從頭訓練。在系統設計上，Section 4.3 證明於梯度累積每同步步使用 $m$ 個均勻隨機採樣微批次可將多 GPU 負載變異數 $\sigma_{\mathcal{B}}^2$ 壓縮至 $\sigma_{\mathcal{B}}^2 / m$；軸向注意力將 $(2+1)$D 時空序列 $T \times H \times W$ 的注意力複雜度由 $\mathcal{O}((HWT)^2)$ 降至 $\mathcal{O}(H^2 + W^2 + T^2)$（同時於空間 $x, y$ 軸共享 $Q, K, V$ 投影權重）；Table 7 消融實驗進一步量化證實移除 NMSE 歸一化損失或 RevIN 均會導致多物理誤差暴增 $5$ 至 $90$ 倍。
+benchmarks:
+  - pde: "PDEBench 2D Multi-Physics Pretraining (SWE, DiffRe2D, CNS M1.0, CNS M0.1)"
+    metric: "Normalized RMSE (NRMSE)"
+    result: "MPP-AViT-L (409M): SWE 0.0022, DiffRe2D 0.0098, CNS M1.0 0.0208, CNS M0.1 0.0147; MPP-AViT-B+FT (116M): 0.00043 / 0.0087 / 0.0187 / 0.0079"
+    source: "Table 1, arXiv:2310.02994v2"
+    notes: '單一未微調 MPP-AViT-B（$116\text{M}$）達 $0.00240$ / $0.0106$ / $0.0281$ / $0.0172$，全面優於專任務 FNO-B（$115\text{M}$：$0.00246$ / $0.0599$ / $0.1451$ / $0.1978$）與 UNet；微調後各項均刷新最佳。'
+  - pde: "Low-Data Transfer to Unseen Compressible NS (Near: M=0.1, η=0.01; Far: M=1.0, η=1e-8)"
+    metric: "Test NRMSE (×10^-1) at T+1 / T+5 (100 to 800 samples)"
+    result: "Near (100 samples): 0.66 / 1.13 vs VideoMAE-SSV2 0.95 / 1.61; Far (100 samples): 0.60 / 1.15 vs VideoMAE-SSV2 0.98 / 1.42"
+    source: "Table 12 & Table 13, arXiv:2310.02994v2"
+    notes: '於 $800$ 樣本下 MPP-AViT-B 於 Near 達 $0.19$ / $0.30$、Far 達 $0.24$ / $0.48$（$\times 10^{-1}$），顯著優於 VideoMAE (K400/SSV2) 與從頭訓練。'
+  - pde: "2D-to-3D Inflation on PDEBench 3D Compressible Navier-Stokes (Turbulent 64^3 & Random 128^3)"
+    metric: "Normalized RMSE (NRMSE)"
+    result: "AViT-MPP (Ti): Turbulent 0.094, Random 0.264 (vs AViT-Scratch 0.098 / 0.299; FNO 0.240 / 0.370; UNet 0.230 / 1.000)"
+    source: "Table 2, arXiv:2310.02994v2"
+    notes: '將 2D 預訓練 AViT-Ti 經卷積核膨脹至 3D，於 Random 與 Turbulent 3D 壓縮流上較從頭訓練分別實現 $11.7\%$ 與 $4.1\%$ NRMSE 降幅。'
+  - pde: "Architecture Ablation (NMSE Loss & RevIN) and Periodic-Adjusted RPE"
+    metric: "NRMSE"
+    result: "MPP-AViT-B (0.00240 / 0.0106 / 0.0281 / 0.0172) vs No RevIN (0.02651 / 0.0661 / 0.2601 / 0.3266) vs Neither (0.03619 / 0.2952 / 0.4049 / 1.5892)"
+    source: "Table 6 & Table 7, arXiv:2310.02994v2"
+    notes: 'Table 6 另證實週期調整 RPE 將混合週期／吸收邊界之驗證 NRMSE 由 $0.188$ / $0.189$ 降至 $0.081$ / $0.143$。'
+  - pde: "Inverse Parameter Estimation (Forcing & Buoyancy Regression)"
+    metric: "RMSE"
+    result: "MPP: Forcing 0.20±0.008, Buoyancy 0.078±0.006 (vs Scratch 0.43±0.012 / 0.077±0.005)"
+    source: "Table 9, arXiv:2310.02994v2"
+    notes: 'MPP 預訓練表徵在流體外力反演任務上較從頭訓練降低逾 $53\%$ 誤差。'
+limitations:
+  - 預訓練語料主要源自 PDEBench 2D 流體與反應擴散基準（4 類方程），空間幾何與物理多樣性仍有限，且原生限於均勻笛卡兒網格。
+  - 僅使用單步自回歸預測目標且未引入抗混疊或 rollout 穩定化機制，在強湍流長步展開下仍會出現高頻誤差累積。
+  - 假設輸入場在所有網格點上皆完整無雜訊觀測，尚未原生支援稀疏觀測、雜訊數據或開放／封閉系統之自適應物理守恆約束。
+extensions:
+  - Walrus（McCabe et al., ICML 2026, arXiv:2511.15684）：由同 Polymathic AI 團隊直接繼承並大幅擴展 MPP，引入 Patch Jittering、計算自適應分塊與拓撲感知分散式採樣，於 19 項 2D/3D 物理場景上預訓練 $1.3\text{B}$ 參數跨領域基礎模型。
+  - 成為 DPOT、Poseidon 與 Walrus 等後續 PDE 基礎模型的核心對照基線與共享嵌入設計典範。
+matrixAttributes:
+  inputRepresentation: "均勻 2D 網格多物理歷史序列 U_t ∈ R^(T×H×W×C)（經 RevIN 與子選擇 1×1 場嵌入）"
+  discretizationInvariant: "Token-based"
+  complexGeometry: "Limited"
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "Pretrain + Few-shot"
+  complexity: "O(T·H·W·(H + W + T)·C)"
+  primaryPdes:
+    - "2D Shallow Water Equations (SWE)"
+    - "2D Diffusion-Reaction"
+    - "2D/3D Compressible Navier-Stokes"
+    - "2D Incompressible Navier-Stokes"
+    - "1D Advection-Diffusion"
+pdeDemoIds:
+  - advection_1d

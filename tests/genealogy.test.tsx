@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { StrictMode } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cleanup,
   fireEvent,
@@ -16,8 +16,10 @@ import { CorpusProvider } from '../src/context/CorpusContext';
 import {
   NODE_HEIGHT,
   NODE_WIDTH,
+  applyDagFocusEdges,
   buildDagreLayout,
   getLineageChain,
+  getNeutralEdgeColor,
 } from '../src/components/genealogy/layoutDagre';
 import { OverviewPage } from '../src/pages/OverviewPage';
 
@@ -334,18 +336,76 @@ describe('OverviewPage filters, views, URL sync & drawer', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('renders GenealogyDag with all 8 edge relation legend items and handles empty filter results', () => {
+  it('renders GenealogyDag with 4 chronological era swimlanes, quiet neutral rest edges, focus edge labels, and handles empty filter results', () => {
+    // Verify layoutDagre era swimlanes, neutral rest edges, and focus edge halo labels
+    const fullLayout = buildDagreLayout(corpus.papers, corpus.edges, {
+      isDark: false,
+    });
+    expect(fullLayout.eraSwimlanes.map((b) => b.label)).toEqual([
+      '1995 理論奠基',
+      '2019–2021 算子網路誕生',
+      '2022–2023 基底／物理／幾何擴展',
+      '2024–2026 基礎算子模型',
+    ]);
+    // Era bands are strictly left-to-right ordered without overlap
+    for (let i = 1; i < fullLayout.eraSwimlanes.length; i += 1) {
+      expect(fullLayout.eraSwimlanes[i].xStart).toBeGreaterThanOrEqual(
+        fullLayout.eraSwimlanes[i - 1].xEnd,
+      );
+    }
+
+    // All rest edges share a single quiet neutral hairline gray (zero 8-color rainbow noise)
+    const neutral = getNeutralEdgeColor(false);
+    for (const edge of fullLayout.edges) {
+      expect(edge.style?.stroke).toBe(neutral);
+      expect(edge.label).toBeUndefined();
+    }
+
+    // Focus edges highlight in focal accent color and render edge.label with solid canvas halo
+    const piChain = getLineageChain('wang2021pideeponet', corpus.edges);
+    const focusedEdges = applyDagFocusEdges(
+      fullLayout.edges,
+      piChain.edgeKeys,
+      '#2E6F5E',
+      false,
+    );
+    const activeFocused = focusedEdges.filter((e) =>
+      piChain.edgeKeys.has(e.data!.edgeKey),
+    );
+    expect(activeFocused.length).toBeGreaterThanOrEqual(2);
+    for (const edge of activeFocused) {
+      expect(edge.style?.stroke).toBe('#2E6F5E');
+      expect(edge.label).toBeTruthy();
+      expect(edge.labelShowBg).toBe(true);
+      expect(edge.labelBgStyle?.fill).toBe('var(--bg-canvas)');
+      expect(edge.labelBgStyle?.stroke).toBe('var(--border-hairline)');
+    }
+    const dimmedEdges = focusedEdges.filter(
+      (e) => !piChain.edgeKeys.has(e.data!.edgeKey),
+    );
+    expect(dimmedEdges.length).toBeGreaterThan(0);
+    for (const edge of dimmedEdges) {
+      expect(edge.label).toBeUndefined();
+      expect(edge.style?.opacity).toBeLessThan(0.25);
+    }
+
     renderOverview('/');
 
-    const legend = screen.getByTestId('edge-relation-legend');
-    expect(within(legend).getByText('直接延伸')).toBeInTheDocument();
-    expect(within(legend).getByText('替換 Trunk 基底')).toBeInTheDocument();
-    expect(within(legend).getByText('引入物理約束')).toBeInTheDocument();
-    expect(within(legend).getByText('突破 n-width')).toBeInTheDocument();
-    expect(within(legend).getByText('範式推廣')).toBeInTheDocument();
-    expect(within(legend).getByText('架構混合')).toBeInTheDocument();
-    expect(within(legend).getByText('範式對照')).toBeInTheDocument();
-    expect(within(legend).getByText('基礎模型演進')).toBeInTheDocument();
+    // Bulky 8-color bottom edge legend is removed
+    expect(screen.queryByTestId('edge-relation-legend')).not.toBeInTheDocument();
+
+    // Era swimlanes are rendered in the DAG view
+    const eraSwimlanes = screen.getByTestId('dag-era-swimlanes');
+    expect(within(eraSwimlanes).getByText('1995 理論奠基')).toBeInTheDocument();
+    expect(
+      within(eraSwimlanes).getByText('2019–2021 算子網路誕生'),
+    ).toBeInTheDocument();
+    expect(
+      within(eraSwimlanes).getByText('2022–2023 基底／物理／幾何擴展'),
+    ).toBeInTheDocument();
+    expect(
+      within(eraSwimlanes).getByText('2024–2026 基礎算子模型'),
+    ).toBeInTheDocument();
 
     // Trigger impossible filter combination (1995-1995 + Physics-Informed)
     fireEvent.change(screen.getByLabelText('結束年份'), {
@@ -359,4 +419,131 @@ describe('OverviewPage filters, views, URL sync & drawer', () => {
     );
     expect(screen.getByText(/沒有符合目前篩選條件的文獻/)).toBeInTheDocument();
   });
+
+  it('renders compact masthead with collapsible filter toggle showing active count and places DAG hint caption outside the floating canvas', () => {
+    renderOverview('/');
+
+    expect(
+      screen.getByRole('heading', { name: 'DeepONet 與算子學習演化系譜' }),
+    ).toBeInTheDocument();
+
+    // DAG hint caption rendered outside floating top-left overlay
+    const hintCaption = screen.getByTestId('dag-hint-caption');
+    expect(hintCaption).toHaveTextContent(/懸停節點可高亮完整上下游系譜/);
+    expect(hintCaption.className).not.toContain('absolute');
+
+    // Filter toggle shows active filter count and collapses/expands secondary filter strip
+    const filterToggle = screen.getByRole('button', { name: /篩選條件/ });
+    expect(filterToggle).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Physics-Informed/i }),
+    );
+    expect(
+      screen.getByRole('button', { name: /篩選 \(1\)/ }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /篩選 \(1\)/ }));
+    expect(screen.getByRole('button', { name: /篩選 \(1\)/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('activates each of the 3 Guided Reading Paths, opens PaperPreviewDrawer from trail chips, exports path .bib, and clears cleanly', () => {
+    const createObjectURL = vi.fn(() => 'blob:mock-overview-bib');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: revokeObjectURL,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    try {
+      renderOverview('/?view=directory');
+      const total = corpus.papers.length;
+      expect(total).toBe(47);
+
+      const pathGroup = screen.getByRole('group', { name: '導覽閱讀路徑' });
+
+      // 1. Starter path (5 papers)
+      fireEvent.click(
+        within(pathGroup).getByRole('button', { name: /入門精選（5 篇）/ }),
+      );
+      expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+        `5 / ${total}`,
+      );
+      expect(screen.getAllByTestId('directory-paper-card')).toHaveLength(5);
+
+      const trail = screen.getByTestId('guided-reading-trail');
+      expect(within(trail).getByRole('button', { name: /Chen & Chen/ })).toBeInTheDocument();
+      expect(
+        within(trail).getByRole('button', { name: /Neural Operators \(NRP\)/ }),
+      ).toBeInTheDocument();
+
+      // Clicking a trail step chip opens PaperPreviewDrawer for that paper
+      fireEvent.click(
+        within(trail).getByRole('button', { name: /Neural Operators \(NRP\)/ }),
+      );
+      const drawer = screen.getByRole('dialog');
+      expect(
+        within(drawer).getByRole('link', { name: /閱讀深度解析/ }),
+      ).toHaveAttribute('href', '/paper/azizzadenesheli2024survey');
+      fireEvent.keyDown(window, { key: 'Escape' });
+
+      // Export active path .bib
+      fireEvent.click(
+        within(trail).getByRole('button', { name: /匯出本路徑 \.bib/ }),
+      );
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+
+      // 2. Physics & n-width path (6 papers)
+      fireEvent.click(
+        within(pathGroup).getByRole('button', { name: /突破（6 篇）/ }),
+      );
+      expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+        `6 / ${total}`,
+      );
+      expect(screen.getAllByTestId('directory-paper-card')).toHaveLength(6);
+
+      // 3. 2024-2026 Frontier Foundation Models path (6 papers)
+      fireEvent.click(
+        within(pathGroup).getByRole('button', {
+          name: /2024–2026 前沿基礎模型（6 篇）/,
+        }),
+      );
+      expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+        `6 / ${total}`,
+      );
+      expect(
+        within(screen.getByTestId('guided-reading-trail')).getByRole('button', {
+          name: /Walrus/,
+        }),
+      ).toBeInTheDocument();
+
+      // Clear path restores full 47-paper corpus
+      fireEvent.click(
+        within(screen.getByTestId('guided-reading-trail')).getByRole('button', {
+          name: /清除路徑/,
+        }),
+      );
+      expect(
+        screen.queryByTestId('guided-reading-trail'),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+        `${total} / ${total}`,
+      );
+      expect(screen.getAllByTestId('directory-paper-card')).toHaveLength(total);
+    } finally {
+      clickSpy.mockRestore();
+    }
+  });
 });
+

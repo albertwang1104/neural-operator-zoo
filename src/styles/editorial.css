@@ -18,29 +18,31 @@
   --color-ink-muted: var(--ink-muted);
   --color-accent: var(--accent-primary);
   --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--ink-on-accent);
 }
 
 :root,
 [data-theme="light"] {
-  --bg-canvas: #FAF8F4;
+  --bg-canvas: #FFFFFF;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F3EFE7;
+  --bg-subtle: #F6F7F9;
   --bg-elevated: #FFFFFF;
-  --bg-header: rgba(250, 248, 244, 0.88);
+  --bg-header: rgba(255, 255, 255, 0.92);
 
-  --border-hairline: #E4DFD5;
-  --border-strong: #CEC7B9;
+  --border-hairline: #D8DCE0;
+  --border-strong: #B8C0C8;
 
-  --ink-primary: #1A1D21;
-  --ink-secondary: #57606A;
-  --ink-muted: #76808B;
+  --ink-primary: #111111;
+  --ink-secondary: #4A5058;
+  --ink-muted: #5E6670;
 
   --accent-primary: #2B5B84;
   --accent-hover: #1E4466;
   --accent-tint: rgba(43, 91, 132, 0.08);
+  --ink-on-accent: #FFFFFF;
 
-  --shadow-card: 0 1px 2px rgba(26, 29, 33, 0.04), 0 4px 12px rgba(26, 29, 33, 0.03);
-  --shadow-modal: 0 24px 60px rgba(26, 29, 33, 0.16), 0 4px 14px rgba(26, 29, 33, 0.08);
+  --shadow-card: 0 1px 2px rgba(17, 17, 17, 0.04), 0 4px 12px rgba(17, 17, 17, 0.03);
+  --shadow-modal: 0 24px 60px rgba(17, 17, 17, 0.16), 0 4px 14px rgba(17, 17, 17, 0.08);
 
   /* Six academic track colors (Light Mode) */
   --track-foundation-theory: #2B5B84;
@@ -64,11 +66,12 @@
 
   --ink-primary: #E8E6E1;
   --ink-secondary: #9AA4B2;
-  --ink-muted: #768190;
+  --ink-muted: #8D98A7;
 
   --accent-primary: #7CB4E8;
   --accent-hover: #9BC7F0;
   --accent-tint: rgba(124, 180, 232, 0.14);
+  --ink-on-accent: #0F172A;
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 6px 16px rgba(0, 0, 0, 0.22);
   --shadow-modal: 0 28px 70px rgba(0, 0, 0, 0.58), 0 6px 20px rgba(0, 0, 0, 0.36);
@@ -98,7 +101,7 @@
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
     line-height: 1.65;
-    transition: background-color 180ms ease, color 180ms ease;
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   ::selection {
@@ -114,7 +117,7 @@
 }
 
 .editorial-prose {
-  max-width: 72ch;
+  max-width: 65ch;
   line-height: 1.78;
 }
 
@@ -237,8 +240,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .studio-signal-flow {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .studio-signal-flow,
+  .react-flow__edge-path {
+    animation: none !important;
   }
 }
 

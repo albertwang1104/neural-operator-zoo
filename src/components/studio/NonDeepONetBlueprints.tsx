@@ -12,6 +12,11 @@ import type {
   DeeponetContrast,
   Paper,
 } from '../../types/corpus';
+import {
+  SVG_TEXT_HALO_PROPS,
+  renderHtmlMathSpans,
+  renderSvgMathSpans,
+} from './svgMathText';
 
 export type NonDeepONetFamily = Exclude<BlueprintFamily, 'deeponet'>;
 
@@ -21,6 +26,8 @@ export interface NonDeepONetBlueprintProps {
   trackColor: string;
   selectedModule: string | null;
   onSelectModule: (moduleId: string) => void;
+  hoveredModule?: string | null;
+  onHoverModule?: (moduleId: string | null) => void;
   compact?: boolean;
 }
 
@@ -78,9 +85,9 @@ export const NON_DEEPONET_SCHEMATICS: Record<
       },
       {
         id: 'spectral_conv',
-        enTitle: 'Spectral Conv R_φ',
+        enTitle: 'Spectral Conv R_{φ}',
         zhTitle: '頻域譜卷積濾波',
-        subLabel: 'R_φ · (ℱvₜ)',
+        subLabel: 'R_{φ} · (ℱvₜ)',
         roleBadge: 'Global Kernel',
         explanation:
           '於截斷頻域模態上直接以複數權重張量 $R_\\phi \\in \\mathbb{C}^{k_{\\max} \\times d_v \\times d_v}$ 進行逐頻率線性乘積，等價於全域卷積積分核，且參數量與網格解析度無關。',
@@ -92,7 +99,7 @@ export const NON_DEEPONET_SCHEMATICS: Record<
         id: 'ifft',
         enTitle: 'IFFT ℱ⁻¹',
         zhTitle: '逆向傅立葉變換',
-        subLabel: 'ℱ⁻¹(R_φ · ℱvₜ)',
+        subLabel: 'ℱ⁻¹(R_{φ} · ℱvₜ)',
         roleBadge: 'Spatial Reconstruction',
         explanation:
           '將頻域濾波結果透過逆向快速傅立葉變換 $\\mathcal{F}^{-1}$ 映射回物理空間，與局部殘差路徑相加後套用非線性激活函數 $\\sigma$。',
@@ -116,7 +123,7 @@ export const NON_DEEPONET_SCHEMATICS: Record<
         id: 'projection',
         enTitle: 'Projection Q',
         zhTitle: '降維解場投影',
-        subLabel: 'u(x) = Q(v_T(x))',
+        subLabel: 'u(x) = Q(v_{T}(x))',
         roleBadge: 'Readout Head',
         explanation:
           '將經過 $T$ 層傅立葉層迭代的最終隱場 $v_T(x)$ 透過逐點 MLP $Q$ 投影回目標物理場 $u(x)$。',
@@ -135,7 +142,7 @@ export const NON_DEEPONET_SCHEMATICS: Record<
         id: 'graph_build',
         enTitle: 'Spatial Graph',
         zhTitle: '空間鄰域圖建構',
-        subLabel: 'N_r(x) = {y : ‖x−y‖ ≤ r}',
+        subLabel: 'Nᵣ(x) = {y : ‖x−y‖ ≤ r}',
         roleBadge: 'Mesh / Point Cloud',
         explanation:
           '於任意非結構網格或點雲上依截斷半徑 $r$（或 $k$-NN）建構空間圖 $G=(V, E)$，原生支援複雜幾何與變動採樣點數，無需規則網格假設。',
@@ -145,9 +152,9 @@ export const NON_DEEPONET_SCHEMATICS: Record<
       },
       {
         id: 'edge_kernel',
-        enTitle: 'Edge Kernel κ_φ',
+        enTitle: 'Edge Kernel κ_{φ}',
         zhTitle: '邊核函數網路',
-        subLabel: 'κ_φ(x, y, a(x), a(y))',
+        subLabel: 'κ_{φ}(x, y, a(x), a(y))',
         roleBadge: 'Learned Green Kernel',
         explanation:
           '以共享參數的核網路 $\\kappa_\\phi$ 將成對座標與輸入係數 $(x, y, a(x), a(y))$ 映射為矩陣值積分核權重，近似與輸入場相依的非局部格林函數。',
@@ -159,7 +166,7 @@ export const NON_DEEPONET_SCHEMATICS: Record<
         id: 'message_passing',
         enTitle: 'Integral Aggregation',
         zhTitle: '訊息傳遞積分聚合',
-        subLabel: '1/|N(x)| ∑ κ_φ vₜ(y)',
+        subLabel: '1/|Nᵣ(x)| ∑ κ_{φ} vₜ(y)',
         roleBadge: 'Nyström Quadrature',
         explanation:
           '透過 Nyström 離散求積對鄰居節點訊息加權平均，將連續域上的積分算子 $\\int_{B_r(x)} \\kappa_\\phi(x,y) v_t(y)\\,\\mathrm{d}y$ 近似為圖訊息傳遞聚合。',
@@ -191,7 +198,7 @@ export const NON_DEEPONET_SCHEMATICS: Record<
         id: 'cno_lifting',
         enTitle: 'Lifting P',
         zhTitle: '帶限升維層',
-        subLabel: 'P: B_w → B_w^{d_v}',
+        subLabel: 'P: B_{w} → B_{w}^{dᵥ}',
         roleBadge: 'Bandlimited Input',
         explanation:
           '將滿足 Nyquist 採樣條件的帶限輸入函數 $u \\in \\mathcal{B}_w$ 透過局部卷積投影至多通道帶限隱空間，天然保有空間平移等變性。',
@@ -200,7 +207,7 @@ export const NON_DEEPONET_SCHEMATICS: Record<
       },
       {
         id: 'cno_skip',
-        enTitle: 'Skip Invariants ℐ_l',
+        enTitle: 'Skip Invariants ℐ_{l}',
         zhTitle: '多尺度不變跳躍連接',
         subLabel: 'Bandlimited Skip Residual',
         roleBadge: 'Multi-Scale Bridge',
@@ -214,7 +221,7 @@ export const NON_DEEPONET_SCHEMATICS: Record<
         id: 'cno_encoder_decoder',
         enTitle: 'Up/Down ResNet',
         zhTitle: '帶限多尺度編碼－解碼',
-        subLabel: '𝒟 / 𝒰 + Conv 𝒦_w',
+        subLabel: '𝒟 / 𝒰 + Conv 𝒦_{w}',
         roleBadge: 'U-Net Hierarchy',
         explanation:
           '透過帶限降採樣 $\\mathcal{D}$ 與升採樣 $\\mathcal{U}$ 結合多尺度 ResNet 卷積核 $\\mathcal{K}_w$，在物理空間同時捕捉大尺度流場與局部尖銳梯度。',
@@ -226,7 +233,7 @@ export const NON_DEEPONET_SCHEMATICS: Record<
         id: 'cno_antialias',
         enTitle: 'Anti-Aliased σ',
         zhTitle: '防混疊濾波激活層',
-        subLabel: '𝒟_{w̄→w} ∘ σ ∘ 𝒰_{w→w̄}',
+        subLabel: '𝒟(w̄→w) ∘ σ ∘ 𝒰(w→w̄)',
         roleBadge: 'ReNO Equivalence',
         explanation:
           '先上採樣至高帶寬 $\\overline{w}$ 再執行非線性激活 $\\sigma$，隨後以低通濾波（如 Kaiser 視窗）降回原帶寬 $w$，嚴格避免高頻混疊並維持連續－離散等價性（ReNO）。',
@@ -238,7 +245,7 @@ export const NON_DEEPONET_SCHEMATICS: Record<
         id: 'cno_projection',
         enTitle: 'Projection Q',
         zhTitle: '帶限輸出投影',
-        subLabel: 'u_out = Q(v_L)',
+        subLabel: 'u = Q(v_{L})',
         roleBadge: 'Field Readout',
         explanation:
           '將解碼器輸出的多通道帶限張量投影為目標物理場，確保整體算子在連續函數空間與離散張量間具有一對一無混疊對應。',
@@ -364,11 +371,9 @@ export function DeeponetContrastPanel({
   return (
     <div
       data-testid="deeponet-contrast-panel"
-      className={`rounded-xl border border-hairline bg-surface ${
-        compact ? 'p-3.5' : 'p-4 sm:p-5'
-      }`}
+      className="border-t border-hairline pt-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
         <div className="flex items-center gap-2">
           <ArrowLeftRight
             className="h-4 w-4 shrink-0"
@@ -379,40 +384,40 @@ export function DeeponetContrastPanel({
             與 DeepONet Branch–Trunk 範式結構化對照
           </h4>
         </div>
-        <span className="font-mono text-[11px] text-ink-muted">
+        <span className="text-[13px] text-ink-muted">
           {paper.shortName} vs. DeepONet
         </span>
       </div>
 
       {/* Core 3 Paradigm Dimensions */}
       <dl
-        className={`mt-3.5 grid gap-3 ${
+        className={`grid gap-3 ${
           compact ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-3'
         }`}
       >
-        <div className="rounded-lg border border-hairline bg-subtle/50 p-3">
-          <dt className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+        <div className="rounded-lg bg-subtle/60 p-3.5">
+          <dt className="text-[13px] font-semibold text-ink-muted">
             範式差異 · Paradigm
           </dt>
-          <dd className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+          <dd className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
             <MathText text={contrast.paradigm} />
           </dd>
         </div>
 
-        <div className="rounded-lg border border-hairline bg-subtle/50 p-3">
-          <dt className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+        <div className="rounded-lg bg-subtle/60 p-3.5">
+          <dt className="text-[13px] font-semibold text-ink-muted">
             輸入表示 · Input Handling
           </dt>
-          <dd className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+          <dd className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
             <MathText text={contrast.inputHandling} />
           </dd>
         </div>
 
-        <div className="rounded-lg border border-hairline bg-subtle/50 p-3">
-          <dt className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+        <div className="rounded-lg bg-subtle/60 p-3.5">
+          <dt className="text-[13px] font-semibold text-ink-muted">
             離散無關性 · Discretization
           </dt>
-          <dd className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+          <dd className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
             <MathText text={contrast.discretization} />
           </dd>
         </div>
@@ -420,20 +425,20 @@ export function DeeponetContrastPanel({
 
       {/* Strengths vs Tradeoffs */}
       <div
-        className={`mt-3.5 grid gap-3 ${
+        className={`mt-3 grid gap-3 ${
           compact ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
         }`}
       >
-        <div className="rounded-lg border border-emerald-600/25 bg-emerald-500/5 p-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+        <div className="rounded-lg bg-emerald-500/6 p-3.5">
+          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-emerald-800 dark:text-emerald-300">
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             相較 DeepONet 的優勢
           </div>
-          <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-ink-secondary">
+          <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-ink-secondary">
             {contrast.strengthsVsDeepONet.map((item, idx) => (
               <li key={idx} className="flex gap-2">
                 <span
-                  className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400"
+                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400"
                   aria-hidden="true"
                 />
                 <span>
@@ -444,16 +449,16 @@ export function DeeponetContrastPanel({
           </ul>
         </div>
 
-        <div className="rounded-lg border border-amber-600/25 bg-amber-500/5 p-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+        <div className="rounded-lg bg-amber-500/6 p-3.5">
+          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-amber-800 dark:text-amber-300">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             權衡與限制（Trade-offs）
           </div>
-          <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-ink-secondary">
+          <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-ink-secondary">
             {contrast.tradeoffsVsDeepONet.map((item, idx) => (
               <li key={idx} className="flex gap-2">
                 <span
-                  className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600 dark:bg-amber-400"
+                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600 dark:bg-amber-400"
                   aria-hidden="true"
                 />
                 <span>
@@ -498,6 +503,8 @@ function renderFamilyDecorations(
             fontSize="10.5"
             fontWeight="600"
             fontFamily="var(--font-mono)"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
           >
             FOURIER INTEGRAL LAYER × T (vₜ → vₜ₊₁)
           </text>
@@ -616,6 +623,8 @@ function renderFamilyDecorations(
             fontSize="10.5"
             fontWeight="600"
             fontFamily="var(--font-mono)"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
           >
             ITERATIVE KERNEL MESSAGE PASSING × T
           </text>
@@ -661,13 +670,15 @@ function renderFamilyDecorations(
           />
           <text
             x="456"
-            y="235"
+            y="246"
             textAnchor="middle"
             fill="var(--ink-muted)"
             fontSize="10.5"
             fontFamily="var(--font-mono)"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
           >
-            Local Residual Skip: W v_t(x)
+            Local Residual Skip: W vₜ(x)
           </text>
         </>
       );
@@ -780,6 +791,8 @@ function renderFamilyDecorations(
             fontSize="10.5"
             fontWeight="600"
             fontFamily="var(--font-mono)"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
           >
             OPERATOR TRANSFORMER BLOCK × L
           </text>
@@ -794,11 +807,13 @@ function renderFamilyDecorations(
           />
           <text
             x="324"
-            y="78"
+            y="81"
             textAnchor="middle"
             fill="var(--ink-muted)"
             fontSize="9.5"
             fontFamily="var(--font-mono)"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
           >
             + Residual
           </text>
@@ -811,11 +826,13 @@ function renderFamilyDecorations(
           />
           <text
             x="524"
-            y="78"
+            y="81"
             textAnchor="middle"
             fill="var(--ink-muted)"
             fontSize="9.5"
             fontFamily="var(--font-mono)"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
           >
             + Residual
           </text>
@@ -858,6 +875,8 @@ function renderFamilyDecorations(
             fill="var(--ink-muted)"
             fontSize="10.5"
             fontFamily="var(--font-mono)"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
           >
             Linear / Cross / Physics-Slice Complexity: O(N·M·C), M ≪ N
           </text>
@@ -874,6 +893,8 @@ function renderFamilyDecorations(
             fontSize="10.5"
             fontFamily="var(--font-mono)"
             letterSpacing="0.05em"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
           >
             PRETRAINING CORPUS: ODE · DARCY · BURGERS · NAVIER–STOKES · EULER
           </text>
@@ -925,6 +946,8 @@ function renderFamilyDecorations(
             fill="var(--ink-muted)"
             fontSize="10.5"
             fontFamily="var(--font-mono)"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
           >
             Autoregressive Rollout / Time-Conditioned Semigroup Composition
           </text>
@@ -939,6 +962,8 @@ export function NonDeepONetBlueprint({
   trackColor,
   selectedModule,
   onSelectModule,
+  hoveredModule = null,
+  onHoverModule,
   compact = false,
 }: NonDeepONetBlueprintProps) {
   const rawUid = useId();
@@ -968,23 +993,24 @@ export function NonDeepONetBlueprint({
   return (
     <div className="space-y-3">
       {/* Header strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-ink-secondary">
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
             <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
             {spec.title}
           </span>
         </div>
-        <span className="font-mono text-[11px] text-ink-muted">
-          點擊模組檢視數學角色
-        </span>
+        <span className="text-[13px] text-ink-muted">點擊模組檢視數學角色</span>
       </div>
 
-      {/* Dedicated Clickable SVG Blueprint */}
-      <div className="overflow-hidden rounded-xl border border-hairline bg-subtle/60 p-2 sm:p-3">
+      {/* Dedicated Clickable SVG Blueprint (horizontally scrollable on 390px mobile) */}
+      <div
+        data-testid="blueprint-scroll-container"
+        className="overflow-x-auto rounded-xl border border-hairline bg-subtle/60 p-2 sm:p-3"
+      >
         <svg
           viewBox={spec.viewBox}
-          className="h-auto w-full select-none"
+          className="h-auto w-full min-w-[640px] select-none"
           role="group"
           aria-label={`${paper.shortName} ${spec.title} interactive reference blueprint`}
           data-blueprint={family}
@@ -1058,6 +1084,9 @@ export function NonDeepONetBlueprint({
           {spec.modules.map((mod) => {
             const { x, y, w, h } = mod.box;
             const isSelected = activeModule.id === mod.id;
+            const isHovered = hoveredModule === mod.id;
+            const isHighlighted = isSelected || isHovered;
+            const cleanAriaTitle = mod.enTitle.replace(/[_^]\{([^}]+)\}/g, '$1');
 
             return (
               <g
@@ -1065,14 +1094,17 @@ export function NonDeepONetBlueprint({
                 role="button"
                 tabIndex={0}
                 aria-pressed={isSelected}
-                aria-label={`${mod.enTitle} (${mod.zhTitle})`}
+                aria-label={`${cleanAriaTitle} (${mod.zhTitle})`}
                 data-testid={`blueprint-module-${mod.id}`}
                 data-module-id={mod.id}
+                data-highlighted={isHighlighted ? 'true' : 'false'}
                 onClick={() => onSelectModule(mod.id)}
+                onMouseEnter={() => onHoverModule?.(mod.id)}
+                onMouseLeave={() => onHoverModule?.(null)}
                 onKeyDown={(e) => handleKeyDown(e, mod.id)}
                 className="studio-svg-hit"
               >
-                {isSelected && (
+                {isHighlighted && (
                   <rect
                     x={x - 4}
                     y={y - 4}
@@ -1081,8 +1113,9 @@ export function NonDeepONetBlueprint({
                     rx="13"
                     fill="none"
                     stroke={trackColor}
-                    strokeWidth="2"
-                    strokeOpacity="0.6"
+                    strokeWidth={isSelected ? '2.2' : '1.8'}
+                    strokeDasharray={isSelected ? undefined : '4 3'}
+                    strokeOpacity={isSelected ? '0.62' : '0.72'}
                   />
                 )}
 
@@ -1093,8 +1126,8 @@ export function NonDeepONetBlueprint({
                   height={h}
                   rx="10"
                   fill="var(--bg-surface)"
-                  stroke={isSelected ? trackColor : 'var(--border-strong)'}
-                  strokeWidth={isSelected ? 2.2 : 1.4}
+                  stroke={isHighlighted ? trackColor : 'var(--border-strong)'}
+                  strokeWidth={isSelected ? 2.2 : isHovered ? 1.8 : 1.4}
                 />
 
                 <rect
@@ -1104,7 +1137,7 @@ export function NonDeepONetBlueprint({
                   height={h - 2}
                   rx="9"
                   fill={trackColor}
-                  fillOpacity={isSelected ? 0.14 : 0.05}
+                  fillOpacity={isHighlighted ? 0.14 : 0.05}
                 />
 
                 {/* Top accent bar */}
@@ -1115,7 +1148,7 @@ export function NonDeepONetBlueprint({
                   height="3.5"
                   rx="2"
                   fill={trackColor}
-                  fillOpacity={isSelected ? 1 : 0.45}
+                  fillOpacity={isHighlighted ? 1 : 0.45}
                 />
 
                 <text
@@ -1127,7 +1160,7 @@ export function NonDeepONetBlueprint({
                   fontWeight="600"
                   fontFamily="var(--font-mono)"
                 >
-                  {mod.enTitle}
+                  {renderSvgMathSpans(mod.enTitle)}
                 </text>
 
                 <text
@@ -1145,11 +1178,11 @@ export function NonDeepONetBlueprint({
                   x={x + w / 2}
                   y={y + h - (h <= 64 ? 8 : 15)}
                   textAnchor="middle"
-                  fill={isSelected ? trackColor : 'var(--ink-secondary)'}
+                  fill={isHighlighted ? trackColor : 'var(--ink-secondary)'}
                   fontSize={w < 130 ? '9.5' : '10.5'}
                   fontFamily="var(--font-mono)"
                 >
-                  {mod.subLabel}
+                  {renderSvgMathSpans(mod.subLabel)}
                 </text>
               </g>
             );
@@ -1165,19 +1198,24 @@ export function NonDeepONetBlueprint({
       >
         {spec.modules.map((mod) => {
           const isSelected = activeModule.id === mod.id;
+          const isHovered = hoveredModule === mod.id;
           return (
             <button
               key={mod.id}
               type="button"
               onClick={() => onSelectModule(mod.id)}
+              onMouseEnter={() => onHoverModule?.(mod.id)}
+              onMouseLeave={() => onHoverModule?.(null)}
               aria-pressed={isSelected}
-              className={`rounded-md border px-2 py-1 text-xs transition-colors ${
+              className={`rounded-md border px-2.5 py-1 text-[13px] transition-colors ${
                 isSelected
                   ? 'border-accent bg-accent font-medium text-white dark:text-slate-950'
-                  : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
+                  : isHovered
+                    ? 'border-accent bg-subtle text-ink'
+                    : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
               }`}
             >
-              {mod.enTitle} · {mod.zhTitle}
+              {renderHtmlMathSpans(mod.enTitle)} · {mod.zhTitle}
             </button>
           );
         })}
@@ -1186,29 +1224,29 @@ export function NonDeepONetBlueprint({
       {/* Selected Module Mathematical Inspector */}
       <div
         data-testid="non-deeponet-module-inspector"
-        className={`rounded-xl border border-hairline bg-surface ${
+        className={`rounded-lg bg-subtle/60 ${
           compact ? 'p-3.5' : 'p-4 sm:p-5'
         }`}
-        style={{ borderLeftWidth: '4px', borderLeftColor: trackColor }}
+        style={{ borderLeftWidth: '3px', borderLeftColor: trackColor }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-muted">
-              {activeModule.enTitle}
+            <span className="text-[13px] font-medium text-ink-muted">
+              {renderHtmlMathSpans(activeModule.enTitle)}
             </span>
-            <h4 className="text-sm font-semibold text-ink">
+            <h4 className="text-base font-semibold text-ink">
               {activeModule.zhTitle}
             </h4>
           </div>
           <span
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium"
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] font-medium"
             style={{
               backgroundColor: `${trackColor}1a`,
               color: trackColor,
               border: `1px solid ${trackColor}44`,
             }}
           >
-            <Scale className="h-3 w-3" aria-hidden="true" />
+            <Scale className="h-3.5 w-3.5" aria-hidden="true" />
             {activeModule.roleBadge}
           </span>
         </div>
@@ -1217,7 +1255,7 @@ export function NonDeepONetBlueprint({
           <MathText text={activeModule.explanation} />
         </p>
 
-        <div className="mt-3 rounded-lg border border-hairline bg-subtle/60 px-3 py-1.5">
+        <div className="mt-3 rounded-lg bg-surface px-3 py-1.5">
           <KaTeXBlock math={activeModule.equation} />
         </div>
       </div>

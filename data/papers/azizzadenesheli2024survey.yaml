@@ -1,0 +1,148 @@
+id: azizzadenesheli2024survey
+shortName: "Neural Operators (NRP)"
+title: "Neural Operators for Accelerating Scientific Simulations and Design"
+authors:
+  - Kamyar Azizzadenesheli
+  - Nikola Kovachki
+  - Zongyi Li
+  - Miguel Liu-Schiaffini
+  - Jean Kossaifi
+  - Anima Anandkumar
+year: 2024
+venue: "Nature Reviews Physics, 6(5), 320–328"
+track: foundation-theory
+tags:
+  - survey
+  - neural-operator
+  - discretization-convergence
+  - zero-shot-super-resolution
+  - physics-informed
+  - inverse-design
+  - foundation-models
+links:
+  arxiv: "https://arxiv.org/abs/2309.15325"
+  doi: "https://doi.org/10.1038/s42254-024-00712-5"
+  code: "https://github.com/neuraloperator/neuraloperator"
+  project: null
+bibtex: |
+  @article{azizzadenesheli2024survey,
+    title={Neural operators for accelerating scientific simulations and design},
+    author={Azizzadenesheli, Kamyar and Kovachki, Nikola and Li, Zongyi and Liu-Schiaffini, Miguel and Kossaifi, Jean and Anandkumar, Anima},
+    journal={Nature Reviews Physics},
+    volume={6},
+    number={5},
+    pages={320--328},
+    year={2024},
+    publisher={Springer Nature},
+    doi={10.1038/s42254-024-00712-5}
+  }
+summary: >
+  發表於 *Nature Reviews Physics* 的權威綜述論文，系統性闡述神經算子（Neural Operators）作為
+  科學模擬與逆向工程設計新一代 AI 範式的數學基礎、代表架構譜系、真實領域加速實績與前沿開放挑戰。
+  文章以線性與非線性積分核算子統一統攝 DeepONet（可分離 Petrov–Galerkin 核）、GNO、FNO、CNO 與算子 Transformer，
+  釐清離散化收斂性（discretization convergence）、零樣本超解析度與物理資訊融合（PINO）的關鍵優勢，
+  並彙整氣象預報（$45{,}000\times$）、汽車三維氣動（$26{,}000\times$）與二氧化碳地質封存（$700{,}000\times$）等
+  量級加速與可微逆向設計里程碑，最後勾勒物理基礎模型與函數空間 UQ 的未來路線圖。
+problemBackground: >
+  現代科學發現與工程設計高度依賴以偏微分方程（PDE）為核心的多尺度數值模擬，但傳統有限元素與偽譜求解器需在極精細網格上反覆迭代，
+  對氣候模擬、三維工業氣動與地質封存等問題計算成本高不可攀，且通常不可微分、難以直接融合真實觀測資料或驅動梯度逆向設計。
+  另一方面，傳統有限維深度神經網路（如 CNN、U-Net、標準 Transformer）受限於固定輸入輸出網格維度，
+  即使輔以雙線性／三線性內插也無法解析高於訓練解析度的細尺度頻譜（如紊流高波數能量），
+  且無法原生整合多解析度觀測資料，因此亟需一套以連續函數空間為核心的統一科學計算 AI 框架與領域導覽。
+mathFormulation:
+  equation: >
+    \begin{aligned}
+    (\mathcal{K} a)(x) &= \int \kappa(x, y)\, a(y)\,\mathrm{d}y \approx \sum_{i=1}^{N} \kappa(x, y_{i})\, a(y_{i})\,\Delta y_{i} \\
+    (\mathcal{K}_{\text{attn}} a)(x) &= \int \mathcal{S}\!\left(\frac{\exp\langle \mathbf{W}^{Q} a(x),\, \mathbf{W}^{K} a(y) \rangle}{\sqrt{m}}\right) \mathbf{W}^{V} a(y)\,\mathrm{d}y
+    \end{aligned}
+  explanation: >
+    綜述將神經算子的核心構造歸納為「逐點提升 $\mathcal{P}$ — 多層積分核與平滑逐點非線性激活（如 GeLU） — 逐點投影 $\mathcal{Q}$」。
+    其中核心線性積分算子 $\int \kappa(x,y)a(y)\,\mathrm{d}y$ 透過可學習核函數 $\kappa(x,y)$ 連結任意輸入離散點 $y_{i}$ 與任意連續查詢點 $x$，
+    隨離散網格加密（$N\to\infty$）收斂至唯一連續極限算子（離散化收斂性）。文章進一步統一展示多種核參數化對應的算子家族：
+    受 Petrov–Galerkin 啟發將核設為可分離形式即得 DeepONet；限制於局部半徑球上積分即得圖神經算子 GNO；
+    在傅立葉空間逐元素乘積並以 FFT/IFFT 實作即得 FNO；將核推廣為依賴輸入函數的非線性核 $\kappa(x,y,a)$ 並搭配 Softmax 算子 $\mathcal{S}$，
+    即涵蓋注意力機制與算子 Transformer（如 OFormer、GNOT）。此外，透過將神經算子視為「以輸入函數為條件的神經場（conditional neural fields）」，
+    釐清了神經算子作為單一實例隱式神經表示（PINN、NeRF）之嚴格泛化關係。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: true
+  modifiedBlocks: []
+  vanillaFormula: >
+    \mathcal{G}_{\text{DeepONet}}(a)(x) = \sum_{k=1}^{p} b_{k}\!\big(a(y_{1}),\dots,a(y_{m})\big)\,\tau_{k}(x) + b_{0}
+  variantFormula: >
+    v_{t+1}(x) = \sigma\!\left(W_{t} v_{t}(x) + \int \kappa^{(t)}(x, y, a)\, v_{t}(y)\,\mathrm{d}y + b_{t}(x)\right)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: >
+      綜述從統一積分核視角定位各算子家族：DeepONet 對應受 Petrov–Galerkin 方法啟發的「可分離核 $\kappa(x,y)$」實例化，
+      而通用神經算子（GNO、FNO、UNO、TFNO、CNO、GINO 及非線性核 Transformer）則以多層迭代積分核與逐點提升／投影直接於函數空間演化場變數，
+      並涵蓋物理資訊混合訓練（PINO）與函數空間生成式擴散／GAN 算子。
+    inputHandling: >
+      原始 DeepONet 需將輸入函數離散於固定感測網格 $\{y_{1},\dots,y_{m}\}$（後續擴展如 Lanthaler et al. 2022、Lu et al. 2022 移除了此限制）；
+      通用積分核神經算子直接透過數值求積 $\sum_{i}\kappa(x,y_{i})a(y_{i})\Delta y_{i}$、圖核或幾何變形（Geo-FNO / GINO）接受任意解析度與多解析度輸入函數。
+    discretization: >
+      強調「離散化收斂性（discretization convergence）」為神經算子之核心判準——隨網格細化收斂至唯一連續算子，
+      由此直接衍生零樣本超解析度（zero-shot super-resolution）與零樣本超評估（zero-shot super-evaluation），
+      並對比指出頻寬受限或固定基底空間的表徵等價算子（如 SNO / ReNO）無法生成超出預定義基底空間之更高頻譜。
+    strengthsVsDeepONet:
+      - '多層迭代全域積分核（特別是 FNO 頻譜卷積）天然契合流體力學等能量串級與多尺度耗散物理，可透過零樣本超解析度外推高波數頻譜。'
+      - '與 PINO 結合低解析資料與高解析 PDE 物理殘差（如 $64\times 64$ 訓練、$256\times 256$ 物理微調）能幾近完美還原高頻真實能譜，並提供測試期實例微調以克服 PINN 最佳化困境。'
+      - '藉助張量分解（TFNO）、球面傅立葉核（SFNO）、圖—傅立葉混合（GINO）與 GPU 硬體加速，已實際落地於全球 $0.25^\circ$ 氣象、三維整車氣動與工業級 $\text{CO}_2$ 封存。'
+    tradeoffsVsDeepONet:
+      - 'FNO 在規則網格具準線性複雜度，但在非結構化複雜幾何上直接傅立葉轉換呈二次複雜度，需仰賴 GINO／幾何變形等額外橋接；相較之下 DeepONet 的純座標 Trunk 查詢原生適應任意不規則查詢點。'
+      - '算子 Transformer 雖透過輸入相依非線性核 $\kappa(x,y,a)$ 擴大表達力，但注意力機制隨解析度呈二次方成長，在大規模三維科學網格上仍具嚴峻擴展瓶頸。'
+      - '當僅有稀疏、非對齊的純觀測點資料且缺乏結構化網格與明確求積權重時，全域積分核離散化不如 DeepONet 的三元組監督直覺簡便。'
+theoryGuarantees: >
+  綜述彙整神經算子核心理論支柱：（1）通用算子逼近定理（Kovachki et al., 2021, 2023），將 Chen & Chen（1995）
+  推廣至現代深度迭代積分核架構與 FNO，保證可在連續函數空間緊緻集上逼近任意連續非線性算子；
+  （2）離散化收斂性（discretization convergence），嚴格區分神經算子與有限維神經網路（即便外加內插，如 U-Net 須將參數量由
+  $2.2\text{M}$ 膨脹至 $19.3\text{M}$ 才勉強維持跨解析度誤差不升）；（3）逐點非線性提升 $\mathcal{P}$ 與投影 $\mathcal{Q}$
+  在低維標量場下對提升模型表達力的理論必要性（Lanthaler et al., 2023a, 2023b）；
+  （4）以可分離核與輸入網格無關擴展闡明 DeepONet 作為神經算子統一框架特例之理論定位。
+benchmarks:
+  - pde: 'Global High-Resolution Weather Forecasting ($0.25^\circ$ ERA5, FourCastNet / SFNO)'
+    metric: 'Inference speedup vs. numerical weather prediction (NWP) models'
+    result: '$45{,}000\times$ speedup; SFNO deployed experimentally alongside traditional forecasting at ECMWF'
+    source: 'Section 1 & Section 2.2 (Applications), arXiv:2309.15325v5'
+    notes: '極致推論速度讓單張消費級 GPU 即可產生龐大系集預報以評估颶風與熱浪等極端氣候風險。'
+  - pde: 'Geological $\text{CO}_2$ Storage Reservoir Simulation (Nested FNO, Wen et al., 2023)'
+    metric: 'Inference speedup & probabilistic risk assessment wall-clock runtime'
+    result: '$700{,}000\times$ speedup ($2.8\text{ s}$ runtime vs. nearly $2\text{ years}$ for traditional numerical simulators)'
+    source: 'Section 1 & Section 2.2 (Applications), arXiv:2309.15325v5'
+    notes: '在百萬倍級加速下完成大規模儲層最大壓力累積與二氧化碳羽流足跡之機率風險評估。'
+  - pde: '3D Industrial Automotive Aerodynamics (GINO, Li et al., 2023) & Medical Catheter Inverse Design (Zhou et al., 2023)'
+    metric: 'Forward simulation speedup & inverse-design performance improvement'
+    result: '3D Automotive CFD: $26{,}000\times$ speedup; Catheter inverse design: $2$ orders of magnitude reduction in bacterial contamination'
+    source: 'Section 1 & Section 2.2 (Applications), arXiv:2309.15325v5'
+    notes: '展現神經算子可微分特性在直接梯度最佳化幾何設計中的變革性價值。'
+  - pde: '2D Darcy Flow Discretization Convergence & 2D Kolmogorov Flow Super-Resolution ($64\times 64 \to 256\times 256$)'
+    metric: 'Cross-resolution test error stability & high-wavenumber Fourier energy spectrum recovery'
+    result: 'FNO & GNO maintain constant test error across resolutions; U-Net degrades unless scaled from $2.2\text{M}\to 6.0\text{M}\to 11.8\text{M}\to 19.3\text{M}$ params; PINO recovers ground-truth spectrum at $256\times 256$'
+    source: 'Figure 1 & Section 2.1–2.2, arXiv:2309.15325v5'
+    notes: '對比 U-Net 搭配三線性內插於高波數能量嚴重失真，驗證離散化收斂性與低解析資料＋高解析物理殘差（PINO）之協同優勢。'
+limitations:
+  - '單筆科學模擬資料（如全球高解析氣象百餘變數三維場）本身即極度龐大，帶來嚴重的記憶體頻寬、資料搬運與硬體擴展瓶頸，需搭配多網格分塊（multi-grid patching）與壓縮格式。'
+  - '純資料驅動神經算子無法保證嚴格物理守恆律，且因極端稀少事件（如強颶風峰值強度）樣本稀缺而常低估極值；在混沌系統長期預測中仍面臨誤差累積挑戰。'
+  - '高維物理殘差微分的精度與計算成本權衡（autograd、Fourier continuation、有限差分）、資料受限下的主動學習採樣、可擴展算子 Transformer 與高維函數空間 UQ 仍屬懸而未決的開放難題。'
+extensions:
+  - 'NeuralOperator（PyTorch 官方開源函式庫，Kossaifi et al., 2025）：提供 FNO、TFNO、UNO、GINO 等標準化離散化收斂算子模組與訓練基準。'
+  - '多物理場科學基礎模型（Foundation Models for Physics，如 Poseidon、DPOT、ICON）：以神經算子為骨幹融合守恆律與對稱性物理護欄，追求跨尺度與跨方程之湧現泛化能力。'
+  - '無導數機率型物理算子（結合 Feynman–Kac 公式與倒向隨機微分方程）以及高維函數空間擴散生成式神經算子（Diffusion Neural Operators）。'
+matrixAttributes:
+  inputRepresentation: 'Continuous functions on regular grids, irregular point clouds, or graphs (unified integral kernel view)'
+  discretizationInvariant: "Yes"
+  complexGeometry: Moderate
+  physicsInformed: true
+  multiInput: true
+  uqSupport: false
+  dataRequirement: High
+  complexity: 'O(N log N) for FNO; O(N · |E|) for GNO; O(N²) for dense attention / irregular FT'
+  primaryPdes:
+    - 2D Darcy Flow
+    - 2D Kolmogorov Turbulence
+    - Global Weather (ERA5)
+    - 3D Automotive Navier-Stokes
+    - Multiphase CO2 Storage
+pdeDemoIds:
+  - darcy_2d

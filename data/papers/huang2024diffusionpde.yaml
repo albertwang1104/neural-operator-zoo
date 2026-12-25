@@ -1,0 +1,121 @@
+id: huang2024diffusionpde
+shortName: DiffusionPDE
+title: "DiffusionPDE: Generative PDE-Solving Under Partial Observation"
+authors:
+  - Jiahe Huang
+  - Guandao Yang
+  - Zichen Wang
+  - Jeong Joon Park
+year: 2024
+venue: "NeurIPS 2024 (Advances in Neural Information Processing Systems 37)"
+track: operator-baselines
+tags:
+  - generative-pde-solver
+  - diffusion-model
+  - diffusion-posterior-sampling
+  - partial-observation
+  - forward-and-inverse
+  - physics-guided-sampling
+  - uncertainty-quantification
+links:
+  arxiv: "https://arxiv.org/abs/2406.17763"
+  doi: null
+  code: "https://github.com/generativepde/DiffusionPDE"
+  project: "https://jhhuang.site/Diffusion-PDE/"
+bibtex: |
+  @inproceedings{huang2024diffusionpde,
+    title={Diffusion{PDE}: Generative {PDE}-Solving Under Partial Observation},
+    author={Huang, Jiahe and Yang, Guandao and Wang, Zichen and Park, Jeong Joon},
+    booktitle={Advances in Neural Information Processing Systems (NeurIPS)},
+    volume={37},
+    year={2024},
+    eprint={2406.17763},
+    archivePrefix={arXiv}
+  }
+summary: |
+  DiffusionPDE 提出一套以生成式擴散模型為核心的通用 PDE 求解框架，專門攻克真實物理量測中僅能取得極稀疏「部分觀測（Partial Observation，通常僅 $1\%$ 至 $3\%$ 格點）」時前向與逆向 PDE 雙雙失效的難題。不同於傳統神經算子分別訓練單向確定性映射 $\mathcal{F}: \mathcal{A} \to \mathcal{U}$ 與 $\mathcal{I}: \mathcal{U} \to \mathcal{A}$，DiffusionPDE 以單一 EDM 擴散去噪網路 $D_\theta$ 學習係數場（或初始狀態）$\mathbf{a}$ 與解場（或終態）$\mathbf{u}$ 在通道維度串接後的聯合機率分布 $p(\mathbf{a}, \mathbf{u})$；推論時在二階確定性去噪採樣流程中引入基於擴散後驗採樣（DPS）的「稀疏觀測損失 $\mathcal{L}_{\mathrm{obs}}$＋已知 PDE 方程殘差損失 $\mathcal{L}_{\mathrm{pde}}$」雙重梯度導引，單一模型免重訓即可適應任意稀疏密度與採樣模式，並同步補全缺失資訊與求解前向、逆向及雙向聯合問題。在 Darcy Flow、Poisson、Helmholtz、無界／有界 Navier-Stokes 與 1D Burgers 方程上，於 $1\%$–$3\%$ 稀疏觀測下大幅領先 DeepONet、FNO、PINO、PINNs 與 GraphPDE。
+problemBackground: |
+  無論是經典數值求解器（FEM/FDM）或現有確定性神經算子（DeepONet、FNO、PINO、PINNs），皆隱含假設在整個空間域上擁有完整無缺的輸入係數場或邊界／初始狀態資訊。然而在真實科學與工程觀測中，感測器佈設往往極為稀疏且位置不規則，導致從稀疏量測推估全場解或反演物理參數成為高度不適定（Ill-posed）且具多重可能解的不確定問題。直接將確定性算子應用於稀疏觀測（甚至經測試時最佳化）會造成嚴重退化（例如 Darcy／Poisson／Helmholtz 誤差飆升至 $30\%$ 至 $200\%$ 以上），且必須為前向與逆向問題分別設計與訓練獨立模型。
+mathFormulation:
+  equation: |
+    \nabla_{\mathbf{x}_i}\log p(\mathbf{x}_i \mid \mathbf{y}_{\mathrm{obs}}, f) \approx \nabla_{\mathbf{x}_i}\log p(\mathbf{x}_i) - \zeta_{\mathrm{obs}}\nabla_{\mathbf{x}_i}\mathcal{L}_{\mathrm{obs}} - \zeta_{\mathrm{pde}}\nabla_{\mathbf{x}_i}\mathcal{L}_{\mathrm{pde}}, \quad
+    \mathcal{L}_{\mathrm{obs}} = \frac{1}{n}\|\mathbf{y}_{\mathrm{obs}} - \hat{\mathbf{x}}_N^i\|_2^2, \quad
+    \mathcal{L}_{\mathrm{pde}} = \frac{1}{m}\|f(\hat{\mathbf{x}}_N^i)\|_2^2
+  explanation: |
+    將 PDE 係數場（或初始條件）$\mathbf{a} \in \mathcal{A}$ 與解場（或終態）$\mathbf{u} \in \mathcal{U}$ 沿通道維度串接為聯合狀態 $\mathbf{x} = (\mathbf{a}, \mathbf{u}) \in \mathcal{X} = \mathcal{A} \times \mathcal{U}$，先依 Karras et al. (EDM) 訓練去噪器 $D_\theta(\mathbf{x}; \sigma)$ 以估計聯合分布分數函數 $\nabla_{\mathbf{x}}\log p(\mathbf{x}; \sigma) = (D_\theta(\mathbf{x}; \sigma) - \mathbf{x}) / \sigma^2$（Eq. 2）。推論時由高斯雜訊 $\mathbf{x}_0 \sim \mathcal{N}(\mathbf{0}, \sigma(t_0)^2\mathbf{I})$ 出發，以二階 Heun 梯形法求解機率流 ODE（Algorithm 1），並於每一步 $i$ 利用當步潔淨場估計 $\hat{\mathbf{x}}_N^i = D_\theta(\mathbf{x}_i; \sigma(t_i))$ 計算 $n$ 個稀疏觀測點的資料一致損失 $\mathcal{L}_{\mathrm{obs}}$（Eq. 9）與 $m$ 個網格點上的有限差分 PDE 殘差損失 $\mathcal{L}_{\mathrm{pde}}$（Eq. 9），依貝氏定理與 DPS 近似以權重 $\zeta_{\mathrm{obs}}, \zeta_{\mathrm{pde}}$ 導引分數函數（Eq. 8），同步還原滿足觀測與物理定律的完整 $(\mathbf{a}, \mathbf{u})$。
+architectureDiff:
+  family: foundation
+  baseDiagram: foundation
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \mathrm{d}\mathbf{x} = -\dot{\sigma}(t)\sigma(t)\Big(\frac{D_\theta(\mathbf{x};\sigma(t)) - \mathbf{x}}{\sigma(t)^2} - \zeta_{\mathrm{obs}}\nabla_{\mathbf{x}}\mathcal{L}_{\mathrm{obs}} - \zeta_{\mathrm{pde}}\nabla_{\mathbf{x}}\mathcal{L}_{\mathrm{pde}}\Big)\mathrm{d}t
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      DiffusionPDE 屬於「聯合空間生成式擴散先驗 $p(\mathbf{a}, \mathbf{u})$＋測試時物理與觀測後驗導引採樣（DPS）」範式，單一網路即可統一處理前向、逆向、雙向聯合補全與不確定性採樣；DeepONet 則屬於單向確定性點對點算子回歸範式，前向與逆向需獨立訓練且僅輸出單一點估計。
+    inputHandling: |
+      DeepONet 的 Branch Net 綁定固定感測點配置，當觀測點位置變動或僅有 $1\%$–$3\%$ 隨機缺失量測時性能急遽崩潰；DiffusionPDE 無須於訓練期預設遮罩模式，測試時可接受來自 $\mathbf{a}$、$\mathbf{u}$ 或兩者任意比例、任意空間採樣圖案（隨機、網格或非均勻聚集）甚至非格點座標（經雙線性內插）的稀疏觀測。
+    discretization: |
+      DiffusionPDE 採用 $128 \times 128$ 規則 2D 網格上的卷積擴散去噪器（屬 Mesh-dependent 網格生成模型，Table 9 驗證亦可在 $64 \times 64$ 與 $256 \times 256$ 解析度下訓練運作）；DeepONet 的 Trunk Net 則原生支援無網格連續座標查詢（Query-only），但缺乏跨全場空間結構的強生成先驗。
+    strengthsVsDeepONet:
+      - 在僅 $1\%$–$3\%$ 稀疏觀測下展現壓倒性優勢：於 Darcy、Poisson、Helmholtz 與有界／無界 Navier-Stokes 等 10 項前／逆向任務中，DiffusionPDE 誤差介於 $2.5\%$–$22.6\%$，而 DeepONet 誤差高達 $38.3\%$–$155.5\%$（即使經測試時最佳化仍高達 $31.3\%$–$100.7\%$）。
+      - 單一預訓練聯合模型無需微調即可同時執行前向求解、逆向參數反演、雙側稀疏觀測重建，以及 1D Burgers 方程僅憑 $5$ 支連續感測器還原全時空 $128 \times 128$ 演化場（相對誤差僅 $2.68\%$）。
+      - 透過不同初始隨機雜訊採樣天然提供後驗分布估計與不確定性量化（UQ），且結合 PDE 殘差導引可將雙側觀測 Helmholtz 解場誤差由 $9.3\%$ 劇降至 $0.6\%$（Table 3）。
+    tradeoffsVsDeepONet:
+      - 推論需執行數百至上千步迭代去噪與反向傳播梯度導引，單次推論耗時約 $140\text{ s}$、顯存 $6.8\text{ GB}$（Table 7），遠慢於 DeepONet 的毫秒／次秒級單次前向推論（Table 8 顯示 Vanilla DeepONet 僅 $0.74\text{ s}$）。
+      - 目前需針對每個 PDE 家族準備約 $50{,}000$ 組完整網格成對資料訓練專屬擴散先驗，且尚未支援跨異質 PDE 方程單一權重泛化或非結構 3D 幾何網格。
+theoryGuarantees: |
+  本文方法立基於 Song et al. 機率流 ODE、Karras et al. (EDM) 去噪分數匹配與 Chung et al. 擴散後驗採樣（DPS）之貝氏分數分解理論（Section 3.2, Eq. 1–5 與 Eq. 8）：在稀疏觀測高斯雜訊假設 $\mathbf{y} \mid \mathbf{x} \sim \mathcal{N}(\mathcal{M}(\mathbf{x}), \delta^2\mathbf{I})$ 下，以當步 Tweedie／EDM 潔淨估計 $\hat{\mathbf{x}}_N^i = D_\theta(\mathbf{x}_i; \sigma(t_i))$ 近似對數似然梯度 $\nabla_{\mathbf{x}_i}\log p(\mathbf{y} \mid \mathbf{x}_i) \approx -(1/\delta^2)\nabla_{\mathbf{x}_i}\|\mathbf{y} - \mathcal{M}(\hat{\mathbf{x}}_N^i)\|_2^2$，並將零殘差物理定律視為額外似然條件 $f(\mathbf{x}) = \mathbf{0}$ 疊加至後驗分數函數中。Table 3 嚴格消融驗證 $\mathcal{L}_{\mathrm{pde}}$ 的作用：在雙側稀疏觀測下加入物理殘差導引使 5 項 PDE 的解場誤差大幅下降（例如 Poisson $6.5\% \to 0.3\%$、Helmholtz $9.3\% \to 0.6\%$、無界 NS $7.6\% \to 0.6\%$）。
+benchmarks:
+  - pde: "Sparse Observation Forward & Inverse PDEs (3% points on 128×128; 1% on Bounded NS)"
+    metric: "Mean Relative Error (Error Rate for Darcy Inverse)"
+    result: "Darcy: 2.5% / 3.2%; Poisson: 4.5% / 20.0%; Helmholtz: 8.8% / 22.6%; Unbounded NS: 6.9% / 10.4%; Bounded NS: 3.9% / 2.7%"
+    source: "Table 1, arXiv:2406.17763v2"
+    notes: '全面壓倒性領先 DeepONet（$38.3\%$–$155.5\%$）、FNO（$28.2\%$–$232.7\%$）、PINO（$35.2\%$–$231.9\%$）與 PINNs（$48.8\%$–$160.0\%$）；有界 NS 逆問題上亦將 GraphPDE 的 $12.0\%$ 降至 $2.7\%$（Section 4.4）。'
+  - pde: "Sparse Observation vs Test-Time Optimized Baselines"
+    metric: "Mean Relative Error (Error Rate for Darcy Inverse)"
+    result: "DiffusionPDE (2.5%–22.6%) vs Optimized DeepONet (31.3%–100.7%), Optimized PINO (32.6%–125.3%), Optimized FNO (27.8%–131.6%), PINNs (6.9%–108.6%)"
+    source: "Table 5, arXiv:2406.17763v2"
+    notes: '即便對傳統神經算子於測試時額外進行數十至數百秒最佳化（Table 8），其稀疏觀測精度仍遠不及 DiffusionPDE。'
+  - pde: "Full Observation Forward & Inverse PDEs (128×128)"
+    metric: "Mean Relative Error (Error Rate for Darcy Inverse)"
+    result: "Darcy: 2.2% / 2.0%; Poisson: 2.7% / 9.8%; Helmholtz: 2.3% / 4.0%; Unbounded NS: 6.1% / 8.6%; Bounded NS: 1.7% / 1.4%"
+    source: "Table 4, arXiv:2406.17763v2"
+    notes: '完整觀測條件下亦在 Darcy、Poisson、Helmholtz 與有界 NS 上全面優於或追平 PINO、FNO、DeepONet 與 PINNs。'
+  - pde: "PDE Residual Guidance Ablation (Joint Sparse Observation on both a and u)"
+    metric: "Relative Error on a / u (L_obs only vs L_obs + L_pde)"
+    result: "Darcy: 4.6%/4.8% -> 3.4%/1.7%; Poisson: 12.1%/6.5% -> 10.3%/0.3%; Helmholtz: 13.2%/9.3% -> 9.4%/0.6%; Unbounded NS: 8.2%/7.6% -> 4.9%/0.6%; Bounded NS: 6.4%/3.3% -> 1.7%/1.4%"
+    source: "Table 3, arXiv:2406.17763v2"
+    notes: '物理殘差導引一致改善所有 5 項 PDE 的係數場與解場重建精度，特別在解場上誤差縮減達 $5$ 至 $20$ 倍。'
+  - pde: "1D Dynamic Burgers' Equation Full Time-Interval Recovery (5 spatial sensors out of 128)"
+    metric: "Test Relative Error (full 128×128 space-time field)"
+    result: "DiffusionPDE: 2.68% (54M params, 140s inference / 6.8 GB VRAM in Table 7)"
+    source: "Section 4.6 & Table 7, arXiv:2406.17763v2"
+    notes: '僅靠 $5$ 個固定空間感測器在全時段 $[0, T]$ 連續量測，即可精準還原 1D Burgers 完整時空軌跡；另於 Darcy 多解析度測試（Table 9）在 $64^2$ / $128^2$ / $256^2$ 達 $2.9\%$ / $2.5\%$ / $3.1\%$ 前向誤差。'
+limitations:
+  - 推論依賴多步疊代擴散採樣與每步 PDE／觀測梯度反向傳播，單樣本耗時約 $140\text{ s}$（Table 7），遠慢於前饋式神經算子，難以直接滿足即時控制需求。
+  - 對 2D 時變 PDE（如 Navier-Stokes）目前僅建模初態與單一終態切片的聯合分布（使用簡化無散度條件 $f = \nabla \cdot \mathbf{v}$ 或 $\nabla \cdot w$），尚未直接覆蓋高解析度 2D+T 完整時空軌跡。
+  - 當待反演係數場由高度隨機場生成且物理約束不足時（如 Poisson 與 Helmholtz 逆問題），誤差仍偏高（$20.0\%$ 與 $22.6\%$），且需針對各 PDE 手動調整 $\zeta_{\mathrm{obs}}, \zeta_{\mathrm{pde}}$ 導引權重（Table 2）。
+extensions:
+  - 結合潛在擴散模型（Latent Diffusion）與流匹配（Flow Matching / Rectified Flow）以加速採樣步數並擴展至 3D 完整時空物理場與多物理聯合基礎模型。
+  - 與物理約束條件採樣、高階數值伴隨梯度或資料同化（Data Assimilation）結合，用於氣象、流體與地下滲流之稀疏感測重建與貝氏反演。
+matrixAttributes:
+  inputRepresentation: "2D 規則網格聯合通道場 x=(a,u) ∈ R^(H×W×C) 與任意空間稀疏觀測 y_obs 及顯式 PDE 殘差函數 f"
+  discretizationInvariant: "Mesh-dependent"
+  complexGeometry: "Moderate"
+  physicsInformed: true
+  multiInput: true
+  uqSupport: true
+  dataRequirement: "High"
+  complexity: "O(N_steps · H · W · C²)"
+  primaryPdes:
+    - "2D Darcy Flow"
+    - "2D Poisson & Inhomogeneous Helmholtz"
+    - "2D Bounded & Unbounded Navier-Stokes"
+    - "1D Burgers' Equation"
+pdeDemoIds:
+  - darcy_2d
+  - burgers_1d

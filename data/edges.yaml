@@ -210,3 +210,86 @@ edges:
     target: herde2024poseidon
     relation: foundation_evolution
     label: 承襲 CNO 多尺度連續算子設計並融合 SwinV2 視窗注意力與時間調節建構 PDE 基礎模型
+
+  # ── 7. 2024–2026 Frontier Extensions & Foundation Models ───────────────────
+  - source: kovachki2023neural
+    target: azizzadenesheli2024survey
+    relation: extends
+    label: 於 Nature Reviews Physics 系統綜述統一神經算子理論、多尺度物理模擬與基礎模型前沿
+  - source: lu2021deeponet
+    target: azizzadenesheli2024survey
+    relation: generalizes
+    label: 將 DeepONet 納入積分核與連續函數空間算子學習的統一觀點與應用全景
+  - source: li2021fno
+    target: azizzadenesheli2024survey
+    relation: generalizes
+    label: 統整 FNO、球面與幾何神經算子於氣象、流體與能源科學模擬之代表性突破
+  - source: lu2021deeponet
+    target: abueidda2025deepokan
+    relation: extends
+    label: 以高斯徑向基底函式 KAN（RBF-KAN）同時取代 Branch 與 Trunk MLP，提升函數空間逼近與參數效率
+  - source: lu2021deeponet
+    target: bahmani2025rino
+    relation: generalizes
+    label: 以連續 SIREN 字典與脊回歸投影取代固定感測器向量，實現輸入側完全解析度無關之 DeepONet
+  - source: zhang2023belnet
+    target: bahmani2025rino
+    relation: extends
+    label: 從自適應感測器基底進一步發展為無網格 SIREN 連續字典投影，徹底解除輸入感測點數相依性
+  - source: lin2023bdeeponet
+    target: moya2025conformalized
+    relation: contrasts_with
+    label: 以免分佈假設之共形分位數校準取代昂貴的貝氏後驗採樣，為 DeepONet 提供嚴格有限樣本覆蓋率保證
+  - source: pickering2022extreme
+    target: moya2025conformalized
+    relation: extends
+    label: 結合機率與分位數 DeepONet 不確定度估計與後驗共形校準，建構無分佈假設之預測區間
+  - source: lu2021deeponet
+    target: nayak2025tideeponet
+    relation: extends
+    label: 以四階 Runge–Kutta 顯式時間積分算子取代固定時間座標查詢，突破 DeepONet 長時域外推瓶頸
+  - source: wang2021pideeponet
+    target: nayak2025tideeponet
+    relation: adds_physics
+    label: 以空間時間導數算子搭配顯式 RK4 推進取代時空配點殘差，顯著抑制長時程累積誤差
+  - source: li2021fno
+    target: mccabe2024mpp
+    relation: foundation_evolution
+    label: 從單 PDE 頻域算子邁向軸向視覺轉換器（AViT）多物理場聯合預訓練基礎模型
+  - source: mccabe2024mpp
+    target: hao2024dpot
+    relation: foundation_evolution
+    label: 承襲多物理自迴歸預訓練範式並結合傅立葉注意力與去噪目標進一步擴大跨 PDE 規模
+  - source: li2023oformer
+    target: alkin2024upt
+    relation: extends
+    label: 以超節點編碼與無網格解碼統一歐拉網格與拉格朗日粒子系統之通用物理轉換器（UPT）
+  - source: hao2023gnot
+    target: alkin2024upt
+    relation: extends
+    label: 透過潛在空間超節點壓縮與 DiT 條件調變將算子轉換器擴展至大規模 3D 歐拉與拉格朗日模擬
+  - source: wang2021pideeponet
+    target: huang2024diffusionpde
+    relation: adds_physics
+    label: 於生成式擴散反演過程透過梯度引導納入顯式 PDE 殘差約束，實現稀疏觀測下的聯合正向與反演求解
+  - source: li2021fno
+    target: huang2024diffusionpde
+    relation: contrasts_with
+    label: 以聯合通道條件擴散模型取代確定性映射算子，統一處理稀疏不完整觀測與不確定性生成採樣
+  - source: wu2024transolver
+    target: luo2025transolverpp
+    relation: extends
+    label: 引入跨 GPU 分散式物理切片注意力與局部自適應權重，將 Transolver 擴展至百萬節點級 3D 工業網格
+  - source: mccabe2024mpp
+    target: mccabe2026walrus
+    relation: foundation_evolution
+    label: 將 MPP 多物理場預訓練擴展至 1.3B 參數 2D/3D 跨尺度統一表徵與自適應分塊基礎模型（Walrus）
+  - source: hao2024dpot
+    target: mccabe2026walrus
+    relation: foundation_evolution
+    label: 整合跨領域多物理預訓練與穩定長時域自迴歸展開，拓展至 19 類 2D/3D 天文與流體物理系統
+  - source: herde2024poseidon
+    target: mccabe2026walrus
+    relation: foundation_evolution
+    label: 突破 2D 均勻網格多尺度基礎模型限制，透過 2D-to-3D 統一補零與不對稱歸一化實現跨維度物理預訓練
+
