@@ -1,0 +1,132 @@
+id: abueidda2025deepokan
+shortName: DeepOKAN
+title: "DeepOKAN: Deep Operator Network Based on Kolmogorov Arnold Networks for Mechanics Problems"
+authors:
+  - Diab W. Abueidda
+  - Panos Pantidis
+  - Mostafa E. Mobasher
+year: 2025
+venue: "Computer Methods in Applied Mechanics and Engineering, 436, 117699"
+track: basis-nwidth
+tags:
+  - kan
+  - rbf-kan
+  - gaussian-rbf
+  - branch-trunk-replacement
+  - computational-mechanics
+  - expressivity
+links:
+  arxiv: "https://arxiv.org/abs/2405.19143"
+  doi: "https://doi.org/10.1016/j.cma.2024.117699"
+  code: "https://github.com/DiabAbu/DeepOKAN"
+  project: null
+bibtex: |
+  @article{abueidda2025deepokan,
+    title={DeepOKAN: Deep operator network based on Kolmogorov Arnold networks for mechanics problems},
+    author={Abueidda, Diab W. and Pantidis, Panos and Mobasher, Mostafa E.},
+    journal={Computer Methods in Applied Mechanics and Engineering},
+    volume={436},
+    pages={117699},
+    year={2025},
+    publisher={Elsevier},
+    doi={10.1016/j.cma.2024.117699}
+  }
+summary: >
+  DeepOKAN 將標準 DeepONet 中的 Branch Net 與 Trunk Net 由傳統多層感知器（MLP）全面替換為
+  基於高斯徑向基底函數（Gaussian Radial Basis Function, RBF）的 Kolmogorov–Arnold 網路（RBF-KAN）。
+  不同於原始 KAN 採用計算較慢的 B-spline 邊激活函數，DeepOKAN 以可微分的高斯 RBF 網格張量搭配可學習權重矩陣
+  實作邊上單變數非線性映射，在相同可學習參數量、相同深度與相同內積維度 $r$ 的嚴格對照條件下，
+  於一維高頻正弦波、二維正交異向線彈性力學與二維瞬態 Poisson 問題上均展現更低的訓練損失、更快的收斂速度
+  與顯著更高的預測精度。
+problemBackground: >
+  標準 DeepONet 以固定節點激活函數（如 $\tanh$）的 MLP 構成 Branch 與 Trunk 子網路，
+  但在面對高頻振盪場、複雜力學構成參數交互作用（如正交異向彈性常數與邊界曳引力）或隨時間劇烈變化的邊界條件時，
+  MLP 容易出現頻譜偏差（spectral bias）與早熟停滯，難以在有限參數量下同時精準逼近單變數局部特徵與多變數複合結構。
+  另一方面，Liu 等人（2024）所提出的原始 B-spline KAN 雖然具備邊上可學習激活函數的高表達能力，
+  但 B-spline 遞迴求值與動態網格更新在高維科學計算與算子學習任務中計算開銷龐大，亟需更快速且具良好局部逼近性質的基底替代方案。
+mathFormulation:
+  equation: >
+    \begin{aligned}
+    R^{l}(x_{i}^{l}, g_{j}^{l}) &= \exp\!\left(-\left(\frac{x_{i}^{l} - g_{j}^{l}}{\beta}\right)^{2}\right), \qquad \beta = \frac{g_{\max} - g_{\min}}{m - 1} \\
+    \boldsymbol{x}^{l+1} &= \boldsymbol{W}^{l}\boldsymbol{R}^{l}(\boldsymbol{x}^{l}, \boldsymbol{G}^{l}), \qquad \hat{F}(q)(\boldsymbol{X}) = \sum_{k=1}^{r} b_{k}^{\text{RBF-KAN}}(q)\, t_{k}^{\text{RBF-KAN}}(\boldsymbol{X}) + B
+    \end{aligned}
+  explanation: >
+    依據 Kolmogorov–Arnold 表示定理，任意有界域上連續多變數函數 $f:[0,1]^{n_{\text{in}}}\to\mathbb{R}^{n_{\text{out}}}$
+    均可寫成有限個單變數連續函數與加法運算的複合。廣義深度 KAN 將第 $l$ 層表示為單變數可學習函數矩陣
+    $\boldsymbol{\Psi}_{l}=\{\phi_{l,i,j}\}$，使神經元輸出滿足 $x_{l+1,j}=\sum_{i=1}^{n_{l}}\phi_{l,i,j}(x_{l,i})$。
+    DeepOKAN 以高斯徑向基底函數（Gaussian RBF）取代原始 KAN 的 B-spline：對第 $l$ 層輸入分量 $x_{i}^{l}$
+    與 $m$ 個網格中心 $g_{j}^{l}\in\boldsymbol{G}^{l}$（間隔縮放因子 $\beta=(g_{\max}-g_{\min})/(m-1)$）
+    計算局部化響應 $R^{l}(x_{i}^{l}, g_{j}^{l})$，再經權重矩陣 $\boldsymbol{W}^{l}\in\mathbb{R}^{o\times(n\cdot m)}$ 線性組合得
+    $\boldsymbol{x}^{l+1}=\boldsymbol{W}^{l}\boldsymbol{R}^{l}(\boldsymbol{x}^{l},\boldsymbol{G}^{l})$；
+    其中 $\boldsymbol{W}^{l}$ 與中心點 $\boldsymbol{G}^{l}$ 皆可透過解析梯度（論文 Eq. 11–12）以反向傳播最佳化。
+    最終，DeepOKAN 將 Branch 與 Trunk 的 RBF-KAN 輸出向量 $\boldsymbol{b},\boldsymbol{t}\in\mathbb{R}^{r}$
+    做內積並加上偏置 $B$，以均方根偏差 $\mathcal{L}=\text{RMSD}=\sqrt{\frac{1}{N}\sum_{i=1}^{N}(s_{i}-\hat{s}_{i})^{2}}$ 訓練。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - branch
+    - trunk
+  vanillaFormula: >
+    \hat{F}_{\text{DeepONet}}(q)(\boldsymbol{X}) = \sum_{k=1}^{r} b_{k}^{\text{MLP}}(q)\, t_{k}^{\text{MLP}}(\boldsymbol{X}) + B
+  variantFormula: >
+    \hat{F}_{\text{DeepOKAN}}(q)(\boldsymbol{X}) = \sum_{k=1}^{r} b_{k}^{\text{RBF-KAN}}(q)\, t_{k}^{\text{RBF-KAN}}(\boldsymbol{X}) + B, \quad \boldsymbol{x}^{l+1} = \boldsymbol{W}^{l}\boldsymbol{R}^{l}(\boldsymbol{x}^{l}, \boldsymbol{G}^{l})
+  blockAnnotations:
+    branch:
+      changeType: replaced
+      title: 高斯 RBF-KAN Branch Net 取代傳統 MLP
+      delta: >
+        以多層高斯 RBF-KAN 取代 DeepONet 的 MLP Branch Net，將固定節點激活函數改為邊上局部化高斯徑向基底函數組合，
+        在輸入參數（如頻率係數、六個正交異向材料與載荷參數、或時間相關 Dirichlet 邊界條件離散序列）上實現更強的非線性映射與更平穩的梯度收斂。
+    trunk:
+      changeType: replaced
+      title: 高斯 RBF-KAN Trunk Net 構建高解析空間—時間基底
+      delta: >
+        以高斯 RBF-KAN 取代 MLP Trunk Net 對查詢座標 $\boldsymbol{X}=(x,y)$ 或時空座標 $(x,y,t)$ 進行編碼，
+        藉助 RBF 的局部支撐特性大幅減緩 MLP 的頻譜偏差，在相同參數量下大幅提升高頻振盪波與瞬態場的基底表達力。
+  deeponetContrast: null
+theoryGuarantees: >
+  DeepOKAN 的理論基礎結合兩大支柱：（1）Kolmogorov–Arnold 疊加表示定理（Kolmogorov, 1957; Arnold, 1957），
+  保證任意有界域連續多變數函數皆可由單變數函數之複合與加法表示，經 Liu 等人（2024）推廣至任意深度與寬度之 KAN 層；
+  （2）徑向基底函數逼近理論與算子通用逼近定理（Chen & Chen, 1995; Lu et al., 2021），
+  高斯 RBF 具備良好光滑性、無網格局部逼近性質與解析導數，能無縫執行反向傳播最佳化。
+  論文未另行證明 DeepOKAN 專屬的定量收斂率或誤差上界定理，而係透過嚴格固定深度 $d$、輸出維度 $r$ 與總參數量 $w$ 的控制變因實驗驗證其逼近優勢。
+benchmarks:
+  - pde: '2D Transient Poisson Problem ($\partial u/\partial t - \Delta u = 0$, time-dependent right-edge DBC)'
+    metric: 'Test $L_2$-norm error statistics at matched high complexity ($w=50{,}600$ vs. $51{,}204$, $r=4$)'
+    result: 'DeepOKAN: Mean $0.0047$, Std $0.0052$, Median $0.0033$, Q25 $0.0016$, Q75 $0.0061$ vs. DeepONet: Mean $0.02980$, Std $0.0302$, Median $0.0214$, Q25 $0.0099$, Q75 $0.0408$'
+    source: 'Table 1, Section 3.3.2, arXiv:2405.19143v3'
+    notes: '在相同深度與近乎一致的參數量下，DeepOKAN 的測試平均 $L_2$ 誤差較傳統 DeepONet 降低約 $6.3\times$，中位數誤差降低約 $6.5\times$，且跨低／中／高三種複雜度與雙隨機種子皆穩定領先。'
+  - pde: '1D Parametric Sinusoidal Waves ($y_2(x;c) = \cos(c_1\pi x) - \sin(c_2\pi x^2)\cos(c_3\pi x^3)$)'
+    metric: 'Test absolute $L_2$-norm error distribution & training loss ($w=276{,}560$ vs. $275{,}880$, $r=40$)'
+    result: 'DeepOKAN achieves approximately one order of magnitude smaller $L_2$-norm errors than DeepONet across both $\text{lr}=10^{-2}$ and $10^{-3}$'
+    source: 'Section 3.1, Figures 7–9, arXiv:2405.19143v3'
+    notes: '在 $20{,}000$ 組樣本（80/20 切分）上，DeepOKAN（每層 $50$ 神經元）於高頻振盪與尖峰區域顯著優於同參數量 DeepONet（每層 $350$ 神經元），且高學習率 $\text{lr}=10^{-2}$ 下收斂遠更平滑穩定。'
+  - pde: '2D Orthotropic Plane-Stress Elasticity (6-parameter branch: $t_x, t_y, E_x, E_y, \nu_{xy}, G_{xy}$)'
+    metric: 'Test absolute $L_2$-norm error histograms across 3 complexity levels ($w \approx 1{,}260 / 7{,}200 / 17{,}100$, $r=5$)'
+    result: 'DeepOKAN achieves lower training RMSD loss and tighter, lower $L_2$-norm error distributions than DeepONet across all 3 complexity levels and 2 seeds'
+    source: 'Section 3.2.2, Figures 11–13, arXiv:2405.19143v3'
+    notes: '在 $5{,}000$ 組有限元素模擬樣本（80/20 切分）上，DeepONet 訓練數千 epoch 後即出現損失停滯，而 DeepOKAN 持續平順下降並於絕對誤差等高線圖（上限 $0.0005$）展現更低全域誤差。'
+limitations:
+  - '論文僅採用純資料驅動監督訓練（RMSD 損失），尚未將 PDE 物理殘差或變分能量泛函整合進 DeepOKAN（即物理資訊版 PI-DeepOKAN）。'
+  - 'RBF-KAN 每層須計算輸入對 $m$ 個網格中心的高斯指數張量並與維度 $(o, n\times m)$ 的權重矩陣相乘，在相同參數量下雖大幅快於 B-spline KAN，其單步記憶體佔用與張量擴展成本仍高於標準 MLP。'
+  - '高斯 RBF 的網格邊界 $[g_{\min}, g_{\max}]$ 與網格點數 $m$ 需合理配置，若輸入或隱藏特徵超出網格涵蓋範圍，局部化高斯響應將趨近於零而影響外推表現。'
+extensions:
+  - 'Shukla 等人（2024）進一步系統性對比 B-spline、Chebyshev 與 Jacobi 多項式等不同基底之 PIKAN 與 DeepOKAN，分析其損失地景與隨機種子穩健性。'
+  - '衍生出結合兩階段訓練與持續學習的 Two-Step DeepOKAN 與 BubbleOKAN（CMAME 2026），以及融合傅立葉特徵映射的 DeepOFEKAN 以攻克 MHz 級超高頻氣泡動力學。'
+  - '可自然結合多輸入（MIONet）、物理資訊殘差（PI-DeepONet）或共形預測不確定度量化（Conformalized-KANs, 2026）拓展至多物理場工程數位孿生。'
+matrixAttributes:
+  inputRepresentation: 'Fixed parameter vector or discretized boundary/loading sequence q + query coordinates X'
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: 'O(L · o · n · m) per RBF-KAN layer (faster than B-spline KAN, matched total parameter count w to MLP DeepONet)'
+  primaryPdes:
+    - 1D Parametric Sinusoidal Waves
+    - 2D Orthotropic Elasticity
+    - 2D Transient Poisson
+pdeDemoIds: []

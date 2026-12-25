@@ -7,6 +7,7 @@ import {
   Check,
   Columns3,
   Copy,
+  Download,
   FileSpreadsheet,
   FileText,
   Layers,
@@ -22,9 +23,11 @@ import { searchPapers } from '../components/layout/CommandSearchModal';
 import { KaTeXBlock, MathText } from '../components/math/KaTeXMath';
 import {
   downloadTextFile,
+  exportPapersToBibtex,
   exportPapersToCsv,
   exportPapersToMarkdown,
 } from '../components/matrix/exportUtils';
+import { DecisionWizardPanel } from '../components/matrix/DecisionWizardPanel';
 import type { Paper, Track } from '../types/corpus';
 
 const MAX_PINNED_PAPERS = 4;
@@ -428,6 +431,24 @@ export function MatrixPage() {
     );
   }, [filteredAndSortedPapers, trackById]);
 
+  const handleExportBibtex = useCallback(() => {
+    const bib = exportPapersToBibtex(filteredAndSortedPapers);
+    downloadTextFile(
+      'neural-operator-zoo-filtered.bib',
+      bib,
+      'application/x-bibtex;charset=utf-8',
+    );
+  }, [filteredAndSortedPapers]);
+
+  const handleExportPinnedBibtex = useCallback(() => {
+    const bib = exportPapersToBibtex(pinnedPapers);
+    downloadTextFile(
+      'neural-operator-zoo-pinned.bib',
+      bib,
+      'application/x-bibtex;charset=utf-8',
+    );
+  }, [pinnedPapers]);
+
   const handleCopyMarkdown = useCallback(async () => {
     const md = exportPapersToMarkdown(filteredAndSortedPapers, trackById);
     const ok = await copyTextWithFallback(md);
@@ -459,16 +480,29 @@ export function MatrixPage() {
             </h1>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-secondary tabular-nums">
               跨六大研究主線對照 {corpus.papers.length}{' '}
-              篇算子學習文獻的輸入表示、離散無關性、複雜幾何能力、物理約束與計算複雜度；支援多維排序、釘選最多{' '}
-              {MAX_PINNED_PAPERS} 篇並排比較，以及一鍵匯出 CSV / Markdown 表格。
+              篇算子學習文獻的輸入表示、離散無關性、複雜幾何能力、物理約束與計算複雜度；支援多維排序、選型決策精靈、釘選最多{' '}
+              {MAX_PINNED_PAPERS} 篇並排比較，以及一鍵匯出 CSV / Markdown /
+              BibTeX。
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={handleExportBibtex}
+              disabled={filteredAndSortedPapers.length === 0}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Download
+                className="h-3.5 w-3.5 text-ink-secondary"
+                aria-hidden="true"
+              />
+              匯出 BibTeX (.bib)
+            </button>
+            <button
+              type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
             >
               <FileSpreadsheet
                 className="h-3.5 w-3.5 text-ink-secondary"
@@ -479,7 +513,7 @@ export function MatrixPage() {
             <button
               type="button"
               onClick={handleExportMarkdown}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
             >
               <FileText
                 className="h-3.5 w-3.5 text-ink-secondary"
@@ -490,7 +524,7 @@ export function MatrixPage() {
             <button
               type="button"
               onClick={handleCopyMarkdown}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
             >
               {copyStatus === 'copied' ? (
                 <>
@@ -521,6 +555,13 @@ export function MatrixPage() {
           </div>
         </div>
       </div>
+
+      {/* Collapsible 4-Question Decision Wizard */}
+      <DecisionWizardPanel
+        papers={corpus.papers}
+        trackById={trackById}
+        isDark={isDark}
+      />
 
       {/* Hairline-Separated Filter & Column Visibility Bar */}
       <section
@@ -1026,9 +1067,21 @@ export function MatrixPage() {
 
               <button
                 type="button"
+                onClick={handleExportPinnedBibtex}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
+              >
+                <Download
+                  className="h-3.5 w-3.5 text-ink-secondary"
+                  aria-hidden="true"
+                />
+                匯出釘選 .bib
+              </button>
+
+              <button
+                type="button"
                 disabled={pinnedPapers.length < 2}
                 onClick={() => setCompareModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Columns3
                   className="h-3.5 w-3.5 text-ink-secondary"
@@ -1043,7 +1096,7 @@ export function MatrixPage() {
                   setPinnedIds([]);
                   setCompareModalOpen(false);
                 }}
-                className="rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-[13px] text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                className="cursor-pointer rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-[13px] text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
               >
                 清空釘選
               </button>

@@ -17,9 +17,11 @@ import { CorpusProvider } from '../src/context/CorpusContext';
 import { PaperDetailPage } from '../src/pages/PaperDetailPage';
 import { MatrixPage } from '../src/pages/MatrixPage';
 import {
+  exportPapersToBibtex,
   exportPapersToCsv,
   exportPapersToMarkdown,
 } from '../src/components/matrix/exportUtils';
+import { recommendOperators } from '../src/components/matrix/decisionWizard';
 
 const corpus = corpusData as unknown as Corpus;
 
@@ -585,6 +587,131 @@ describe('MatrixPage & exportUtils', () => {
     expect(firstCell.className).toContain('bg-surface');
 
     expect(screen.getByTestId('matrix-scroll-fade')).toBeInTheDocument();
+  });
+
+  it('exports verbatim BibTeX entries with header comment via exportPapersToBibtex and exposes .bib actions on MatrixPage', () => {
+    const emptyBib = exportPapersToBibtex([]);
+    expect(emptyBib).toBe('% Exported from Neural Operator Zoo (0 papers)\n');
+
+    const sample = [
+      corpus.papers.find((p) => p.id === 'lu2021deeponet')!,
+      corpus.papers.find((p) => p.id === 'mccabe2026walrus')!,
+    ];
+    const bib = exportPapersToBibtex(sample);
+    expect(bib.startsWith('% Exported from Neural Operator Zoo (2 papers)\n\n')).toBe(
+      true,
+    );
+    expect(bib).toContain(sample[0].bibtex.trim());
+    expect(bib).toContain(sample[1].bibtex.trim());
+    expect(bib).toContain(`${sample[0].bibtex.trim()}\n\n${sample[1].bibtex.trim()}`);
+
+    // Mock URL object creation & anchor click to verify download wiring without jsdom navigation
+    const createObjectURL = vi.fn(() => 'blob:mock-bib');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: revokeObjectURL,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    renderMatrix();
+
+    // Top toolbar batch .bib export
+    const exportBibBtn = screen.getByRole('button', {
+      name: /匯出 BibTeX \(\.bib\)/,
+    });
+    fireEvent.click(exportBibBtn);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    // Pin 1 paper -> Pin-to-Compare bar appears with 匯出釘選 .bib
+    const table = screen.getByRole('table');
+    const pinButtons = within(table).getAllByRole('button', {
+      name: /釘選對比/,
+    });
+    fireEvent.click(pinButtons[0]);
+
+    const pinBar = screen.getByTestId('pin-compare-bar');
+    const exportPinnedBibBtn = within(pinBar).getByRole('button', {
+      name: /匯出釘選 \.bib/,
+    });
+    fireEvent.click(exportPinnedBibBtn);
+    expect(createObjectURL).toHaveBeenCalledTimes(2);
+    expect(clickSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('scores operators deterministically and renders interactive 4-question Decision Wizard with Top 3 recs and Top-2 Diff Studio link', () => {
+    // Pure recommender sanity across key SciML profiles
+    const uqRecs = recommendOperators(corpus.papers, {
+      geometry: 'any',
+      dataRegime: 'any',
+      extraNeed: 'uq',
+      inferenceScale: 'any',
+    });
+    expect(uqRecs).toHaveLength(3);
+    expect(uqRecs.every((r) => r.paper.matrixAttributes.uqSupport)).toBe(true);
+    expect(uqRecs.map((r) => r.paper.id)).toContain('moya2025conformalized');
+
+    const pretrainRecs = recommendOperators(corpus.papers, {
+      geometry: 'regular',
+      dataRegime: 'pretrain',
+      extraNeed: 'multi',
+      inferenceScale: 'any',
+    });
+    expect(pretrainRecs).toHaveLength(3);
+    expect(
+      pretrainRecs.every(
+        (r) => r.paper.matrixAttributes.dataRequirement === 'Pretrain + Few-shot',
+      ),
+    ).toBe(true);
+
+    renderMatrix();
+
+    const wizard = screen.getByTestId('decision-wizard-section');
+    // Starts collapsed cleanly so the comparison matrix remains above the fold
+    expect(
+      within(wizard).queryByTestId('wizard-recommendations'),
+    ).not.toBeInTheDocument();
+
+    // Expand the 4-question Decision Wizard
+    fireEvent.click(
+      within(wizard).getByRole('button', { name: /選型決策精靈/ }),
+    );
+    expect(
+      within(wizard).getByTestId('wizard-recommendations'),
+    ).toBeInTheDocument();
+
+    // Select UQ need + physics-informed regime -> Top 3 updates and exposes Top-2 Diff Studio link
+    fireEvent.click(
+      within(wizard).getByLabelText(/需要不確定度量化（UQ）/),
+    );
+    fireEvent.click(
+      within(wizard).getByLabelText(/資料稀缺但已知 PDE（物理約束）/),
+    );
+
+    const rec1 = within(wizard).getByTestId('wizard-rec-1');
+    const rec2 = within(wizard).getByTestId('wizard-rec-2');
+    const rec3 = within(wizard).getByTestId('wizard-rec-3');
+    expect(rec1).toBeInTheDocument();
+    expect(rec2).toBeInTheDocument();
+    expect(rec3).toBeInTheDocument();
+
+    const compareTop2Link = within(wizard).getByRole('link', {
+      name: /並排比較前 2 名/,
+    });
+    expect(compareTop2Link.getAttribute('href')).toMatch(
+      /^\/studio\?tab=diff&paper=[a-z0-9]+&compare=[a-z0-9]+$/,
+    );
+
+    // Every recommendation links directly to its paper detail page
+    const rec1DetailLink = within(rec1).getByRole('link', { name: /詳閱解析/ });
+    expect(rec1DetailLink.getAttribute('href')).toMatch(/^\/paper\/[a-z0-9]+$/);
   });
 });
 

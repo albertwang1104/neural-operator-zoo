@@ -1,0 +1,141 @@
+id: mccabe2026walrus
+shortName: Walrus
+title: "Walrus: A Cross-Domain Foundation Model for Continuum Dynamics"
+authors:
+  - Michael McCabe
+  - Payel Mukhopadhyay
+  - Tanya Marwah
+  - Bruno Régaldo-Saint Blancard
+  - François Rozet
+  - Cristiana Diaconu
+  - Lucas Meyer
+  - Kaze W. K. Wong
+  - Hadi Sotoudeh
+  - Alberto Bietti
+  - Irina Espejo
+  - Rio Fear
+  - Siavash Golkar
+  - Tom Hehir
+  - Keiya Hirashima
+  - Geraud Krawezik
+  - François Lanusse
+  - Rudy Morel
+  - Ruben Ohana
+  - Liam Parker
+  - Mariel Pettee
+  - Jeff Shen
+  - Kyunghyun Cho
+  - Miles Cranmer
+  - Shirley Ho
+year: 2026
+venue: "ICML 2026 (Proceedings of the 43rd International Conference on Machine Learning)"
+track: operator-baselines
+tags:
+  - foundation-model
+  - continuum-dynamics
+  - patch-jittering
+  - compute-adaptive-tokenization
+  - 2d-3d-unified
+  - topology-aware-sampling
+  - the-well
+  - polymathic-ai
+links:
+  arxiv: "https://arxiv.org/abs/2511.15684"
+  doi: null
+  code: "https://github.com/PolymathicAI/walrus"
+  project: "https://sites.google.com/view/polymathic-walrus"
+bibtex: |
+  @inproceedings{mccabe2026walrus,
+    title={Walrus: A Cross-Domain Foundation Model for Continuum Dynamics},
+    author={McCabe, Michael and Mukhopadhyay, Payel and Marwah, Tanya and R{\'e}galdo-Saint Blancard, Bruno and Rozet, Fran{\c{c}}ois and Diaconu, Cristiana and Meyer, Lucas and Wong, Kaze W. K. and Sotoudeh, Hadi and Bietti, Alberto and Espejo, Irina and Fear, Rio and Golkar, Siavash and Hehir, Tom and Hirashima, Keiya and Krawezik, Geraud and Lanusse, Fran{\c{c}}ois and Morel, Rudy and Ohana, Ruben and Parker, Liam and Pettee, Mariel and Shen, Jeff and Cho, Kyunghyun and Cranmer, Miles and Ho, Shirley},
+    booktitle={Proceedings of the 43rd International Conference on Machine Learning (ICML)},
+    year={2026},
+    eprint={2511.15684},
+    archivePrefix={arXiv}
+  }
+summary: |
+  Walrus 是 Polymathic AI 推出的 $1.3\text{B}$ 參數跨領域連續介質動力學基礎模型，建立於 *The Well*（Ohana et al., NeurIPS 2024, `arXiv:2412.00568`）與 FlowBench 構成的 $19$ 種高度異質 2D 與 3D 物理場景（涵蓋天體物理、地球科學、流變學、電漿磁流體、聲學與古典流體共 $63$ 種狀態變數）之上。為克服異質維度／解析度、長步自回歸不穩定與多機負載失衡三大難關，Walrus 整合四項關鍵創新：(1) 基於傅立葉諧波分析推導的「區塊抖動（Patch Jittering）」，於每步自回歸前隨機平移參考座標並於重建後反平移，在期望意義下消除步長卷積重採樣混疊偽影，使長步中位數 VRMSE 降低 $54\%$ 並在 $84\%$ 預訓練場景改善穩定性；(2) 2D-to-3D 維度補零與滿足張量轉換律的八面體群增強，實現統一 2D/3D 表徵；(3) 透過卷積步長調變（CSM）實現計算自適應分塊；(4) 結合 HSDP 的拓撲感知採樣（Topology-Aware Sampling），將異質多機訓練吞吐量大幅提升 $262\%$。實驗中 Walrus 在 $26$ 項跨領域與下游未見任務（包含 3D 超新星、中子星合併與紅超巨星對流）的 $65$ 項指標中奪下 $56$ 項第一，下游單步與短／中程誤差較 MPP-AViT-L、Poseidon-L 與 DPOT-H 平均分別降低 $63.6\%$、$56.2\%$ 與 $48.3\%$。
+problemBackground: |
+  先前的物理基礎模型（如 MPP、Poseidon、DPOT）受限於資料同質性與硬體分散式效率瓶頸，多僅聚焦於固定解析度的 2D 系統或少數流體方程，面臨三大核心障礙：(1) 傳統 ViT 風格的步長卷積與反卷積重採樣在長程自回歸展開時會持續累積網格狀混疊（Aliasing）偽影，導致預測發散；(2) 真實科學模擬橫跨 2D 與 3D、涵蓋懸殊解析度、長寬比與多樣張量階數（純量、向量、二階張量），固定分塊無法適配下游算力預算；(3) 在 FSDP 等同步分散式訓練框架下，均勻採樣異質 2D/3D 資料會產生嚴重等待空轉（Straggler）與吞吐量崩跌。Walrus 系統性解決上述學習、穩定性與系統工程障礙，將物理基礎模型推向真正跨領域 2D/3D 連續介質模擬。
+mathFormulation:
+  equation: |
+    \mathbf{u}_{t+\Delta t}^S \approx \mathbf{u}_t^S + \mathcal{M}(\mathbf{U}_t^S), \quad
+    \mathbb{E}_s\!\big[\hat{v}[k]\big] \propto \hat{h}[k]\hat{g}[k]\hat{u}[k], \quad
+    \mathcal{L} = \frac{1}{q}\sum_{i=1}^{q}\frac{\|\mathcal{M}(\mathbf{U}_t(i)) - \Delta \mathbf{u}_{t+1}(i)\|_1}{\operatorname{RMS}_{\text{Space}\times\text{Time}}(\Delta \mathbf{U}_t(i))}
+  explanation: |
+    Walrus 採殘差增量預測範式 $\mathbf{u}_{t+\Delta t}^S \approx \mathbf{u}_t^S + \mathcal{M}(\mathbf{U}_t^S)$（Eq. 1），並設計不對稱輸入／輸出歸一化：每個輸入場除以歷史序列時空均方根 $\operatorname{RMS}(\mathbf{U}_t^S)$，輸出增量則以 $\operatorname{RMS}(\Delta \mathbf{U}_t^S)$ 反歸一化，訓練損失採用增量均方根歸一化 $L_1$ 目標（Eq. 4），避免劇烈瞬變場壓制緩變場學習。主幹為 $40$ 層時空分離 Transformer（$1.3\text{B}$ 參數、隱藏維度 $1408$、16 頭、SwiGLU、RMSGroupNorm 與 QK-Norm），空間軸採並行注意力搭配 Axial RoPE、時間軸採因果注意力搭配 T5 風格相對位置編碼，編解碼器則以階層 MLP（hMLP）搭配卷積步長調變（CSM）動態調整下採樣倍率（預訓練時對齊 2D $32^2$、3D $16^3$ Token）。為消除分塊重採樣引入的頻域混疊 $\sum_{j=1}^{P-1}\hat{h}[k]\hat{g}[k+jM]\hat{u}[k+jM]$（Lemma 3.1, Eq. 2），推論每步於分塊前施以隨機相位平移 $s$ 並於重建後反平移，依傅立葉移位性質在期望上完全消去混疊項（Proposition 3.2, Eq. 3）。此外，所有 2D 資料補零嵌入 3D 空間並依張量轉換律（一階 $\mathbf{R}\mathbf{u}$、二階 $\mathbf{R}\mathbf{u}\mathbf{R}^\mathsf{T}$）套用八面體群 $90^\circ$ 旋轉反射與可變時間步距（1–5 步）增強。
+architectureDiff:
+  family: foundation
+  baseDiagram: foundation
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \hat{v}[k] = \hat{h}[k]\hat{g}[k]\hat{u}[k] + \sum_{j=1}^{P-1}\hat{h}[k]\hat{g}[k+jM]\hat{u}[k+jM] \xrightarrow{\text{Patch Jittering } s} \mathbb{E}_s[\hat{v}[k]] \propto \hat{h}[k]\hat{g}[k]\hat{u}[k]
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      Walrus 屬於「多樣性優先（Diversity-First）大規模跨領域 2D/3D 連續介質預訓練基礎模型」範式，透過 $1.3\text{B}$ 時空分離 Transformer 從歷史快照隱式辨識物理尺度與動力學，經微調即可跨足 6 大科學學科；DeepONet 則為針對單一特定 PDE 從頭訓練的輕量 Branch–Trunk 內積算子網路。
+    inputHandling: |
+      DeepONet 以固定感測點向量與單點座標分別驅動 Branch 與 Trunk，難以在 2D 與 3D 或異質張量場間共享權重；Walrus 透過 2D-to-3D 維度補零、張量律等變資料增強、子選擇場投影與不對稱 RMS 歸一化，以統一編解碼框架處理橫跨 19 個系統的 $63$ 種純量／向量／張量物理場與多種坐標系（笛卡兒、球面與對數球面網格）。
+    discretization: |
+      Walrus 採用卷積步長調變（CSM）實現計算自適應分塊（Token-based），可依下游解析度與算力預算動態調整下採樣倍率，並以 Patch Jittering 理論消除重採樣頻域混疊；DeepONet 具連續座標查詢能力（Query-only），但面對高解析度 3D 磁流體或天體物理場缺乏多尺度空間壓縮與跨領域遷移優勢。
+    strengthsVsDeepONet:
+      - 規模與跨領域覆蓋空前：以 *The Well*（`arXiv:2412.00568`）與 FlowBench 的 19 種 2D/3D 場景預訓練，於 8 項未見下游 OOD 任務（含 3D 壓縮湍流、紅超巨星對流外殼與中子星合併）較 MPP-AViT-L、Poseidon-L 與 DPOT-H 平均降低 $63.6\%$ 單步誤差、$56.2\%$ 短程誤差與 $48.3\%$ 中程誤差。
+      - Patch Jittering 幾乎零額外計算成本即於 19 個預訓練資料集中將不穩定長程推演（中位數 $\text{VRMSE} \ge 1$）由 $10$ 個驟降至 $3$ 個、中位數長程誤差減少 $54\%$。
+      - 透過 HalfWalrus 控制變因消融證實「多樣性優先」預訓練（2D-to-3D 嵌入＋八面體張量增強＋可變時間步距）雖使預訓練損失略高，卻在變換任務與全新未見 OOD 任務上顯著勝過窄域預訓練與從頭訓練。
+    tradeoffsVsDeepONet:
+      - 預訓練極度耗費算力（$1.3\text{B}$ 參數於 96 張 GPU 訓練約 $400{,}000$ 步），且仍以結構化規則／曲線網格張量為主，尚未原生支援任意非結構 3D 點雲或無網格單點自動微分物理殘差。
+      - 採確定性全場重建損失訓練，在高度隨機或敏感的科學場景（如中子星合併重元素合成估計、紅超巨星外層邊界或沸騰氣泡長程演化）中仍可能出現物理量偏差或外層偽影，缺乏生成式機率不確定性表徵。
+theoryGuarantees: |
+  Section 3.2 與 Appendix A 以嚴格傅立葉諧波分析確立 ViT 類架構重採樣誤差的成因與消除定理：Lemma 3.1 證明對頻帶受限訊號 $u \in L^2(\mathbb{T})$ 施加步長 $P = N/M$ 之卷積（濾波器 $g$）與反卷積（濾波器 $h$）後，輸出頻譜滿足 $\hat{v}[k] = \hat{h}[k]\hat{g}[k]\hat{u}[k] + \sum_{j=1}^{P-1}\hat{h}[k]\hat{g}[k+jM]\hat{u}[k+jM]$，即使在無非線性的理想線性情形下亦必然產生網格印記混疊；Proposition 3.2 運用傅立葉移位性質與三角多項式正交性（柯西積分定理），證明於編碼前施以隨機平移 $s$ 並於解碼後反平移（Patch Jittering）可使所有混疊項 $j \ge 1$ 在期望上精確歸零，即 $\mathbb{E}_s[\hat{v}[k]] \propto \hat{h}[k]\hat{g}[k]\hat{u}[k]$，且其蒙地卡羅估計均方誤差具 $\mathcal{O}(1/T)$ 收斂速率。此外，Section 4.1 以群論張量轉換律保證八面體群變換對高階物理張量場（向量 $\mathbf{R}\mathbf{u}$、二階張量 $\mathbf{R}\mathbf{u}\mathbf{R}^\mathsf{T}$）的嚴格物理一致性。
+benchmarks:
+  - pde: "8 Unseen Downstream OOD Tasks (2D: CE-RM, FB Skelenton, BubbleML PoolBoil, PDEA CondINS; 3D: PDEB CNS Turb/Rand, RSG, PNS)"
+    metric: "Average VRMSE Reduction vs Best Prior Foundation Models (MPP-AViT-L, Poseidon-L, DPOT-H)"
+    result: "One-step: -63.6%; Short rollout (T=1:10): -56.2%; Medium rollout (T=11:30): -48.3%"
+    source: "Section 5.1, Figure 4 & Tables 9–11, arXiv:2511.15684v2"
+    notes: '單步中位數 VRMSE（Table 9）：CE-RM $0.0118$（Poseidon-L $0.0769$）、FB Skelenton $0.0006$（DPOT-H $0.0086$）、CondINS $0.0040$（Poseidon-L $0.0291$）、3D CNS Turb $0.0276$（DPOT-H $0.2115$）、RSG $0.0587$（DPOT-H $0.1121$）、PNS $0.2013$（DPOT-H $0.2394$）。'
+  - pde: "19 Pretraining Scenarios Cross-Domain Evaluation (The Well + FlowBench, 2D & 3D)"
+    metric: "Median VRMSE (One-step / Avg T=1:20 / Avg T=21:60)"
+    result: "Top in 18/19 (one-step, -52.2% avg), 17/19 (T=1:20, -30.5% avg), 12/19 (T=21:60, -6.3% avg); 56/65 metrics across 26 total tasks"
+    source: "Table 1 & Section 5.2 / 6, arXiv:2511.15684v2"
+    notes: '基線皆獲同等總樣本微調（2D $4.5\text{M}$、3D $2.5\text{M}$）；代表數值（單步 / $T \in [1:20]$）：Active Matter $0.0057$ / $0.1262$、Rayleigh-Bénard $0.0059$ / $0.0992$、PlanetSWE $0.0004$ / $0.0046$、3D MHD $0.0580$ / $0.6487$、3D RT Instability $0.0565$ / $0.0496$。'
+  - pde: "3D Astrophysics & Plasma Rollouts (Supernova, TGC, MHD, RT Instability, TRL-3D)"
+    metric: "Median VRMSE (One-step / T=1:20) vs DPOT-H (1.2B)"
+    result: "Supernova: 0.2462 / 0.6673 (vs 0.6417 / 0.7366); TGC: 0.0466 / 0.2889 (vs 0.1002 / 0.3482); MHD: 0.0580 / 0.6487 (vs 0.4734 / 1.0250); RTI: 0.0565 / 0.0496 (vs 0.2165 / 0.3191)"
+    source: "Table 1, arXiv:2511.15684v2"
+    notes: 'MPP-AViT-L 與 Poseidon-L 無法處理 3D 資料；Walrus 在所有 5 項 3D 預訓練與 4 項 3D 下游任務之單步與短程皆全面領先 DPOT-H。'
+  - pde: "Patch Jittering Rollout Stabilization Ablation (19 Pretraining Scenarios)"
+    metric: "Full-Trajectory Median Validation VRMSE (Jitter vs No Jitter)"
+    result: "Median long-horizon VRMSE reduced by 54%; unstable rollouts (VRMSE >= 1) cut from 10 to 3; improved on 16/19 (84%) datasets"
+    source: "Section 3.2 & Table 2 (Appendix), arXiv:2511.15684v2"
+    notes: '顯著案例（Jitter vs No Jitter）：TRL (2D) $0.75$ vs $76.9$、Discontinuous $0.18$ vs $1.44$、Inclusions $0.18$ vs $1.30$、MultiQuadrantsO $0.50$ vs $1.82$、PlanetSWE $0.10$ vs $0.56$。'
+  - pde: "Distributed Heterogeneous 2D/3D Training Throughput (Topology-Aware HSDP Sampling)"
+    metric: "Relative Training Throughput vs Naive FSDP"
+    result: "+262% training throughput improvement (combined with CSM adaptive tokenization & differential batching)"
+    source: "Section 4.2 & Figure 3, arXiv:2511.15684v2"
+    notes: '於同一分片群組內同步採樣相同資料集並搭配梯度累積，在保有跨領域批次多樣性的同時消除 `AllGather` 異質負載等待。'
+limitations:
+  - 仍建構於規則或曲線結構化網格張量，尚未原生支援任意非結構 3D CAD 網格或無網格幾何（亦須在歷史推斷與顯式參數條件化之間取得更佳權衡）。
+  - 採確定性全場重建損失訓練，面對高度隨機、部分觀測或極度敏感的物理過程（如中子星合併之重元素產率估計、紅超巨星外層偽影或強混沌長程展開）缺乏機率生成與不確定性量化能力。
+  - 在純線性波動／聲學長程傳播（如 Helmholtz Staircase、Maze $T \in [21:60]$）上，頻譜式 AFNO 骨幹（DPOT-H）仍具局部優勢，顯示跨物理架構歸納偏置仍有互補空間。
+extensions:
+  - 完整開源 $1.3\text{B}$ 預訓練權重（HuggingFace `polymathic-ai/walrus`）、程式碼與 *The Well*（`arXiv:2412.00568`）標準資料管線，成為 2D/3D 跨領域物理基礎模型的核心開放基座。
+  - 未來結合潛在擴散模型（如 Polymathic AI 後續研究 LOLA）與非結構幾何分塊編碼器，朝向具備不確定性量化、稀疏觀測處理與複雜工程幾何能力的下一代科學基礎模型演進。
+matrixAttributes:
+  inputRepresentation: "異質 2D/3D 結構化物理場歷史序列（經 2D-to-3D 補零、不對稱 RMS 歸一化、CSM 自適應分塊與 Patch Jittering）"
+  discretizationInvariant: "Token-based"
+  complexGeometry: "Moderate"
+  physicsInformed: false
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "Pretrain + Few-shot"
+  complexity: "O(T · N_tok² · C + N_tok · T² · C)"
+  primaryPdes:
+    - "2D/3D Compressible & Incompressible Fluid Dynamics"
+    - "3D Magnetohydrodynamics (MHD) & Astrophysics (Supernova, RSG, PNS)"
+    - "2D Acoustic Scattering & Helmholtz"
+    - "2D/3D Rayleigh-Bénard & Rayleigh-Taylor Instabilities"
+    - "2D Reaction-Diffusion, Active Matter & Viscoelastic Flow"
+pdeDemoIds: []

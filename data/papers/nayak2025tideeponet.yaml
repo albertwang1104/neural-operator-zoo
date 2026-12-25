@@ -1,0 +1,154 @@
+id: nayak2025tideeponet
+shortName: TI-DeepONet
+title: "TI-DeepONet: Learnable Time Integration for Stable Long-Term Extrapolation"
+authors:
+  - Dibyajyoti Nayak
+  - Somdatta Goswami
+year: 2026
+venue: "Computer Methods in Applied Mechanics and Engineering, 456, 118960"
+track: physics-weak
+tags:
+  - time-integration
+  - long-term-extrapolation
+  - runge-kutta
+  - learnable-integrator
+  - temporal-causality
+  - dynamical-systems
+links:
+  arxiv: "https://arxiv.org/abs/2505.17341"
+  doi: "https://doi.org/10.1016/j.cma.2026.118960"
+  code: "https://github.com/Centrum-IntelliPhysics/TI-DeepONet-for-Stable-Long-Term-Extrapolation"
+  project: null
+bibtex: |
+  @article{nayak2025tideeponet,
+    title={TI-DeepONet: Learnable time integration for stable long-term extrapolation},
+    author={Nayak, Dibyajyoti and Goswami, Somdatta},
+    journal={Computer Methods in Applied Mechanics and Engineering},
+    volume={456},
+    pages={118960},
+    year={2026},
+    publisher={Elsevier},
+    doi={10.1016/j.cma.2026.118960}
+  }
+summary: >
+  TI-DeepONet（Time-Integrator-embedded DeepONet）及其自適應延伸 TI(L)-DeepONet 專門攻克神經算子在
+  時間演化 PDE 中「超越訓練時間區間進行長期外推」的穩定性瓶頸。有別於傳統全時空一次預測（full rollout）
+  忽略時間因果性、以及自回歸狀態預測（autoregressive）快速累積誤差的雙重困境，TI-DeepONet 將學習目標由直接預測下一時刻狀態
+  改為逼近瞬時時間導數算子 $\partial u/\partial t = \mathcal{F}(t, \mathbf{x}, u, \dots)$，
+  並在訓練與推論管線中顯式嵌入數值時間積分器（訓練採端對端可微 RK4、推論可彈性切換至高階 Adams–Bashforth/Moulton 預測—校正法或變步長積分）。
+  TI(L)-DeepONet 進一步引入輔助網路 $\text{NN}_{\text{RK}}(u^{i})$ 依當前狀態動態學習正規化 RK4 斜率權重 $\boldsymbol{\alpha}$，
+  在六項涵蓋混沌、耗散、色散與三維熱傳的 PDE 基準中，相較自回歸與全展開 DeepONet 分別平均降低約 $96.3\%$ 與 $83.6\%$ 外推誤差，
+  並在近兩倍訓練時間區間內維持高度穩定。
+problemBackground: >
+  求解含時偏微分方程時，現有神經算子通常採用兩類時間建模範式：（1）全展開（Full Rollout）以單次前向映射直接從初始條件
+  輸出整個時空場，違背動力系統的馬可夫性（Markovian structure）與時間因果律，一旦查詢時間 $t > t_{\text{train}}$ 即嚴重失效；
+  （2）自回歸展開（Autoregressive Rollout）遞迴學習 $u^{i}\mapsto u^{i+1}$ 的離散步進映射，
+  卻因每步逼近誤差透過遞迴回饋指數放大而迅速發散或引發頻譜洩漏。此外，兩類方法皆將模型綁定於訓練時的離散步長 $\Delta t$，
+  難以在推論期自由調整時間步長或換用更高階數值積分格式。
+mathFormulation:
+  equation: >
+    \begin{aligned}
+    u_{t} &= \mathcal{F}(t, \mathbf{x}, u, u_{\mathbf{x}}, u_{\mathbf{xx}}, \dots) \approx \mathcal{G}_{\boldsymbol{\theta}}(u^{i})(\mathbf{x}) \\
+    u^{i+1} &= u^{i} + \Delta t \cdot \big(\tilde{\alpha}_{1}k_{1} + \tilde{\alpha}_{2}k_{2} + \tilde{\alpha}_{3}k_{3} + \tilde{\alpha}_{4}k_{4}\big), \qquad \tilde{\alpha}_{j} = \frac{\exp(\alpha_{j})}{\sum_{\ell=1}^{4}\exp(\alpha_{\ell})}, \quad \boldsymbol{\alpha} = \mathrm{NN}_{\text{RK}}(u^{i})
+    \end{aligned}
+  explanation: >
+    TI-DeepONet 將含時 PDE 寫為抽象演化方程 $u_{t}=\mathcal{F}(t,\mathbf{x},u,u_{\mathbf{x}},u_{\mathbf{xx}},\dots)$，
+    以 DeepONet（Branch 接收當前空間狀態 $u^{i}(\mathbf{x})$、Trunk 僅接收純空間座標 $\mathbf{x}$）逼近瞬時時間切空間導數場 $\hat{u}_{t}^{i}$。
+    在基礎版 TI-DeepONet 訓練階段，將學得之右端算子代入經典四階 Runge–Kutta（RK4）格式：
+    $k_{1}=\mathcal{G}_{\boldsymbol{\theta}}(u^{i})$、$k_{2}=\mathcal{G}_{\boldsymbol{\theta}}(u^{i}+\frac{\Delta t}{2}k_{1})$、
+    $k_{3}=\mathcal{G}_{\boldsymbol{\theta}}(u^{i}+\frac{\Delta t}{2}k_{2})$、$k_{4}=\mathcal{G}_{\boldsymbol{\theta}}(u^{i}+\Delta t\,k_{3})$，
+    以固定權重 $\{\frac{1}{6},\frac{2}{6},\frac{2}{6},\frac{1}{6}\}$ 推進至 $\hat{u}^{i+1}$，並對所有樣本與時間步的狀態監督誤差
+    $\|\hat{u}^{i+1}-u^{i+1}\|_{2}^{2}$ 端對端反向傳播梯度穿過積分器。推論時可無縫改用多步 AB2/AM3 預測—校正法
+    或調整步長 $\Delta t$（只要滿足 CFL 穩定條件）。在進階版 TI(L)-DeepONet 中，額外引入輔助網路 $\mathrm{NN}_{\text{RK}}(u^{i})$
+    輸出經 Softmax 正規化之狀態相依權重 $\tilde{\boldsymbol{\alpha}}$，動態補償神經算子逼近斜率時的系統誤差。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - trunk
+    - fusion
+    - loss
+  vanillaFormula: >
+    \hat{u}(\mathbf{x}, t) = \sum_{k=1}^{p} \mathrm{br}_{k}(u_{0})\,\mathrm{tr}_{k}(\mathbf{x}, t) \;\; (\text{Full Rollout}) \quad \text{or} \quad \hat{u}^{i+1}(\mathbf{x}) = \sum_{k=1}^{p} \mathrm{br}_{k}(u^{i})\,\mathrm{tr}_{k}(\mathbf{x}) \;\; (\text{AR})
+  variantFormula: >
+    \hat{u}^{i+1}(\mathbf{x}) = u^{i}(\mathbf{x}) + \Delta t \sum_{j=1}^{4} \tilde{\alpha}_{j}(u^{i})\,k_{j}(\mathbf{x}), \qquad k_{j}(\mathbf{x}) = \sum_{r=1}^{p} \mathrm{br}_{r}\!\big(\tilde{u}^{(j)}\big)\,\mathrm{tr}_{r}(\mathbf{x})
+  blockAnnotations:
+    trunk:
+      changeType: modified
+      title: 純空間座標 Trunk Net 解耦時間維度
+      delta: >
+        從 Trunk Net 輸入中移除時間變數 $t$，僅以純空間座標 $\mathbf{x}\in\mathcal{X}$ 建構空間基底函數 $\mathrm{tr}_{r}(\mathbf{x})$；
+        時間演化完全交由顯式數值積分器驅動，自然確保馬可夫性、時間平移不變性以及連續時間外推能力。
+    fusion:
+      changeType: modified
+      title: 嵌入多階段 RK4 / 可學習自適應積分融合層
+      delta: >
+        Branch–Trunk 內積輸出不再代表下一時刻狀態，而是代表瞬時時間導數 $\partial u/\partial t$，
+        並於融合端重複呼叫以組裝四階 RK4 斜率 $(k_{1},k_{2},k_{3},k_{4})$（在 TI(L)-DeepONet 中搭配 Softmax 正規化輔助網路
+        $\mathrm{NN}_{\text{RK}}(u^{i})$ 產生狀態自適應權重 $\tilde{\boldsymbol{\alpha}}$）；推論期亦可切換為 AB2/AM3 預測—校正格式。
+    loss:
+      changeType: modified
+      title: 穿越時間積分器之端對端單步狀態監督損失
+      delta: >
+        訓練損失定義於積分後預測狀態 $\hat{u}^{i+1}$ 與真實狀態 $u^{i+1}$ 之間的誤差（跨全部 $N_{s}\times N_{t}$ 狀態對），
+        透過可微數值積分器反向傳播梯度，無須事先以有限差分估計含噪的真實時間導數，同時隱式維持訓練資料所滿足的各類邊界條件。
+  deeponetContrast: null
+theoryGuarantees: >
+  TI-DeepONet 結合數值分析的顯式時間積分理論與算子學習架構：在學習連續時間切空間右端算子 $\mathcal{F}$ 後，
+  推論穩定性由所選顯式積分器（RK4 或 AB2/AM3）的經典 CFL（Courant–Friedrichs–Lewy）條件主導，
+  使模型得以在不同於訓練步長 $\Delta t$ 的時間解析度下維持一致精度（論文 Section 5 於 1D 與 2D Burgers 驗證 $\Delta t\in\{0.1, 0.01, 0.001\}$）。
+  作者同時透過數值分析指出，TI(L)-DeepONet 學得的最優權重 $\tilde{\boldsymbol{\alpha}}$ 會顯著偏離經典 Taylor 展開值
+  $\{\frac{1}{6},\frac{2}{6},\frac{2}{6},\frac{1}{6}\}$（例如在 1D Burgers 與 KdV 中大幅加重最終階段 $\tilde{\alpha}_{4}$），
+  藉此主動補償神經算子的斜率逼近誤差而非僅最小化截斷誤差；至於自適應權重之嚴格收斂階理論證明則列為未來研究方向。
+benchmarks:
+  - pde: '1D Viscous Burgers Equation ($\nu=0.01$, train $t \in [0, 0.5]$, extrapolate to $T^* = 1.0$, $\Delta t_e = 0.01$)'
+    metric: 'Relative $L_2$ error at final extrapolation time $T^*$ (single run Table 1 / 5-trial mean Table A1)'
+    result: 'TI(L)-DON: $0.0462$ ($0.044\pm 0.005$) | TI-DON AB: $0.0579$ ($0.070\pm 0.011$) | FNO AR: $0.2771$ | DON FR: $0.3281$ | FNO FR: $0.3551$ | DON AR: $1.7154$'
+    source: 'Table 1 & Table A1, Section 3.1, arXiv:2505.17341v3'
+    notes: 'TI(L)-DeepONet 在 $2\times$ 訓練時間終點 $T^*=1.0$ 誤差較 DON AR 降低逾 $97\%$、較 DON FR 降低約 $86\%$，且推論改用 $10\times$ 粗步長 $\Delta t=0.1$ 仍維持相近誤差。'
+  - pde: '1D Korteweg-de Vries (KdV) Two-Soliton Equation (train $t \in [0, 2.5]$, extrapolate to $T^* = 5.0$, $\Delta t_e = 0.05$)'
+    metric: 'Relative $L_2$ error at $T^* = 5.0$ (Table 1 / 5-trial mean Table A1)'
+    result: 'TI(L)-DON: $0.1017$ ($0.111\pm 0.051$) | TI-DON AB: $0.1941$ ($0.183\pm 0.063$) | FNO AR: $0.5931$ | FNO FR: $0.6352$ | DON FR: $0.7951$ | DON AR: $1.0626$'
+    source: 'Table 1 & Table A1, Section 3.2, arXiv:2505.17341v3'
+    notes: '有效抑制 FNO AR 於外推期出現的頻譜洩漏與振盪發散，誤差較各類基線低 $4$–$10\times$。'
+  - pde: '1D Chaotic Kuramoto-Sivashinsky (KS) Equation ($L=6\pi$, train $t \in [0, 15]$, extrapolate to $T^* = 30$, $\Delta t_e = 0.3$)'
+    metric: 'Relative $L_2$ error at $T^* = 30$ (Table 1 / 5-trial mean Table A1)'
+    result: 'TI(L)-DON: $0.3013$ ($0.331\pm 0.018$) | TI-DON AB: $0.3366$ ($0.349\pm 0.017$) | DON FR: $0.9073$ | FNO FR: $0.9292$ | FNO AR: $1.3079$ | DON AR: $1.3463$'
+    source: 'Table 1 & Table A1, Section 3.3, arXiv:2505.17341v3'
+    notes: '在強混沌四階色散系統中，四種基線於外推終點誤差皆逼近或超過 $90\%$–$135\%$，而 TI(L)-DON 與 TI-DON AB 仍穩定維持於 $0.30$–$0.34$。'
+  - pde: '2D Viscous Burgers Equation (train $t_{\text{train}} = 0.33$, $\Delta t_e = 0.01$)'
+    metric: 'Relative $L_2$ error at $T^*$ (Table 1 / 5-trial mean Table A1)'
+    result: 'TI(L)-DON: $0.3207$ ($0.324\pm 0.005$) | TI-DON AB: $0.3341$ ($0.330\pm 0.003$) | DON FR: $0.5232$ | FNO AR: $0.7214$ | DON AR: $1.3495$ | FNO FR: $2.2611$'
+    source: 'Table 1 & Table A1, Section 3.4, arXiv:2505.17341v3'
+    notes: '雖然 FNO AR 在短外推步（$t+10\Delta t_e$: $0.0876$）暫時領先，但在長期外推終點 $T^*$ 劇烈發散至 $0.7214$（5 次平均 $1.37\pm 1.004$），而 TI 系列高度穩定。'
+  - pde: '2D Scalar Rotation Advection-Diffusion & 3D Heat Conduction'
+    metric: 'Relative $L_2$ error at final extrapolation time $T^*$ (Table 1)'
+    result: '3D Heat ($t_{\text{train}}=0.33$): TI(L)-DON $0.0362$, TI-DON AB $0.0364$ vs. DON FR $0.2179$, DON AR $0.9897$; 2D Rot. Adv-Diff: FNO AR $0.0362$ vs. TI(L)-DON $0.2372$, TI-DON AB $0.2400$, DON FR $1.0562$'
+    source: 'Table 1 & Table A1, Sections 3.5–3.6, arXiv:2505.17341v3'
+    notes: '3D 熱傳導大幅領先 DeepONet 基線；2D 剛體旋轉對流擴散中 FNO AR 表現最佳，凸顯架構選擇須依物理特性搭配（可推廣為 TI-FNO）。'
+limitations:
+  - '訓練期因每步皆須穿越四階 RK4 多階段計算（TI(L)-DeepONet 另加輔助網路 $\mathrm{NN}_{\text{RK}}$ 開銷），單次迭代成本高於自回歸 DeepONet；推論期採遞迴時間步進，速度亦慢於單次全展開（Full Rollout）。'
+  - '對於剛體旋轉主導的對流問題（2D Scalar Rotation Advection-Diffusion），以 DeepONet 為骨幹的 TI 變體在長期精度上遜於自回歸 FNO（$0.2372$ vs. $0.0362$）。'
+  - '本框架屬純資料驅動學習，邊界條件係由訓練狀態對隱式習得而非顯式物理約束；面對剛性（stiff）系統或高維多物理場時，仍需結合隱式／自適應步長積分與多 GPU 平行訓練。'
+extensions:
+  - 'PITI-DeepONet（Physics-Informed Time-Integrated DeepONet, 2025）：在 TI-DeepONet 切空間導數算子中融入 PDE 物理殘差，實現更少資料依賴的高精度連續時間推論。'
+  - '廣義 TI-NO（Time-Integrator-embedded Neural Operator）：將可學習數值積分模組與 FNO、GNO 或 Transformer 算子解耦搭配（如 TI-FNO 以攻克旋轉對流問題）。'
+  - '延伸至剛性化學動力學與結構動力學之自適應步長或隱式 Runge–Kutta 積分神經算子。'
+matrixAttributes:
+  inputRepresentation: 'Current spatial state field uⁱ(x) at sensors + spatial query coordinates x'
+  discretizationInvariant: Query-only
+  complexGeometry: Moderate
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: 'Training: 4× RK4 stages × O(Nₛ) (+ O(bs) for RK-NN); Inference: Nₜ × (O(N_test) + O(Nₛ))'
+  primaryPdes:
+    - 1D & 2D Viscous Burgers
+    - 1D Korteweg-de Vries (KdV)
+    - 1D Kuramoto-Sivashinsky (KS)
+    - 2D Rotation Advection-Diffusion
+    - 3D Heat Conduction
+pdeDemoIds:
+  - burgers_1d

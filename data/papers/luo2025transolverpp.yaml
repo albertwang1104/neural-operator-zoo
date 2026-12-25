@@ -1,0 +1,128 @@
+id: luo2025transolverpp
+shortName: Transolver++
+title: "Transolver++: An Accurate Neural Solver for PDEs on Million-Scale Geometries"
+authors:
+  - Huakun Luo
+  - Haixu Wu
+  - Hang Zhou
+  - Lanxiang Xing
+  - Yichen Di
+  - Jianmin Wang
+  - Mingsheng Long
+year: 2025
+venue: "ICML 2025 (Proceedings of the 42nd International Conference on Machine Learning, PMLR 267:41432-41449)"
+track: operator-baselines
+tags:
+  - transformer
+  - physics-attention
+  - eidetic-states
+  - gumbel-softmax
+  - adaptive-temperature
+  - million-scale-mesh
+  - distributed-parallelism
+  - industrial-cfd
+links:
+  arxiv: "https://arxiv.org/abs/2502.02414"
+  doi: null
+  code: "https://github.com/thuml/Transolver_plus"
+  project: "https://proceedings.mlr.press/v267/luo25o.html"
+bibtex: |
+  @inproceedings{luo2025transolverpp,
+    title={Transolver++: An Accurate Neural Solver for {PDE}s on Million-Scale Geometries},
+    author={Luo, Huakun and Wu, Haixu and Zhou, Hang and Xing, Lanxiang and Di, Yichen and Wang, Jianmin and Long, Mingsheng},
+    booktitle={Proceedings of the 42nd International Conference on Machine Learning (ICML)},
+    series={Proceedings of Machine Learning Research},
+    volume={267},
+    pages={41432--41449},
+    year={2025},
+    eprint={2502.02414},
+    archivePrefix={arXiv}
+  }
+summary: |
+  Transolver++ 是清華大學 THUML 團隊針對 Transolver 進行深度演算法與系統協同設計的升級版本，首次將單 GPU 神經 PDE 求解器的輸入容量推進至 $1.2\text{M}$ 網格點，並可跨多 GPU 以極低固定通訊量線性擴展至 $2.5\text{M}$ 以上百萬級工業非結構網格。針對原版 Transolver 擴展至超大型網格時出現的兩大瓶頸，Transolver++ 提出：(1) 具「生動物理狀態（Eidetic Physical States）」之改良物理注意力，引入點級局部自適應溫度（Ada-Temp）與基於 Gumbel-Softmax 的切片重參數化（Rep-Slice），防止深層切片權重均勻化退化為平均池化；(2) 移除冗餘投影特徵 $\mathbf{f}$ 省下 $50\%$ 記憶體，並設計僅在壓縮物理狀態層級執行 `AllReduce` 的專用分散式並行框架，使跨 GPU 通訊量 $\mathcal{O}(\#\text{gpu} \times M(C+1))$ 完全與網格點數 $N$ 無關（32 GPU 下僅傳送 $0.25\text{ MB}$）。實驗上，Transolver++ 在 6 項標準 PDE 基準上較次佳方法平均再提升 $13\%$，並在 DrivAerNet++（$2.5\text{M}$ 點汽車氣動）與 3D AirCraft（$300\text{K}$ 點飛機設計）等工業級基準實現逾 $20\%$ 精度躍升。
+problemBackground: |
+  真實工業級空氣動力學設計（如全尺寸汽車與飛機繞流）需要數十萬至數百萬節點的高精度非結構計算網格，網格一旦降採樣即會喪失流線表面細節並嚴重破壞升阻力預測精度。既有神經求解器在單張 A100 40GB GPU 上大多無法超過 $400\text{K}$ 點，即便是前代 SOTA Transolver 亦止步於約 $700\text{K}$ 點，且在擴展至百萬級複雜幾何時暴露兩大瓶頸：(1) 深層網路中大量網格點容易使切片分配權重 $\mathbf{w}$ 趨於均勻分布，導致物理狀態同質化、注意力退化為平均池化而無法捕捉微細導流結構與劇變流場；(2) 百萬點特徵的前饋層與重複投影 $\mathbf{f}$ 耗盡單卡顯存，而傳統張量並行、DeepSpeed-Ulysses（$\mathcal{O}(N)$ 通訊）或 RingAttention（$\mathcal{O}(N^2)$ 通訊）在百萬點尺度下通訊開銷難以承受。
+mathFormulation:
+  equation: |
+    \tau_i = \tau_0 + \operatorname{Linear}(\mathbf{x}_i), \quad
+    \mathbf{w} = \operatorname{Rep-Slice}(\mathbf{x}, \boldsymbol{\tau}) = \operatorname{Softmax}\!\left(\frac{\operatorname{Linear}(\mathbf{x}) - \log(-\log \boldsymbol{\epsilon})}{\boldsymbol{\tau}}\right), \quad
+    \mathbf{s}_j = \frac{\bigoplus_{k=1}^{\#\text{gpu}} \sum_{i=1}^{N_k} \mathbf{w}_{ij}^{(k)} \mathbf{x}_i^{(k)}}{\bigoplus_{k=1}^{\#\text{gpu}} \sum_{i=1}^{N_k} \mathbf{w}_{ij}^{(k)}}
+  explanation: |
+    給定具 $N$ 個網格點的幾何與場特徵 $\mathbf{x} = \{\mathbf{x}_i\}_{i=1}^N \in \mathbb{R}^{N \times C}$，Transolver++ 以三項核心設計強化 Physics-Attention：(1) 局部自適應溫度（Ada-Temp, Eq. 3）：對每一網格點依局部特徵動態預測溫度 $\tau_i = \tau_0 + \operatorname{Linear}(\mathbf{x}_i)$，在物理量平緩區集中分配至純粹單一狀態、在劇烈變化區呈現多模態混合分配；(2) 切片重參數化（Rep-Slice, Eq. 4）：引入均勻隨機變數 $\epsilon_i \sim \mathcal{U}(0,1)$ 構成 $\text{Gumbel}(0,1)$ 雜訊 $-\log(-\log\epsilon_i)$，以可微分 Gumbel-Softmax 取代單純 Softmax，大幅提升各層物理狀態區辨度（Table 4 證實 Elasticity 平均 KL 散度由 $3.885$ 升至 $5.297$）；(3) 並行物理狀態聚合（Eq. 5 與 Algorithm 1）：將 $N$ 個點切分至 $\#\text{gpu}$ 張卡各自計算局部加權分子與分母，並移除 Transolver 原本額外投影的 $\mathbf{f}$ 分支以減半記憶體，僅透過兩次 `AllReduce`（記作 $\oplus$）同步大小僅為 $\mathcal{O}(M)$ 與 $\mathcal{O}(MC)$ 的切片統計量，在完成 $M$ 個生動狀態間自注意力 $\mathbf{s}' = \operatorname{Attn}(\mathbf{s})$ 後於各卡獨立反切片（Deslice）回原網格點。
+architectureDiff:
+  family: transformer
+  baseDiagram: transformer
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \mathbf{s}_j^{(k)} = \frac{\sum_{i=1}^{N_k} \mathbf{w}_{ij}^{(k)} \mathbf{x}_i^{(k)}}{\bigoplus_{r=1}^{\#\text{gpu}} \sum_{i=1}^{N_r} \mathbf{w}_{ij}^{(r)}}, \quad
+    \mathbf{s}' = \operatorname{Softmax}\!\left(\frac{\mathbf{q}\mathbf{k}^\mathsf{T}}{\sqrt{C}}\right)\mathbf{v}, \quad
+    \mathbf{x}_i^{\prime(k)} = \sum_{j=1}^{M} \mathbf{w}_{ij}^{(k)} \mathbf{s}_j'
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      Transolver++ 延續「網格點 → 可微分重參數化生動物理狀態切片 → 狀態間全域自注意力 → 反切片重建」的多層並行神經算子架構，透過演算法與多卡系統協同設計直攻百萬級非結構工業幾何；DeepONet 則以 Branch Net 編碼固定感測向量、Trunk Net 編碼查詢點座標並在末層以內積線性疊加。
+    inputHandling: |
+      DeepONet 需將輸入幾何或場固定離散於預設感測點且難以處理每筆樣本節點數與拓撲各異的 3D CAD 網格；Transolver++ 直接接受任意百萬級無序點集與非結構網格（如 DrivAerNet++ $2.5\text{M}$ 點、AirCraft $300\text{K}$ 點），切分至多張 GPU 並行編碼而無需任何規則網格重採樣或鄰接表建圖。
+    discretization: |
+      Transolver++ 透過點級自適應溫度與 Gumbel-Softmax 切片將連續域積分算子離散化至 $M$ 個常數級生動物理狀態（Token-based，$M \in \{32, 64\}$），並保留線性複雜度 $\mathcal{O}(NMC + M^2C)$；DeepONet 僅於輸出端具連續查詢不變性（Query-only），面對高精細三維幾何表面壓力與體積流場時難以表達多尺度非局部物理耦合。
+    strengthsVsDeepONet:
+      - 單張 A100 40GB GPU 即支援 $1.2\text{M}$ 網格點，4 卡即可端到端處理 $2.5\text{M}$ 點 DrivAerNet++ 全場氣動模擬（無需分塊拼接），且跨 GPU 通訊量嚴格獨立於網格點數 $N$（32 卡僅 $0.25\text{ MB}$）。
+      - 在 6 項跨幾何標準 PDE 基準上全面超越 Transolver 與所有 FNO/GNOT/LNO 基線（平均再降 $13\%$ 相對誤差），於 3D 工業汽車與飛機設計任務較次佳方法取得逾 $20\%$ 精度提升，阻力／升力係數判定係數 $R^2$ 高達 $0.997$ 與 $0.999$。
+      - 生動物理狀態（Eidetic States）提供清晰物理可解釋性：緩變區域自動收斂至單一狀態，激波與分離流等高梯度區域則呈現多模態混合權重分布（Fig. 2c）。
+    tradeoffsVsDeepONet:
+      - 屬純資料驅動的場對場網格求解器，未像 Physics-Informed DeepONet 般支援對查詢座標自動微分施加 PDE 強殘差約束或無資料物理求解。
+      - 輸出綁定於輸入網格節點集進行反切片重建，無法如 DeepONet Trunk Net 般對網格外的任意離線空間座標進行單點獨立查詢，且屬單任務監督訓練框架。
+theoryGuarantees: |
+  本文承襲 Transolver 的物理切片連續積分算子理論基礎，並於 Section 4.2 提供嚴格的分散式通訊複雜度分析：在將輸入點雲 $\mathbf{x} \in \mathbb{R}^{N \times C}$ 分割至 $\#\text{gpu}$ 張加速卡後，相較於 RingAttention 的 $\mathcal{O}(N^2)$ 通訊量及 Tensor Parallelism／DeepSpeed-Ulysses 的 $\mathcal{O}(N)$ 通訊量，Parallel Transolver++ 僅需同步分子 $\mathcal{O}(MC)$ 與分母 $\mathcal{O}(M)$ 兩組切片統計量，總通訊量恆定為 $\mathcal{O}(\#\text{gpu} \times M(C+1))$，嚴格不隨網格點數 $N$ 增長（32 GPU 固定為 $0.25\text{ MB}$），同時與單卡等價計算無任何近似誤差。此外，Table 4 透過計算切片權重與均勻分布間的 KL 散度定量證明 Ada-Temp＋Rep-Slice 有效抑制深層注意力退化（第 1 層 KL 散度由 $0.056$ 躍升至 $2.122$，第 7 層由 $0.383$ 升至 $1.473$，全層平均由 $3.885$ 升至 $5.297$）。
+benchmarks:
+  - pde: "6 Standard PDE Benchmarks (Elasticity, Plasticity, Airfoil, Pipe, NS2d, Darcy)"
+    metric: "Relative L2 error"
+    result: "Elasticity 0.0052; Plasticity 0.0011; Airfoil 0.0048; Pipe 0.0027; NS2d 0.0719; Darcy 0.0049"
+    source: "Table 5, arXiv:2502.02414v2"
+    notes: '相較各資料集次佳模型（Transolver / LNO）分別實現 $18.8\%$、$15.3\%$、$10.2\%$、$12.9\%$、$13.4\%$ 與 $12.3\%$ 相對誤差降幅（平均逾 $13\%$）。'
+  - pde: "DrivAerNet++ Full 3D Car Aerodynamics (~2.5M unstructured mesh points)"
+    metric: "Relative L2 (Volume / Surface / Drag C_D) & R^2_D"
+    result: "Volume 0.154; Surf 0.146; C_D 0.036; R^2 0.997 (vs Transolver* 0.173 / 0.167 / 0.061 / 0.931; GNOT* 0.174 / 0.171 / 0.158)"
+    source: "Table 2, arXiv:2502.02414v2"
+    notes: '於 4 張 A100 GPU 上端到端處理 $2.5\text{M}$ 點完整流場，體積場、表面場與阻力係數分別較次佳提升 $11.0\%$、$12.6\%$ 與 $41.0\%$。'
+  - pde: "DrivAerNet++ Surface (~700K points) & 3D AirCraft Design (~300K points)"
+    metric: "Relative L2 (Surface / Lift C_L) & R^2_L"
+    result: "DrivAerNet++ Surf: 0.110 (+24.1%); AirCraft: Surf 0.064 (+30.4%), C_L 0.014 (+36.3%), R^2_L 0.999"
+    source: "Table 2, arXiv:2502.02414v2"
+    notes: 'AirCraft 升力係數誤差 $0.014$ 遠優於 3D-GeoCA*（$0.022$）、GNOT*（$0.033$）與 Transolver*（$0.037$），工業級基準平均相對提升逾 $20\%$。'
+  - pde: "Component Ablations on 3D AirCraft (Ada-Temp, Speedup, Reparameter)"
+    metric: "Lift C_L Relative L2 / R^2_L / Surface Relative L2"
+    result: "Transolver 0.037 / 0.994 / 0.092 -> +Ada-Temp 0.020 / 0.995 / 0.080 -> +Ada-Temp,Reparam 0.016 / 0.998 / 0.069 -> Transolver++ 0.014 / 0.999 / 0.064"
+    source: "Table 3, arXiv:2502.02414v2"
+    notes: '移除冗餘投影 $\mathbf{f}$（Speedup）不僅將單卡容量推升至 $1.2\text{M}$ 點，更同步將 $C_L$ 誤差再降至 $0.014$。'
+  - pde: "Slice Weight Diversity (KL Divergence from Uniform Distribution on Elasticity)"
+    metric: "KL Divergence across Layers {1, 3, 5, 7} & Average"
+    result: "Transolver++: L1 2.122, L3 8.193, L5 5.583, L7 1.473, Avg 5.297 (vs Transolver: 0.056 / 5.599 / 3.474 / 0.383 / Avg 3.885)"
+    source: "Table 4, arXiv:2502.02414v2"
+    notes: '證實局部自適應溫度與 Gumbel-Softmax 重參數化在深淺各層均能維持顯著更高區辨度的生動物理狀態。'
+limitations:
+  - 仍屬單一任務從頭監督訓練求解器，尚未在跨方程、跨幾何大規模多物理語料上執行基礎模型預訓練。
+  - Figure 6(c.2) 指出即便理論具備解析度不變性，若僅於粗網格訓練直接零樣本推論至百萬級細網格仍會喪失微細幾何物理精度，實際部署仍須高解析度模擬資料參與訓練。
+  - 當工業網格進一步擴展至數千萬乃至億級節點（如全車體超精細 LES/RANS 網格）時，單層完整網格駐留多卡顯存仍面臨上限，需結合幾何分塊快取策略。
+extensions:
+  - Transolver-3（Zhou et al., 2026, arXiv:2602.04940）：在 Transolver++ 基礎上進一步提出幾何分塊平鋪（Geometry Tiling）、攤銷訓練與快取幾何表徵，將可求解規模推進至億級網格全尺寸汽車模擬。
+  - 已被視為大規模非結構幾何 PDE 基礎模型的候選骨幹架構（Section 5.3 Fig. 7 驗證其隨資料量與層數穩定縮放）。
+matrixAttributes:
+  inputRepresentation: "百萬級非結構／結構 2D/3D 網格點座標與物理特徵 x ∈ R^(N×C)（多 GPU 切分並行）"
+  discretizationInvariant: "Token-based"
+  complexGeometry: "Native"
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "Medium"
+  complexity: "O(N · M · C + M² · C)（跨卡通訊 O(#gpu · M · C)）"
+  primaryPdes:
+    - "3D DrivAerNet++ Car Aerodynamics (~2.5M nodes)"
+    - "3D AirCraft Aerodynamics (~300K nodes)"
+    - "2D Elasticity & Plasticity"
+    - "2D Airfoil, Pipe, Navier-Stokes & Darcy"
+pdeDemoIds:
+  - darcy_2d

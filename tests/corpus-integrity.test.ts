@@ -65,10 +65,10 @@ function collectProseFields(paper: Paper): Array<[string, string]> {
 describe('Verified Neural Operator Zoo Corpus', () => {
   const corpus = compileCorpus(DATA_DIR);
 
-  it('compiles cleanly with >= 32 papers (exact 37) spanning all 6 thematic tracks', () => {
+  it('compiles cleanly with >= 47 papers (exact 47) spanning all 6 thematic tracks', () => {
     expect(corpus.tracks).toHaveLength(6);
-    expect(corpus.papers.length).toBeGreaterThanOrEqual(32);
-    expect(corpus.papers).toHaveLength(37);
+    expect(corpus.papers.length).toBeGreaterThanOrEqual(47);
+    expect(corpus.papers).toHaveLength(47);
 
     const trackById = new Map(corpus.tracks.map((t) => [t.id, t]));
     for (const expected of EXPECTED_TRACKS) {
@@ -85,14 +85,22 @@ describe('Verified Neural Operator Zoo Corpus', () => {
     }
   });
 
-  it('has zero orphan papers outside edges.yaml, zero duplicate edges, and a valid rooted DAG', () => {
+  it('has zero orphan papers outside edges.yaml, zero duplicate edges, chronological direction, and a valid rooted DAG', () => {
     expect(corpus.edges.length).toBeGreaterThanOrEqual(corpus.papers.length - 2);
 
+    const paperById = new Map(corpus.papers.map((p) => [p.id, p]));
     const seenPairs = new Set<string>();
     for (const edge of corpus.edges) {
       const pairKey = `${edge.source}->${edge.target}`;
       expect(seenPairs.has(pairKey), `Duplicate edge: ${pairKey}`).toBe(false);
       seenPairs.add(pairKey);
+
+      const src = paperById.get(edge.source)!;
+      const dst = paperById.get(edge.target)!;
+      expect(
+        src.year,
+        `Non-chronological edge ${pairKey} (${src.year} > ${dst.year})`,
+      ).toBeLessThanOrEqual(dst.year);
     }
 
     for (const paper of corpus.papers) {
@@ -207,6 +215,50 @@ describe('Verified Neural Operator Zoo Corpus', () => {
     }
 
     expect(inlineMathCount).toBeGreaterThan(500);
+
+    // Also verify all display equations parse cleanly with KaTeX and matrixAttributes have zero raw $ delimiters
+    for (const paper of corpus.papers) {
+      for (const [label, expr] of [
+        ['mathFormulation.equation', paper.mathFormulation.equation],
+        ['architectureDiff.vanillaFormula', paper.architectureDiff.vanillaFormula],
+        ['architectureDiff.variantFormula', paper.architectureDiff.variantFormula],
+      ] as const) {
+        expect(
+          () =>
+            katex.renderToString(expr, {
+              throwOnError: true,
+              displayMode: true,
+            }),
+          `Invalid display KaTeX in ${paper.id}.${label}`,
+        ).not.toThrow();
+      }
+
+      expect(
+        paper.matrixAttributes.inputRepresentation,
+        `Raw $ delimiter in ${paper.id}.matrixAttributes.inputRepresentation`,
+      ).not.toContain('$');
+      expect(
+        paper.matrixAttributes.complexity,
+        `Raw $ delimiter in ${paper.id}.matrixAttributes.complexity`,
+      ).not.toContain('$');
+    }
+
+    const frontierIds = [
+      'abueidda2025deepokan',
+      'bahmani2025rino',
+      'moya2025conformalized',
+      'nayak2025tideeponet',
+      'azizzadenesheli2024survey',
+      'mccabe2024mpp',
+      'alkin2024upt',
+      'huang2024diffusionpde',
+      'luo2025transolverpp',
+      'mccabe2026walrus',
+    ];
+    const idSet = new Set(corpus.papers.map((p) => p.id));
+    for (const id of frontierIds) {
+      expect(idSet.has(id), `Missing Wave 4 frontier paper: ${id}`).toBe(true);
+    }
   });
 
   it('has consistent architectureDiff metadata and valid PDE demo cross-links', () => {

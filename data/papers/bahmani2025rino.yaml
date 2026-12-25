@@ -1,0 +1,151 @@
+id: bahmani2025rino
+shortName: RINO
+title: "A Resolution Independent Neural Operator"
+authors:
+  - Bahador Bahmani
+  - Somdatta Goswami
+  - Ioannis G. Kevrekidis
+  - Michael D. Shields
+year: 2025
+venue: "Computer Methods in Applied Mechanics and Engineering, 444, 118113"
+track: basis-nwidth
+tags:
+  - resolution-independent
+  - dictionary-learning
+  - implicit-neural-representation
+  - siren
+  - point-cloud
+  - orthogonal-basis
+links:
+  arxiv: "https://arxiv.org/abs/2407.13010"
+  doi: "https://doi.org/10.1016/j.cma.2025.118113"
+  code: null
+  project: null
+bibtex: |
+  @article{bahmani2025rino,
+    title={A resolution independent neural operator},
+    author={Bahmani, Bahador and Goswami, Somdatta and Kevrekidis, Ioannis G. and Shields, Michael D.},
+    journal={Computer Methods in Applied Mechanics and Engineering},
+    volume={444},
+    pages={118113},
+    year={2025},
+    publisher={Elsevier},
+    doi={10.1016/j.cma.2025.118113}
+  }
+summary: >
+  RINO（Resolution Independent Neural Operator）與其先導變體 RI-DeepONet 解決了標準 DeepONet
+  必須在固定感測點位置對所有輸入函數採樣的核心瓶頸。作者提出兩套函數空間字典學習演算法（批次式與類 Gram–Schmidt 逐樣本式），
+  從任意不規則點雲上離散化的關聯訊號中，離線學習一組連續、可微且近似正交的隱式神經表示（INR，具體採 SIREN）基底函數；
+  推論與訓練時只需透過凸最小平方法將任意解析度的輸入點雲投影至該基底字典，即可得到固定維度的解析度無關嵌入向量 $\boldsymbol{\alpha}\in\mathbb{R}^{Q}$。
+  將此嵌入直接輸入 DeepONet 即構成 RI-DeepONet；若對輸出場同樣學習一組連續 INR 字典，
+  算子學習任務更進一步簡化為單一網路 $\mathcal{F}_{\boldsymbol{\theta}}^{\text{ri}}$ 在輸入與輸出嵌入係數空間之間的映射（即完整 RINO）。
+problemBackground: >
+  儘管標準 DeepONet 的 Trunk Net 允許於輸出域任意座標查詢解場，其 Branch Net 卻嚴格要求所有訓練與測試輸入函數
+  都在完全相同的固定感測點集合上採樣。此限制在自適應網格加密（AMR）、多保真非對齊感測器資料、不規則非結構化有限元素網格
+  或隨樣本變動的實驗觀測點雲上嚴重受阻；同時，像 POD-DeepONet 或 PCA 潛在算子方法雖能壓縮維度，
+  卻因依賴固定網格快照矩陣的奇異值分解而無法直接處理非對齊點雲。此外，現有基於超網路（hypernetwork）的神經場算子
+  往往面臨潛在編碼非唯一性與高維度資料需求等問題。
+mathFormulation:
+  equation: >
+    \begin{aligned}
+    \boldsymbol{\alpha} &= \operatorname{Proj}_{\Psi}[u(x)] \triangleq \arg\min_{\boldsymbol{\alpha}} \left\|u(x) - \boldsymbol{\Psi}^{T}(x; \boldsymbol{\theta})\boldsymbol{\alpha}\right\|_{2}^{2} + \lambda\|\boldsymbol{\alpha}\|_{2}^{2} \\
+    \mathcal{G}(u)(y) &\approx \sum_{k=1}^{P} \mathrm{br}_{k}\!\big(\boldsymbol{\alpha}(u); \boldsymbol{\theta}\big)\,\mathrm{tr}_{k}(y; \boldsymbol{\theta}) \quad (\text{RI-DeepONet}), \qquad \bar{\boldsymbol{\gamma}}_{\boldsymbol{\theta}}^{(i)} = \mathcal{F}_{\boldsymbol{\theta}}^{\text{ri}}\!\big(\boldsymbol{\alpha}^{(i)}\big) \quad (\text{RINO})
+    \end{aligned}
+  explanation: >
+    設第 $i$ 筆輸入與輸出函數各自在任意點雲 $\mathcal{D}_{u}^{(i)}=\{(x^{(i,j)},\bar{u}^{(i,j)})\}_{j=1}^{M_{\text{in}}^{(i)}}$
+    與 $\mathcal{D}_{s}^{(i)}=\{(y^{(i,j)},\bar{s}^{(i,j)})\}_{j=1}^{M_{\text{out}}^{(i)}}$ 上被觀測。
+    在離線字典學習階段，作者透過批次式演算法（Algorithm 1）或函數空間廣義 Gram–Schmidt 逐樣本演算法（Algorithm 2），
+    遞迴新增由 SIREN（正弦表示網路）參數化的連續基底原子 $\psi_{l}(x;\boldsymbol{\theta}_{l})$ 來擬合殘差訊號，
+    從而建立近似正交的連續函數字典 $\boldsymbol{\Psi}_{U}(x)=\{\psi_{l}^{U}(x)\}_{l=1}^{Q}$。
+    線上推論時無須重新訓練 INR，僅需解一個維度與字典大小 $Q$ 相當（與點雲解析度無關）的 $L_2$ 正規化凸線性最小平方問題
+    求得唯一嵌入座標 $\boldsymbol{\alpha}^{(i)}\in\mathbb{R}^{Q}$。在 RI-DeepONet 中，$\boldsymbol{\alpha}^{(i)}$ 直接餵入標準 DeepONet 的 Branch Net；
+    在完整 RINO 中，對輸出場亦離線學習連續字典 $\boldsymbol{\Psi}_{S}(y)=\{\psi_{l}^{S}(y)\}_{l=1}^{P}$，
+    並以單一網路 $\mathcal{F}_{\boldsymbol{\theta}}^{\text{ri}}:\mathbb{R}^{Q}\to\mathbb{R}^{P}$ 最小化
+    $\mathbb{E}\|s-\operatorname{Recon}_{\Psi_S}(y;\bar{\boldsymbol{\gamma}}_{\boldsymbol{\theta}})\|_2^2 + \tau\|\boldsymbol{\gamma}-\bar{\boldsymbol{\gamma}}_{\boldsymbol{\theta}}\|_2^2$
+    （實作中當弱正交基底維度 $\le 100$ 時僅需最小化嵌入一致性項即可加速收斂），重建輸出為 $\sum_{l=1}^{P}\psi_{l}^{S}(y)\bar{\gamma}_{l}$。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+  vanillaFormula: >
+    \mathcal{G}(u)(y) \approx \sum_{k=1}^{P} \mathrm{br}_{k}\!\big(u(x_{1}),\dots,u(x_{M});\boldsymbol{\theta}\big)\,\mathrm{tr}_{k}(y;\boldsymbol{\theta})
+  variantFormula: >
+    \mathcal{G}(u)(y) \approx \sum_{k=1}^{P} \mathrm{br}_{k}\!\big(\operatorname{Proj}_{\Psi_U}(\mathcal{D}_u);\boldsymbol{\theta}\big)\,\mathrm{tr}_{k}(y;\boldsymbol{\theta}) \;\; \text{or} \;\; \sum_{l=1}^{P} \psi_{l}^{S}(y)\,\big[\mathcal{F}_{\boldsymbol{\theta}}^{\text{ri}}(\operatorname{Proj}_{\Psi_U}(\mathcal{D}_u))\big]_{l}
+  blockAnnotations:
+    input:
+      changeType: replaced
+      title: 連續 INR 字典投影層取代固定感測點採樣
+      delta: >
+        以離線學得的連續可微 SIREN 弱正交基底字典 $\boldsymbol{\Psi}_{U}(x)$ 取代固定感測器網格採樣；
+        任意數量與任意座標的輸入點雲 $\mathcal{D}_{u}^{(i)}$ 經凸最小平方投影 $\operatorname{Proj}_{\Psi_U}$
+        映射為固定維度、解析度無關的嵌入向量 $\boldsymbol{\alpha}^{(i)}\in\mathbb{R}^{Q}$，同時具備自動降維與分佈外（OOD）重建誤差指標功能。
+    branch:
+      changeType: modified
+      title: 嵌入空間算子映射網路（RI-DeepONet Branch / RINO $\mathcal{F}_{\boldsymbol{\theta}}^{\text{ri}}$）
+      delta: >
+        Branch Net 不再直接接收高維網格向量，而是接收緊緻的基底投影係數 $\boldsymbol{\alpha}\in\mathbb{R}^{Q}$，
+        參數量完全獨立於輸入離散解析度；在完整 RINO 模式下，該網路更直接將輸入嵌入係數 $\boldsymbol{\alpha}$
+        映射為預先學得之輸出 INR 字典係數 $\bar{\boldsymbol{\gamma}}\in\mathbb{R}^{P}$，無須聯合訓練未知 Trunk Net 且網路更精簡。
+  deeponetContrast: null
+theoryGuarantees: >
+  RINO 的理論分析連結三大古典數學工具：（1）Stone–Weierstrass 逼近思想與函數空間正交基底展開，
+  當正規化係數 $\lambda \to 0^{+}$ 時，最小平方投影殘差 $r(x)=u(x)-\boldsymbol{\Psi}^{T}(x)\boldsymbol{\alpha}$ 近似正交於現有字典張成的子空間，
+  確保遞迴加入的新原子互不冗餘且嵌入係數具唯一性與可解釋性；（2）與表徵等價神經算子（ReNO, Bartolucci et al., 2023）
+  之框架理論（frame theory）相容：近似正交的連續 INR 基底構成框架，透過分析算子（投影 $\operatorname{Proj}_{\Psi}$）
+  與合成算子（重建 $\operatorname{Recon}_{\Psi}$）建立離散點雲與連續函數間的一致映射；（3）採樣下界遵循 Nyquist–Shannon 採樣定理，
+  只要輸入點雲密度足以解析訊號特徵尺度，即可維持解析度無關性，否則將因欠採樣導致精度退化（論文 Section 3.1.5 明確驗證）。
+benchmarks:
+  - pde: '1D Antiderivative Operator ($ds/dx = u(x)$, trained on random $M \in [10, 60]$ sensors)'
+    metric: 'Test relative MSE $\mathbb{E}[\|v - v^{\text{pred}}\|_2^2 / \|v\|_\infty^2]$ across inference resolutions'
+    result: 'Random: $1.751\times 10^{-5} \pm 3.398\times 10^{-6}$; $M=100$: $1.456\times 10^{-5}$; $M=51$: $1.198\times 10^{-5}$; $M=21$: $1.104\times 10^{-5}$; $M=11$: $1.238\times 10^{-5}$'
+    source: 'Table 1, Section 3.1.1 & 3.1.5, arXiv:2407.13010v3'
+    notes: '僅以 9 個 SIREN 基底函數編碼 100 維原始訊號，在感測點數由 $M=100$ 降至 $M=11$ 時測試誤差幾乎不變。'
+  - pde: 'Nonlinear 1D Darcy Flow (trained on random subsampled sensors)'
+    metric: 'Test relative MSE across varying inference sensor counts $M$'
+    result: 'Random: $3.630\times 10^{-5} \pm 7.164\times 10^{-6}$; $M=50$: $2.989\times 10^{-5}$; $M=26$: $3.018\times 10^{-5}$; $M=11$: $4.721\times 10^{-5}$; $M=6$: $8.347\times 10^{-3}$'
+    source: 'Table 1, Section 3.1.2 & 3.1.5, arXiv:2407.13010v3'
+    notes: '在 $M \ge 11$ 皆保持 $10^{-5}$ 量級的解析度無關誤差；當 $M=6$ 低於特徵長度尺度之 Nyquist 採樣門檻時才出現預期退化。'
+  - pde: 'Nonlinear 2D Darcy Flow (regular & unstructured FEM meshes)'
+    metric: 'Test relative MSE across resolutions $20\times 20$, $10\times 10$, $4\times 4$ & network compactness'
+    result: 'Random: $1.121\times 10^{-3} \pm 1.456\times 10^{-4}$; $20\times 20$: $1.135\times 10^{-3}$; $10\times 10$: $1.135\times 10^{-3}$; $4\times 4$: $1.368\times 10^{-3}$'
+    source: 'Table 1, Section 3.1.3 & Section 3.2, arXiv:2407.13010v3'
+    notes: '在非結構化有限元素網格 2D Darcy（Section 3.2）上，RINO 以 40 個輸入與 37 個輸出 SIREN 基底搭配精簡 MLP $[40, 40, 37]$，即達到與 RI-DeepONet（$[40, 50, 100]$）相當的精度。'
+  - pde: '1D Viscous Burgers Equation (RI-POD-DeepONet with 70 POD output modes)'
+    metric: 'Test relative MSE across inference sensor counts $M \in \{101, 51, 21, 11\}$'
+    result: 'Random: $3.795\times 10^{-5} \pm 1.986\times 10^{-6}$; $M=101$: $3.789\times 10^{-5}$; $M=51$: $3.788\times 10^{-5}$; $M=21$: $3.790\times 10^{-5}$; $M=11$: $7.011\times 10^{-4}$'
+    source: 'Table 1, Section 3.1.4 & 3.1.5, arXiv:2407.13010v3'
+    notes: '展現字典輸入編碼可無縫結合 POD-DeepONet，在 $M=101$ 至 $M=21$ 間維持高度穩定的 $3.79\times 10^{-5}$ 誤差。'
+  - pde: 'Sparse Masked Signal Reconstruction Ablation (Algorithm 1 vs. Gappy POD)'
+    metric: 'Test reconstruction error under masking rates $R \in \{25\%, 50\%, 75\%, 90\%, 95\%\}$'
+    result: 'At $R=90\%$: Alg. 1 $= 3.302\times 10^{-3}$ vs. GPOD $= 2.474\times 10^{1}$; at $R=95\%$: Alg. 1 $= 3.991\times 10^{-2}$ vs. GPOD $= 8.262\times 10^{2}$'
+    source: 'Table 4, Appendix F, arXiv:2407.13010v3'
+    notes: '當遮蔽率達 $90\%$–$95\%$ 時，傳統 Gappy POD 發生災難性發散，而 RINO 的連續 SIREN 字典仍保持平緩退化與 $10^{-3}$–$10^{-2}$ 重建誤差。'
+limitations:
+  - '解析度無關性仍受 Nyquist–Shannon 採樣定理約束：當輸入點雲解析度低於場的特徵長度尺度（如 1D Darcy 的 $M=6$ 或 Burgers 的 $M=11$）時，投影係數估計會因欠採樣而顯著失準。'
+  - '字典建構需額外離線階段逐一訓練多個 SIREN 基底網路；特別是逐樣本演算法（Algorithm 2）時間複雜度隨樣本數線性成長，對資料順序敏感，且在極稀疏觀測下初期原子容易過擬合高頻振盪。'
+  - '輸出重建仰賴有限字典基底的線性組合，針對強烈移動激波或高 Kolmogorov $n$-width 傳輸主導問題，仍可能面臨線性子空間展開維度膨脹之挑戰。'
+extensions:
+  - 'PI-RINO（2025）：將 RINO 的連續點雲嵌入架構延伸至完全無資料（data-free）的物理資訊多解析度算子學習，透過有限差分物理殘差訓練。'
+  - '作為多重網格／Krylov（F-GMRES）迭代求解器的積分型粗網格預處理器（2026），較固定感測點 DeepONet 顯著減少譜失真並加速收斂。'
+  - '利用離線字典的重建誤差自然作為分佈外（OOD）偵測指標，結合主動學習與實驗設計進行多保真資料採集。'
+matrixAttributes:
+  inputRepresentation: 'Arbitrary point cloud {(x, ū(x))} projected onto learned continuous SIREN dictionary'
+  discretizationInvariant: "Yes"
+  complexGeometry: Native
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: Medium
+  complexity: 'Offline O(|Ψ| × SIREN training) + online O(|Ψ|³) convex ridge projection (independent of sensor count M)'
+  primaryPdes:
+    - 1D Antiderivative
+    - 1D & 2D Nonlinear Darcy Flow
+    - 1D Viscous Burgers
+    - 2D Solid Mechanics Elasticity
+pdeDemoIds:
+  - antiderivative_1d
+  - burgers_1d
+  - darcy_2d

@@ -86,7 +86,22 @@ export function exportPapersToMarkdown(
 }
 
 /**
- * Triggers a browser file download for generated text content (CSV / Markdown).
+ * Exports a list of papers into a single `.bib` string containing a header
+ * comment followed by each paper's verbatim BibTeX entry separated by blank lines.
+ */
+export function exportPapersToBibtex(papers: Paper[]): string {
+  const entries = papers
+    .map((paper) => paper.bibtex.trim())
+    .filter((entry) => entry.length > 0);
+  const header = `% Exported from Neural Operator Zoo (${entries.length} papers)`;
+  if (entries.length === 0) {
+    return `${header}\n`;
+  }
+  return `${header}\n\n${entries.join('\n\n')}\n`;
+}
+
+/**
+ * Triggers a browser file download for generated text content (CSV / Markdown / BibTeX).
  */
 export function downloadTextFile(
   filename: string,
@@ -103,3 +118,4 @@ export function downloadTextFile(
   document.body.removeChild(anchor);
   URL.revokeObjectURL(url);
 }
+

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { StrictMode } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cleanup,
   fireEvent,
@@ -449,4 +449,101 @@ describe('OverviewPage filters, views, URL sync & drawer', () => {
       'false',
     );
   });
+
+  it('activates each of the 3 Guided Reading Paths, opens PaperPreviewDrawer from trail chips, exports path .bib, and clears cleanly', () => {
+    const createObjectURL = vi.fn(() => 'blob:mock-overview-bib');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: revokeObjectURL,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    try {
+      renderOverview('/?view=directory');
+      const total = corpus.papers.length;
+      expect(total).toBe(47);
+
+      const pathGroup = screen.getByRole('group', { name: '導覽閱讀路徑' });
+
+      // 1. Starter path (5 papers)
+      fireEvent.click(
+        within(pathGroup).getByRole('button', { name: /入門精選（5 篇）/ }),
+      );
+      expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+        `5 / ${total}`,
+      );
+      expect(screen.getAllByTestId('directory-paper-card')).toHaveLength(5);
+
+      const trail = screen.getByTestId('guided-reading-trail');
+      expect(within(trail).getByRole('button', { name: /Chen & Chen/ })).toBeInTheDocument();
+      expect(
+        within(trail).getByRole('button', { name: /Neural Operators \(NRP\)/ }),
+      ).toBeInTheDocument();
+
+      // Clicking a trail step chip opens PaperPreviewDrawer for that paper
+      fireEvent.click(
+        within(trail).getByRole('button', { name: /Neural Operators \(NRP\)/ }),
+      );
+      const drawer = screen.getByRole('dialog');
+      expect(
+        within(drawer).getByRole('link', { name: /閱讀深度解析/ }),
+      ).toHaveAttribute('href', '/paper/azizzadenesheli2024survey');
+      fireEvent.keyDown(window, { key: 'Escape' });
+
+      // Export active path .bib
+      fireEvent.click(
+        within(trail).getByRole('button', { name: /匯出本路徑 \.bib/ }),
+      );
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+
+      // 2. Physics & n-width path (6 papers)
+      fireEvent.click(
+        within(pathGroup).getByRole('button', { name: /突破（6 篇）/ }),
+      );
+      expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+        `6 / ${total}`,
+      );
+      expect(screen.getAllByTestId('directory-paper-card')).toHaveLength(6);
+
+      // 3. 2024-2026 Frontier Foundation Models path (6 papers)
+      fireEvent.click(
+        within(pathGroup).getByRole('button', {
+          name: /2024–2026 前沿基礎模型（6 篇）/,
+        }),
+      );
+      expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+        `6 / ${total}`,
+      );
+      expect(
+        within(screen.getByTestId('guided-reading-trail')).getByRole('button', {
+          name: /Walrus/,
+        }),
+      ).toBeInTheDocument();
+
+      // Clear path restores full 47-paper corpus
+      fireEvent.click(
+        within(screen.getByTestId('guided-reading-trail')).getByRole('button', {
+          name: /清除路徑/,
+        }),
+      );
+      expect(
+        screen.queryByTestId('guided-reading-trail'),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+        `${total} / ${total}`,
+      );
+      expect(screen.getAllByTestId('directory-paper-card')).toHaveLength(total);
+    } finally {
+      clickSpy.mockRestore();
+    }
+  });
 });
+
