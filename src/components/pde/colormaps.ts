@@ -237,6 +237,123 @@ export function computeRelativeL2(pred: number[], target: number[]): number {
 }
 
 /**
+ * Compute 2D DeepONet rank-p basis partial sum:
+ *   u_p(x, y) = bias + sum_{k=0}^{p-1} branchCoeffs[k] * trunkModes2D[k][y][x]
+ * Pure and allocation-lean for interactive 2D rank sliders (e.g., 32x32 Darcy).
+ */
+export function synthesize2DBasisPartialSum(
+  branchCoeffs: number[],
+  trunkModes2D: number[][][],
+  bias: number,
+  rankP: number,
+): number[][] {
+  if (trunkModes2D.length === 0) {
+    return [];
+  }
+  const firstMode = trunkModes2D[0];
+  const ny = firstMode?.length ?? 0;
+  const nx = firstMode?.[0]?.length ?? 0;
+  if (ny === 0 || nx === 0) {
+    return [];
+  }
+
+  const safeBias = Number.isFinite(bias) ? bias : 0;
+  const out: number[][] = Array.from({ length: ny }, () =>
+    new Array<number>(nx).fill(safeBias),
+  );
+
+  const maxRank = Math.min(branchCoeffs.length, trunkModes2D.length);
+  const clampedRank = Number.isFinite(rankP)
+    ? Math.max(0, Math.min(maxRank, Math.floor(rankP)))
+    : 0;
+
+  for (let k = 0; k < clampedRank; k++) {
+    const coeff = branchCoeffs[k];
+    const mode = trunkModes2D[k];
+    if (!Number.isFinite(coeff) || coeff === 0 || !mode) {
+      continue;
+    }
+    const rows = Math.min(ny, mode.length);
+    for (let iy = 0; iy < rows; iy++) {
+      const mRow = mode[iy];
+      const oRow = out[iy];
+      if (!mRow) continue;
+      const cols = Math.min(nx, mRow.length);
+      for (let ix = 0; ix < cols; ix++) {
+        const mv = mRow[ix];
+        if (Number.isFinite(mv)) {
+          oRow[ix] += coeff * mv;
+        }
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Compute pointwise absolute error field |target - pred| for 2D grids.
+ */
+export function computeAbsError2D(
+  pred: number[][],
+  target: number[][],
+): number[][] {
+  const ny = Math.min(pred.length, target.length);
+  const out: number[][] = new Array(ny);
+  for (let iy = 0; iy < ny; iy++) {
+    const pRow = pred[iy] ?? [];
+    const tRow = target[iy] ?? [];
+    const nx = Math.min(pRow.length, tRow.length);
+    const row = new Array<number>(nx);
+    for (let ix = 0; ix < nx; ix++) {
+      const d = (tRow[ix] ?? 0) - (pRow[ix] ?? 0);
+      row[ix] = Number.isFinite(d) ? Math.abs(d) : 0;
+    }
+    out[iy] = row;
+  }
+  return out;
+}
+
+/**
+ * Safe 2D relative L2 norm: ||pred - target||_F / ||target||_F.
+ */
+export function computeRelativeL22D(
+  pred: number[][],
+  target: number[][],
+): number {
+  const ny = Math.min(pred.length, target.length);
+  if (ny === 0) return 0;
+  let diffSq = 0;
+  let targetSq = 0;
+  for (let iy = 0; iy < ny; iy++) {
+    const pRow = pred[iy] ?? [];
+    const tRow = target[iy] ?? [];
+    const nx = Math.min(pRow.length, tRow.length);
+    for (let ix = 0; ix < nx; ix++) {
+      const p = pRow[ix];
+      const t = tRow[ix];
+      if (!Number.isFinite(p) || !Number.isFinite(t)) continue;
+      const d = p - t;
+      diffSq += d * d;
+      targetSq += t * t;
+    }
+  }
+  if (targetSq <= 0 || !Number.isFinite(targetSq) || !Number.isFinite(diffSq)) {
+    return 0;
+  }
+  return Math.sqrt(diffSq / targetSq);
+}
+
+/**
+ * Format a Relative L2 error in compact scientific e-notation (e.g. `2.00e-2`).
+ */
+export function formatRelL2Scientific(val: number): string {
+  if (!Number.isFinite(val)) return '—';
+  if (Math.abs(val) < 1e-12) return '0.00e+0';
+  return val.toExponential(2);
+}
+
+/**
  * Map a pointer pixel offset within a box of dimension `size` to a valid grid
  * index in [0, count - 1]. When `invert` is true, offset = 0 maps to count - 1
  * (mathematical y-axis orientation where row 0 is at the bottom).

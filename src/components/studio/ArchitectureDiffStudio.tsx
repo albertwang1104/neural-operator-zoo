@@ -76,6 +76,114 @@ const QUICK_PRESETS: Array<{
   },
 ];
 
+interface EquationTermMapping {
+  targetId: string;
+  latex: string;
+  roleZh: string;
+}
+
+export const EQUATION_TERM_STRIPS: Record<
+  BlueprintFamily,
+  readonly EquationTermMapping[]
+> = {
+  deeponet: [
+    { targetId: 'input', latex: '$u(x)$', roleZh: '輸入感測' },
+    { targetId: 'branch', latex: '$b_k(u)$', roleZh: 'Branch 係數' },
+    { targetId: 'geometry', latex: '$y \\in \\Omega$', roleZh: '幾何座標' },
+    { targetId: 'trunk', latex: '$\\tau_k(y)$', roleZh: 'Trunk 基底' },
+    {
+      targetId: 'fusion',
+      latex: '$\\sum b_k \\cdot \\tau_k + b_0$',
+      roleZh: '內積融合',
+    },
+    {
+      targetId: 'loss',
+      latex: '$\\mathcal{L}_{\\text{physics}} / \\mathcal{L}_{\\text{data}}$',
+      roleZh: '損失與物理',
+    },
+  ],
+  fno: [
+    { targetId: 'lifting', latex: '$P(a)$', roleZh: '升維' },
+    { targetId: 'fft', latex: '$\\mathcal{F}(v_t)$', roleZh: 'FFT' },
+    {
+      targetId: 'spectral_conv',
+      latex: '$R_\\phi \\cdot \\mathcal{F} v_t$',
+      roleZh: '譜卷積',
+    },
+    { targetId: 'ifft', latex: '$\\mathcal{F}^{-1}$', roleZh: 'IFFT' },
+    { targetId: 'local_skip', latex: '$W v_t(x)$', roleZh: '局部殘差' },
+    { targetId: 'projection', latex: '$Q(v_T)$', roleZh: '解場投影' },
+  ],
+  gno: [
+    { targetId: 'graph_build', latex: '$N_r(x)$', roleZh: '鄰域圖' },
+    { targetId: 'edge_kernel', latex: '$\\kappa_\\phi(x, y)$', roleZh: '邊核網路' },
+    {
+      targetId: 'message_passing',
+      latex: '$\\frac{1}{|N_r|}\\sum \\kappa_\\phi v_t$',
+      roleZh: '積分聚合',
+    },
+    {
+      targetId: 'node_update',
+      latex: '$\\sigma(W v_t + \\mathcal{K}_\\phi) \\to Q$',
+      roleZh: '節點更新',
+    },
+  ],
+  cno: [
+    { targetId: 'cno_lifting', latex: '$P(u)$', roleZh: '帶限升維' },
+    { targetId: 'cno_skip', latex: '$\\mathcal{I}_l$', roleZh: '跳躍不變' },
+    {
+      targetId: 'cno_encoder_decoder',
+      latex: '$\\mathcal{D}/\\mathcal{U},\\, \\mathcal{K}_w$',
+      roleZh: '多尺度 U-Net',
+    },
+    {
+      targetId: 'cno_antialias',
+      latex: '$\\widetilde{\\sigma}_w$',
+      roleZh: '防混疊激活',
+    },
+    { targetId: 'cno_projection', latex: '$Q(v_L)$', roleZh: '輸出投影' },
+  ],
+  transformer: [
+    {
+      targetId: 'tokenization',
+      latex: '$\\mathbf{x}^0 \\in \\mathbb{R}^{N\\times C}$',
+      roleZh: 'Token 化',
+    },
+    {
+      targetId: 'physics_attention',
+      latex: '$\\operatorname{Attn}(\\mathbf{z}_{1:M})$',
+      roleZh: '算子注意力',
+    },
+    {
+      targetId: 'ffn_operator',
+      latex: '$\\operatorname{FFN}(\\operatorname{LN}(\\hat{\\mathbf{x}}))$',
+      roleZh: '前饋混合',
+    },
+    {
+      targetId: 'coord_decoding',
+      latex: '$\\operatorname{Dec}(y, \\mathbf{x}^L)$',
+      roleZh: '座標解碼',
+    },
+  ],
+  foundation: [
+    {
+      targetId: 'task_prompts',
+      latex: '$\\{(c_j, v_j)\\}_{j=1}^K$',
+      roleZh: '多 PDE 提示',
+    },
+    {
+      targetId: 'unified_backbone',
+      latex: '$\\operatorname{Backbone}_\\Theta(\\mathcal{P}; \\Delta t)$',
+      roleZh: '預訓練骨幹',
+    },
+    {
+      targetId: 'readout',
+      latex: '$\\hat{v}_q(y)$',
+      roleZh: '目標推論',
+    },
+  ],
+};
+
 function getTrackAccentColor(track: Track | undefined, isDark: boolean): string {
   if (!track) return isDark ? '#7CB4E8' : '#2B5B84';
   return isDark ? (track.darkColor ?? track.color) : track.color;
@@ -361,6 +469,18 @@ function PaperDiffPanel({
   const { architectureDiff } = paper;
   const isDeepONet = architectureDiff.baseDiagram === 'deeponet';
   const familyInfo = FAMILY_LABELS[architectureDiff.baseDiagram];
+  const [hoveredTarget, setHoveredTarget] = useState<string | null>(null);
+
+  const activeTargetId = isDeepONet ? selectedBlock : selectedModule;
+  const equationTerms = EQUATION_TERM_STRIPS[architectureDiff.baseDiagram];
+
+  const handleSelectTarget = (targetId: string) => {
+    if (isDeepONet) {
+      onSelectBlock(targetId as DeepONetBlockId);
+    } else {
+      onSelectModule(targetId);
+    }
+  };
 
   return (
     <article
@@ -413,6 +533,55 @@ function PaperDiffPanel({
         </p>
       </header>
 
+      {/* Interactive Equation ↔ Diagram Bidirectional Term Strip */}
+      <div
+        data-testid="equation-term-strip"
+        role="group"
+        aria-label="公式符號與架構模組雙向聯動"
+        className="flex flex-wrap items-center gap-1.5 rounded-lg bg-subtle/60 px-3 py-2"
+      >
+        <span className="mr-1 text-[13px] font-medium text-ink-muted">
+          符號 ↔ 模組：
+        </span>
+        {equationTerms.map((term) => {
+          const isSelected = activeTargetId === term.targetId;
+          const isHovered = hoveredTarget === term.targetId;
+          const isActive = isSelected || isHovered;
+          return (
+            <button
+              key={term.targetId}
+              type="button"
+              data-testid={`eq-term-${term.targetId}`}
+              data-target-id={term.targetId}
+              data-active={isActive ? 'true' : 'false'}
+              aria-label={`${term.roleZh} (${term.targetId})`}
+              aria-pressed={isSelected}
+              onClick={() => handleSelectTarget(term.targetId)}
+              onMouseEnter={() => setHoveredTarget(term.targetId)}
+              onMouseLeave={() => setHoveredTarget(null)}
+              style={
+                isActive
+                  ? {
+                      borderColor: trackColor,
+                      backgroundColor: `${trackColor}18`,
+                    }
+                  : undefined
+              }
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[13px] transition-colors ${
+                isActive
+                  ? 'font-semibold text-ink'
+                  : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
+              }`}
+            >
+              <span className="text-ink" aria-hidden="true">
+                <MathText text={term.latex} />
+              </span>
+              <span className="text-xs text-ink-muted">{term.roleZh}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Interactive Blueprint (DeepONet 6-Block OR 1 of 5 Non-DeepONet Schematics) */}
       {isDeepONet ? (
         <VanillaDeepONetBlueprint
@@ -420,6 +589,8 @@ function PaperDiffPanel({
           trackColor={trackColor}
           selectedBlock={selectedBlock}
           onSelectBlock={onSelectBlock}
+          hoveredBlock={hoveredTarget as DeepONetBlockId | null}
+          onHoverBlock={setHoveredTarget}
           compact={compact}
         />
       ) : (
@@ -429,6 +600,8 @@ function PaperDiffPanel({
           trackColor={trackColor}
           selectedModule={selectedModule}
           onSelectModule={onSelectModule}
+          hoveredModule={hoveredTarget}
+          onHoverModule={setHoveredTarget}
           compact={compact}
         />
       )}

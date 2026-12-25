@@ -381,4 +381,57 @@ describe('ArchitectureDiffStudio', () => {
       }
     }
   });
+
+  it('supports bidirectional Equation <-> Diagram hover and click highlighting on both DeepONet and FNO schematics', () => {
+    renderDiffStudio('/studio?tab=diff&paper=wang2021pideeponet');
+
+    const panelA = screen.getByTestId('studio-panel-a');
+    const strip = within(panelA).getByTestId('equation-term-strip');
+    const trunkTerm = within(strip).getByTestId('eq-term-trunk');
+    const trunkBlock = within(panelA).getByTestId('deeponet-block-trunk');
+    const fusionTerm = within(strip).getByTestId('eq-term-fusion');
+    const fusionBlock = within(panelA).getByTestId('deeponet-block-fusion');
+
+    // Hover equation term -> highlights SVG block
+    fireEvent.mouseEnter(trunkTerm);
+    expect(trunkBlock).toHaveAttribute('data-highlighted', 'true');
+    expect(trunkTerm).toHaveAttribute('data-active', 'true');
+
+    fireEvent.mouseLeave(trunkTerm);
+    expect(trunkBlock).toHaveAttribute('data-highlighted', 'false');
+
+    // Hover SVG block -> highlights corresponding equation term
+    fireEvent.mouseEnter(fusionBlock);
+    expect(fusionTerm).toHaveAttribute('data-active', 'true');
+    fireEvent.mouseLeave(fusionBlock);
+    expect(fusionTerm).toHaveAttribute('data-active', 'false');
+
+    // Click equation term -> selects block and updates inspector
+    fireEvent.click(trunkTerm);
+    expect(trunkTerm).toHaveAttribute('aria-pressed', 'true');
+    expect(trunkBlock).toHaveAttribute('data-highlighted', 'true');
+    expect(
+      within(panelA).getByTestId('deeponet-block-inspector'),
+    ).toHaveTextContent('可微分座標基底與 Fourier Feature 嵌入');
+
+    // Verify on non-DeepONet (FNO) blueprint as well
+    cleanup();
+    renderDiffStudio('/studio?tab=diff&paper=li2021fno');
+    const fnoPanel = screen.getByTestId('studio-panel-a');
+    const spectralTerm = within(fnoPanel).getByTestId('eq-term-spectral_conv');
+    const spectralMod = within(fnoPanel).getByTestId(
+      'blueprint-module-spectral_conv',
+    );
+
+    fireEvent.mouseEnter(spectralTerm);
+    expect(spectralMod).toHaveAttribute('data-highlighted', 'true');
+    fireEvent.mouseLeave(spectralTerm);
+    expect(spectralMod).toHaveAttribute('data-highlighted', 'false');
+
+    fireEvent.click(spectralTerm);
+    expect(spectralTerm).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      within(fnoPanel).getByTestId('non-deeponet-module-inspector'),
+    ).toHaveTextContent(/Spectral Conv|譜卷積/);
+  });
 });

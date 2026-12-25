@@ -16,8 +16,10 @@ import { CorpusProvider } from '../src/context/CorpusContext';
 import {
   NODE_HEIGHT,
   NODE_WIDTH,
+  applyDagFocusEdges,
   buildDagreLayout,
   getLineageChain,
+  getNeutralEdgeColor,
 } from '../src/components/genealogy/layoutDagre';
 import { OverviewPage } from '../src/pages/OverviewPage';
 
@@ -334,18 +336,76 @@ describe('OverviewPage filters, views, URL sync & drawer', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('renders GenealogyDag with all 8 edge relation legend items and handles empty filter results', () => {
+  it('renders GenealogyDag with 4 chronological era swimlanes, quiet neutral rest edges, focus edge labels, and handles empty filter results', () => {
+    // Verify layoutDagre era swimlanes, neutral rest edges, and focus edge halo labels
+    const fullLayout = buildDagreLayout(corpus.papers, corpus.edges, {
+      isDark: false,
+    });
+    expect(fullLayout.eraSwimlanes.map((b) => b.label)).toEqual([
+      '1995 理論奠基',
+      '2019–2021 算子網路誕生',
+      '2022–2023 基底／物理／幾何擴展',
+      '2024–2026 基礎算子模型',
+    ]);
+    // Era bands are strictly left-to-right ordered without overlap
+    for (let i = 1; i < fullLayout.eraSwimlanes.length; i += 1) {
+      expect(fullLayout.eraSwimlanes[i].xStart).toBeGreaterThanOrEqual(
+        fullLayout.eraSwimlanes[i - 1].xEnd,
+      );
+    }
+
+    // All rest edges share a single quiet neutral hairline gray (zero 8-color rainbow noise)
+    const neutral = getNeutralEdgeColor(false);
+    for (const edge of fullLayout.edges) {
+      expect(edge.style?.stroke).toBe(neutral);
+      expect(edge.label).toBeUndefined();
+    }
+
+    // Focus edges highlight in focal accent color and render edge.label with solid canvas halo
+    const piChain = getLineageChain('wang2021pideeponet', corpus.edges);
+    const focusedEdges = applyDagFocusEdges(
+      fullLayout.edges,
+      piChain.edgeKeys,
+      '#2E6F5E',
+      false,
+    );
+    const activeFocused = focusedEdges.filter((e) =>
+      piChain.edgeKeys.has(e.data!.edgeKey),
+    );
+    expect(activeFocused.length).toBeGreaterThanOrEqual(2);
+    for (const edge of activeFocused) {
+      expect(edge.style?.stroke).toBe('#2E6F5E');
+      expect(edge.label).toBeTruthy();
+      expect(edge.labelShowBg).toBe(true);
+      expect(edge.labelBgStyle?.fill).toBe('var(--bg-canvas)');
+      expect(edge.labelBgStyle?.stroke).toBe('var(--border-hairline)');
+    }
+    const dimmedEdges = focusedEdges.filter(
+      (e) => !piChain.edgeKeys.has(e.data!.edgeKey),
+    );
+    expect(dimmedEdges.length).toBeGreaterThan(0);
+    for (const edge of dimmedEdges) {
+      expect(edge.label).toBeUndefined();
+      expect(edge.style?.opacity).toBeLessThan(0.25);
+    }
+
     renderOverview('/');
 
-    const legend = screen.getByTestId('edge-relation-legend');
-    expect(within(legend).getByText('直接延伸')).toBeInTheDocument();
-    expect(within(legend).getByText('替換 Trunk 基底')).toBeInTheDocument();
-    expect(within(legend).getByText('引入物理約束')).toBeInTheDocument();
-    expect(within(legend).getByText('突破 n-width')).toBeInTheDocument();
-    expect(within(legend).getByText('範式推廣')).toBeInTheDocument();
-    expect(within(legend).getByText('架構混合')).toBeInTheDocument();
-    expect(within(legend).getByText('範式對照')).toBeInTheDocument();
-    expect(within(legend).getByText('基礎模型演進')).toBeInTheDocument();
+    // Bulky 8-color bottom edge legend is removed
+    expect(screen.queryByTestId('edge-relation-legend')).not.toBeInTheDocument();
+
+    // Era swimlanes are rendered in the DAG view
+    const eraSwimlanes = screen.getByTestId('dag-era-swimlanes');
+    expect(within(eraSwimlanes).getByText('1995 理論奠基')).toBeInTheDocument();
+    expect(
+      within(eraSwimlanes).getByText('2019–2021 算子網路誕生'),
+    ).toBeInTheDocument();
+    expect(
+      within(eraSwimlanes).getByText('2022–2023 基底／物理／幾何擴展'),
+    ).toBeInTheDocument();
+    expect(
+      within(eraSwimlanes).getByText('2024–2026 基礎算子模型'),
+    ).toBeInTheDocument();
 
     // Trigger impossible filter combination (1995-1995 + Physics-Informed)
     fireEvent.change(screen.getByLabelText('結束年份'), {

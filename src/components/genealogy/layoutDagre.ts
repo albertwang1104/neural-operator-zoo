@@ -15,6 +15,64 @@ import type {
 export const NODE_WIDTH = 236;
 export const NODE_HEIGHT = 96;
 
+export type DagEraId =
+  | 'era-1995'
+  | 'era-2019-2021'
+  | 'era-2022-2023'
+  | 'era-2024-2026';
+
+export interface DagEraDefinition {
+  id: DagEraId;
+  label: string;
+  minYear: number;
+  maxYear: number;
+}
+
+export const DAG_ERA_DEFINITIONS: readonly DagEraDefinition[] = [
+  { id: 'era-1995', label: '1995 理論奠基', minYear: 1990, maxYear: 2018 },
+  {
+    id: 'era-2019-2021',
+    label: '2019–2021 算子網路誕生',
+    minYear: 2019,
+    maxYear: 2021,
+  },
+  {
+    id: 'era-2022-2023',
+    label: '2022–2023 基底／物理／幾何擴展',
+    minYear: 2022,
+    maxYear: 2023,
+  },
+  {
+    id: 'era-2024-2026',
+    label: '2024–2026 基礎算子模型',
+    minYear: 2024,
+    maxYear: 2026,
+  },
+];
+
+export interface EraSwimlaneBand {
+  id: DagEraId;
+  label: string;
+  xStart: number;
+  xEnd: number;
+  width: number;
+  yStart: number;
+  yEnd: number;
+  height: number;
+  paperCount: number;
+}
+
+export function getPaperEraId(year: number): DagEraId {
+  if (year <= 2018) return 'era-1995';
+  if (year <= 2021) return 'era-2019-2021';
+  if (year <= 2023) return 'era-2022-2023';
+  return 'era-2024-2026';
+}
+
+export function getNeutralEdgeColor(isDark: boolean): string {
+  return isDark ? '#4B5565' : '#94A3B8';
+}
+
 export interface EdgeRelationStyle {
   relation: EdgeRelation;
   labelZh: string;
@@ -282,17 +340,106 @@ function resolveAnyOverlaps(
 }
 
 /**
- * Builds a left-to-right chronological Dagre layout for React Flow nodes & edges.
- * Safely guards empty sets, single-node subsets, and filtered subgraphs so all
- * coordinates are finite and non-overlapping.
+ * Applies hover/selection lineage focus styling to edges:
+ * - Active chain edges use the focal accent color AND render their `edge.label`
+ *   with a solid canvas ground halo (`var(--bg-canvas)` + hairline border).
+ * - Non-chain edges fade into quiet low-opacity neutral gray with no label clutter.
+ */
+export function applyDagFocusEdges(
+  edges: LineageFlowEdge[],
+  activeChainEdgeKeys: Set<string> | null,
+  focusAccentColor: string,
+  isDark: boolean,
+): LineageFlowEdge[] {
+  if (!activeChainEdgeKeys) {
+    return edges;
+  }
+
+  const neutralStroke = getNeutralEdgeColor(isDark);
+
+  return edges.map((edge) => {
+    const edgeKey = edge.data?.edgeKey ?? `${edge.source}->${edge.target}`;
+    const inChain = activeChainEdgeKeys.has(edgeKey);
+    const rel = edge.data?.relation ?? 'extends';
+    const relStyle = EDGE_RELATION_STYLES[rel];
+
+    if (inChain) {
+      const displayLabel = edge.data?.labelText?.trim() || relStyle.labelZh;
+      return {
+        ...edge,
+        animated: true,
+        zIndex: 15,
+        label: displayLabel,
+        labelShowBg: true,
+        labelBgPadding: [7, 3] as [number, number],
+        labelBgBorderRadius: 6,
+        labelStyle: {
+          fill: isDark ? '#E8E6E1' : '#111111',
+          fontSize: 11,
+          fontWeight: 500,
+          fontFamily: 'var(--font-sans)',
+        },
+        labelBgStyle: {
+          fill: 'var(--bg-canvas)',
+          fillOpacity: 0.96,
+          stroke: 'var(--border-hairline)',
+          strokeWidth: 1,
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          width: 15,
+          height: 15,
+          color: focusAccentColor,
+        },
+        style: {
+          ...edge.style,
+          stroke: focusAccentColor,
+          strokeWidth: 2.3,
+          strokeDasharray: relStyle.strokeDasharray,
+          opacity: 1,
+        },
+      };
+    }
+
+    return {
+      ...edge,
+      animated: false,
+      zIndex: 0,
+      label: undefined,
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        width: 11,
+        height: 11,
+        color: neutralStroke,
+      },
+      style: {
+        ...edge.style,
+        stroke: neutralStroke,
+        strokeWidth: 1.1,
+        strokeDasharray: relStyle.strokeDasharray,
+        opacity: 0.14,
+      },
+    };
+  });
+}
+
+/**
+ * Builds a left-to-right chronological era-swimlane Dagre layout for React Flow.
+ * Uses Dagre crossing-minimization for vertical ordering while placing every paper
+ * cleanly inside its chronological era swimlane band with zero overlaps and quiet
+ * neutral hairline rest edges.
  */
 export function buildDagreLayout(
   papers: Paper[],
   edges: LineageEdge[],
   options: BuildDagreLayoutOptions = {},
-): { nodes: PaperFlowNode[]; edges: LineageFlowEdge[] } {
+): {
+  nodes: PaperFlowNode[];
+  edges: LineageFlowEdge[];
+  eraSwimlanes: EraSwimlaneBand[];
+} {
   if (papers.length === 0) {
-    return { nodes: [], edges: [] };
+    return { nodes: [], edges: [], eraSwimlanes: [] };
   }
 
   const { trackById, isDark = false } = options;
@@ -321,22 +468,9 @@ export function buildDagreLayout(
     );
   }
 
-  const positions = new Map<string, { x: number; y: number }>();
-
-  if (sortedPapers.length === 1) {
-    positions.set(sortedPapers[0].id, { x: 0, y: 0 });
-  } else if (visibleEdges.length === 0) {
-    // Disconnected filtered subset: clean chronological left-to-right grid
-    const cols = Math.min(4, Math.ceil(Math.sqrt(sortedPapers.length)));
-    sortedPapers.forEach((paper, idx) => {
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      positions.set(paper.id, {
-        x: col * (NODE_WIDTH + 56),
-        y: row * (NODE_HEIGHT + 36),
-      });
-    });
-  } else {
+  // Compute crossing-minimized Dagre vertical hints when edges exist
+  const dagreYHint = new Map<string, number>();
+  if (sortedPapers.length > 1 && visibleEdges.length > 0) {
     const graph = new dagre.graphlib.Graph();
     graph.setDefaultEdgeLabel(() => ({}));
     graph.setGraph({
@@ -352,37 +486,179 @@ export function buildDagreLayout(
     for (const paper of sortedPapers) {
       graph.setNode(paper.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
     }
-
     for (const edge of visibleEdges) {
       graph.setEdge(edge.source, edge.target);
     }
 
     dagre.layout(graph);
 
-    sortedPapers.forEach((paper, idx) => {
+    for (const paper of sortedPapers) {
       const layoutNode = graph.node(paper.id);
-      if (
-        layoutNode &&
-        Number.isFinite(layoutNode.x) &&
-        Number.isFinite(layoutNode.y)
-      ) {
-        positions.set(paper.id, {
-          x: Math.round(layoutNode.x - NODE_WIDTH / 2),
-          y: Math.round(layoutNode.y - NODE_HEIGHT / 2),
-        });
-      } else {
-        positions.set(paper.id, {
-          x: (idx % 4) * (NODE_WIDTH + 56),
-          y: Math.floor(idx / 4) * (NODE_HEIGHT + 36),
-        });
+      if (layoutNode && Number.isFinite(layoutNode.y)) {
+        dagreYHint.set(paper.id, layoutNode.y);
       }
+    }
+  }
+
+  // Group papers by chronological era and assign non-overlapping era columns
+  const papersByEra = new Map<DagEraId, Paper[]>();
+  for (const def of DAG_ERA_DEFINITIONS) {
+    papersByEra.set(def.id, []);
+  }
+  for (const paper of sortedPapers) {
+    const eraId = getPaperEraId(paper.year);
+    papersByEra.get(eraId)!.push(paper);
+  }
+
+  const COL_STRIDE = NODE_WIDTH + 92; // 328px between adjacent sub-columns
+  const ERA_EXTRA_GAP = 64; // breathing room between distinct era bands
+  const ROW_STRIDE = NODE_HEIGHT + 28; // 124px vertical pitch
+  const BAND_PAD_X = 28;
+  const BAND_HEADER_TOP = 64;
+  const BAND_PAD_BOTTOM = 28;
+
+  // Build ordered sub-columns per non-empty era
+  const eraColumns: Array<{
+    def: DagEraDefinition;
+    cols: Paper[][];
+    paperCount: number;
+  }> = [];
+
+  for (const def of DAG_ERA_DEFINITIONS) {
+    const eraPapers = papersByEra.get(def.id) ?? [];
+    if (eraPapers.length === 0) continue;
+
+    const eraIdSet = new Set(eraPapers.map((p) => p.id));
+    const hasIntraParent = new Set<string>();
+    for (const edge of visibleEdges) {
+      if (eraIdSet.has(edge.source) && eraIdSet.has(edge.target)) {
+        hasIntraParent.add(edge.target);
+      }
+    }
+
+    const sortSubCol = (list: Paper[]) =>
+      [...list].sort((a, b) => {
+        const ya = dagreYHint.get(a.id);
+        const yb = dagreYHint.get(b.id);
+        if (ya !== undefined && yb !== undefined && ya !== yb) {
+          return ya - yb;
+        }
+        const trackDiff =
+          (DEFAULT_TRACK_ORDER[a.track] ?? 99) -
+          (DEFAULT_TRACK_ORDER[b.track] ?? 99);
+        if (trackDiff !== 0) return trackDiff;
+        if (a.year !== b.year) return a.year - b.year;
+        return a.shortName.localeCompare(b.shortName, 'en');
+      });
+
+    let cols: Paper[][];
+    if (eraPapers.length <= 3 && hasIntraParent.size === 0) {
+      cols = [sortSubCol(eraPapers)];
+    } else if (def.id === 'era-2022-2023' && eraPapers.length > 5) {
+      // Split 2022 (left) vs 2023 or intra-era descendants (right) for compact aspect ratio
+      const col0: Paper[] = [];
+      const col1: Paper[] = [];
+      for (const p of eraPapers) {
+        if (p.year >= 2023 || hasIntraParent.has(p.id)) {
+          col1.push(p);
+        } else {
+          col0.push(p);
+        }
+      }
+      cols = [col0, col1].filter((c) => c.length > 0).map(sortSubCol);
+    } else if (hasIntraParent.size > 0 && hasIntraParent.size < eraPapers.length) {
+      const col0 = eraPapers.filter((p) => !hasIntraParent.has(p.id));
+      const col1 = eraPapers.filter((p) => hasIntraParent.has(p.id));
+      cols = [col0, col1].filter((c) => c.length > 0).map(sortSubCol);
+    } else if (eraPapers.length > 7) {
+      const sorted = sortSubCol(eraPapers);
+      const mid = Math.ceil(sorted.length / 2);
+      cols = [sorted.slice(0, mid), sorted.slice(mid)];
+    } else {
+      cols = [sortSubCol(eraPapers)];
+    }
+
+    eraColumns.push({ def, cols, paperCount: eraPapers.length });
+  }
+
+  const maxColHeight = eraColumns.reduce((acc, era) => {
+    for (const col of era.cols) {
+      const h = col.length * ROW_STRIDE - (ROW_STRIDE - NODE_HEIGHT);
+      if (h > acc) acc = h;
+    }
+    return acc;
+  }, NODE_HEIGHT);
+
+  const positions = new Map<string, { x: number; y: number }>();
+  const rawBands: Array<{
+    def: DagEraDefinition;
+    xStart: number;
+    xEnd: number;
+    paperCount: number;
+  }> = [];
+
+  let cursorX = 36;
+  eraColumns.forEach((era, eraIdx) => {
+    if (eraIdx > 0) {
+      cursorX += ERA_EXTRA_GAP;
+    }
+    const eraMinX = cursorX;
+    let eraMaxX = cursorX;
+
+    era.cols.forEach((col, colIdx) => {
+      const colX = cursorX + colIdx * COL_STRIDE;
+      eraMaxX = colX;
+      const colHeight = col.length * ROW_STRIDE - (ROW_STRIDE - NODE_HEIGHT);
+      const startY = Math.round((maxColHeight - colHeight) / 2);
+
+      col.forEach((paper, rowIdx) => {
+        positions.set(paper.id, {
+          x: colX,
+          y: startY + rowIdx * ROW_STRIDE,
+        });
+      });
     });
 
-    resolveAnyOverlaps(
-      positions,
-      sortedPapers.map((p) => p.id),
-    );
+    rawBands.push({
+      def: era.def,
+      xStart: eraMinX - BAND_PAD_X,
+      xEnd: eraMaxX + NODE_WIDTH + BAND_PAD_X,
+      paperCount: era.paperCount,
+    });
+
+    cursorX = eraMaxX + COL_STRIDE;
+  });
+
+  resolveAnyOverlaps(
+    positions,
+    sortedPapers.map((p) => p.id),
+  );
+
+  // Compute uniform vertical bounds across all placed nodes for era swimlanes
+  let globalMinY = Number.POSITIVE_INFINITY;
+  let globalMaxY = Number.NEGATIVE_INFINITY;
+  for (const pos of positions.values()) {
+    if (pos.y < globalMinY) globalMinY = pos.y;
+    if (pos.y + NODE_HEIGHT > globalMaxY) globalMaxY = pos.y + NODE_HEIGHT;
   }
+  if (!Number.isFinite(globalMinY)) globalMinY = 0;
+  if (!Number.isFinite(globalMaxY)) globalMaxY = NODE_HEIGHT;
+
+  const bandYStart = Math.round(globalMinY - BAND_HEADER_TOP);
+  const bandYEnd = Math.round(globalMaxY + BAND_PAD_BOTTOM);
+  const bandHeight = Math.max(NODE_HEIGHT + BAND_HEADER_TOP + BAND_PAD_BOTTOM, bandYEnd - bandYStart);
+
+  const eraSwimlanes: EraSwimlaneBand[] = rawBands.map((b) => ({
+    id: b.def.id,
+    label: b.def.label,
+    xStart: b.xStart,
+    xEnd: b.xEnd,
+    width: b.xEnd - b.xStart,
+    yStart: bandYStart,
+    yEnd: bandYEnd,
+    height: bandHeight,
+    paperCount: b.paperCount,
+  }));
 
   const nodes: PaperFlowNode[] = sortedPapers.map((paper) => {
     const pos = positions.get(paper.id) ?? { x: 0, y: 0 };
@@ -411,6 +687,7 @@ export function buildDagreLayout(
     };
   });
 
+  const neutralStroke = getNeutralEdgeColor(isDark);
   const seenEdgeIds = new Map<string, number>();
   const flowEdges: LineageFlowEdge[] = visibleEdges.map((edge) => {
     const edgeKey = getEdgeKey(edge.source, edge.target);
@@ -419,7 +696,6 @@ export function buildDagreLayout(
     const id = seen === 0 ? edgeKey : `${edgeKey}#${seen}`;
 
     const relStyle = EDGE_RELATION_STYLES[edge.relation];
-    const strokeColor = isDark ? relStyle.strokeDark : relStyle.strokeLight;
 
     return {
       id,
@@ -429,14 +705,15 @@ export function buildDagreLayout(
       animated: false,
       markerEnd: {
         type: MarkerType.ArrowClosed,
-        width: 14,
-        height: 14,
-        color: strokeColor,
+        width: 13,
+        height: 13,
+        color: neutralStroke,
       },
       style: {
-        stroke: strokeColor,
-        strokeWidth: 1.6,
+        stroke: neutralStroke,
+        strokeWidth: 1.35,
         strokeDasharray: relStyle.strokeDasharray,
+        opacity: 0.78,
       },
       data: {
         edge,
@@ -447,5 +724,5 @@ export function buildDagreLayout(
     };
   });
 
-  return { nodes, edges: flowEdges };
+  return { nodes, edges: flowEdges, eraSwimlanes };
 }

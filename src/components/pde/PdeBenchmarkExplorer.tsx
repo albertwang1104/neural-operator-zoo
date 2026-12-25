@@ -7,6 +7,7 @@ import {
   Clock,
   ExternalLink,
   Grid2x2,
+  Sliders,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -23,12 +24,18 @@ import {
 import { useCorpus } from '../../context/CorpusContext';
 import { KaTeXBlock } from '../math/KaTeXMath';
 import {
+  computeAbsError2D,
   computeFieldRange,
+  computeRelativeL22D,
+  formatRelL2Scientific,
   formatScientificValue,
+  synthesize2DBasisPartialSum,
 } from './colormaps';
 import { ScientificCanvas2D } from './ScientificCanvas2D';
 import { ScientificPlot1D, type PlotSeries1D } from './ScientificPlot1D';
 import { LocalDatasetDropzone } from './LocalDatasetDropzone';
+import { RelL2ComparisonBar } from './RelL2ComparisonBar';
+import { ParetoScatterPlot, type ParetoPoint } from './ParetoScatterPlot';
 
 const SUBSCRIPT_DIGITS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
 
@@ -533,6 +540,94 @@ function PdeView2D({
     () => sharedModeEntries[0]?.[0] ?? '',
   );
 
+  // Visual C: models supporting 2D rank-p reconstruction (have both basisDecomposition & sharedBasisModes)
+  const rankCapableModels = useMemo(() => {
+    if (!sample.basisDecomposition || !dataset.sharedBasisModes) return [];
+    return dataset.models.filter(
+      (m) =>
+        Boolean(sample.basisDecomposition?.[m.id]) &&
+        Boolean(dataset.sharedBasisModes?.[m.id]?.modes.length),
+    );
+  }, [dataset.models, dataset.sharedBasisModes, sample.basisDecomposition]);
+
+  const [rankModelId, setRankModelId] = useState<string>(() => {
+    if (dataset.models.some((m) => m.id === 'pod_deeponet')) {
+      return 'pod_deeponet';
+    }
+    return dataset.models[0]?.id ?? '';
+  });
+  const [rankP2D, setRankP2D] = useState<number>(4);
+
+  const activeRankModel = useMemo(() => {
+    if (rankCapableModels.length === 0) return null;
+    return (
+      rankCapableModels.find((m) => m.id === rankModelId) ??
+      rankCapableModels.find((m) => m.id === 'pod_deeponet') ??
+      rankCapableModels[0]
+    );
+  }, [rankCapableModels, rankModelId]);
+
+  const activeRankDecomp = activeRankModel
+    ? sample.basisDecomposition?.[activeRankModel.id]
+    : undefined;
+  const activeRankModes = activeRankModel
+    ? (dataset.sharedBasisModes?.[activeRankModel.id]?.modes ?? [])
+    : [];
+
+  const maxRank2D = useMemo(() => {
+    if (!activeRankDecomp || activeRankModes.length === 0) return 1;
+    return Math.max(
+      1,
+      Math.min(activeRankDecomp.branchCoeffs.length, activeRankModes.length),
+    );
+  }, [activeRankDecomp, activeRankModes]);
+
+  const effectiveRankP2D = Math.max(1, Math.min(maxRank2D, rankP2D));
+
+  const recon2D = useMemo(() => {
+    if (!activeRankDecomp || activeRankModes.length === 0) return null;
+    const predField = synthesize2DBasisPartialSum(
+      activeRankDecomp.branchCoeffs,
+      activeRankModes,
+      activeRankDecomp.bias,
+      effectiveRankP2D,
+    );
+    const errField = computeAbsError2D(predField, sample.groundTruth);
+    const liveRelL2 = computeRelativeL22D(predField, sample.groundTruth);
+    const reconScale = computeJointRange(sample.groundTruth, predField);
+    const errRange = computeFieldRange(errField);
+    return {
+      predField,
+      errField,
+      liveRelL2,
+      reconScale,
+      errMax: Math.max(errRange.max, 1e-6),
+    };
+  }, [activeRankDecomp, activeRankModes, effectiveRankP2D, sample.groundTruth]);
+
+  const rankAxis2D = useMemo(
+    () => Array.from({ length: maxRank2D }, (_, idx) => idx + 1),
+    [maxRank2D],
+  );
+
+  const rankConvergenceSeries2D = useMemo<PlotSeries1D[]>(() => {
+    if (!sample.basisDecomposition || rankCapableModels.length === 0) return [];
+    return rankCapableModels
+      .map((model) => {
+        const decomp = sample.basisDecomposition?.[model.id];
+        if (!decomp) return null;
+        return {
+          id: `darcy-conv-${model.id}`,
+          label: model.name,
+          values: decomp.relL2ByRank.slice(0, maxRank2D).map((v) => v * 100),
+          color: model.color,
+          strokeWidth: model.id === activeRankModel?.id ? 2.6 : 1.7,
+          opacity: model.id === activeRankModel?.id ? 1 : 0.72,
+        };
+      })
+      .filter((s): s is NonNullable<typeof s> => s !== null);
+  }, [sample.basisDecomposition, rankCapableModels, maxRank2D, activeRankModel]);
+
   const resolvedModesEntry = useMemo(() => {
     if (sharedModeEntries.length === 0) return null;
     return (
@@ -571,7 +666,10 @@ function PdeView2D({
   return (
     <div data-testid="pde-view-2d" className="space-y-4">
       {/* Model selector */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div
+        data-testid="darcy-model-selector"
+        className="flex flex-wrap items-center gap-2"
+      >
         <span className="text-[13px] font-medium text-ink-muted">
           2D 場域預測模型：
         </span>
@@ -657,6 +755,7 @@ function PdeView2D({
       {/* Synchronized 4-Panel 2D Heatmaps */}
       {activePred ? (
         <div
+          data-testid="darcy-main-grid"
           className={`grid gap-4 ${
             compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-4'
           }`}
@@ -734,6 +833,162 @@ function PdeView2D({
           <span>
             目前樣本未提供模型 <strong>{activeModel.name}</strong> 的 2D 預測場，請切換其他具預測資料之模型。
           </span>
+        </div>
+      )}
+
+      {/* Visual C: Interactive 2D Basis Truncation Reconstruction (Rank p in [1, 8]) */}
+      {!compact && activeRankModel && recon2D && (
+        <div
+          data-testid="darcy-rank-panel"
+          className="space-y-4 border-t border-hairline pt-5"
+        >
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h4 className="font-editorial text-base font-semibold text-ink">
+                2D 基底截斷重建（Rank p ∈ [1, {maxRank2D}]）
+              </h4>
+              <p className="mt-0.5 text-[13px] text-ink-secondary">
+                即時拖動秩數 p 觀察 2D 壓力場重建 ûₚ(x, y) = b₀ + Σ bₖ(u)·τₖ(x, y) 與誤差熱圖，對比正交 POD 與神經 Trunk 模態收斂速度
+              </p>
+            </div>
+
+            {/* POD-DeepONet vs Vanilla DeepONet toggle */}
+            <div className="flex flex-wrap items-center gap-2">
+              {rankCapableModels.map((model) => {
+                const isSelected = model.id === activeRankModel.id;
+                return (
+                  <button
+                    key={model.id}
+                    type="button"
+                    data-testid={`darcy-rank-model-${model.id}`}
+                    aria-pressed={isSelected}
+                    onClick={() => setRankModelId(model.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-[13px] font-medium transition-colors ${
+                      isSelected
+                        ? 'border-accent bg-accent text-white dark:text-slate-950'
+                        : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle/70'
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{
+                        backgroundColor: isSelected
+                          ? 'currentColor'
+                          : model.color,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span>{model.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Rank p slider strip + live Rank-p Relative L² badge */}
+          <div className="flex flex-col gap-3 rounded-lg bg-subtle/60 px-4 py-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-1 flex-wrap items-center gap-3">
+              <label
+                htmlFor={`darcy-rank-slider-${dataset.id}`}
+                className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink"
+              >
+                <Sliders className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                <span>截斷秩數 Rank p</span>
+              </label>
+              <input
+                id={`darcy-rank-slider-${dataset.id}`}
+                data-testid="darcy-rank-slider"
+                type="range"
+                min={1}
+                max={maxRank2D}
+                step={1}
+                value={effectiveRankP2D}
+                onChange={(e) => setRankP2D(Number(e.target.value))}
+                aria-label="2D Darcy 基底截斷秩數 Rank p"
+                className="h-2 min-w-36 flex-1 cursor-pointer accent-accent"
+              />
+              <span className="min-w-14 text-right font-mono text-[13px] font-semibold text-ink tabular-nums">
+                p = {effectiveRankP2D}/{maxRank2D}
+              </span>
+              <div className="flex items-center gap-1">
+                {[1, 2, 4, 6, maxRank2D]
+                  .filter(
+                    (v, idx, arr) => v <= maxRank2D && arr.indexOf(v) === idx,
+                  )
+                  .map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setRankP2D(preset)}
+                      className={`rounded border px-2 py-0.5 text-xs tabular-nums transition-colors ${
+                        effectiveRankP2D === preset
+                          ? 'border-accent bg-accent text-white dark:text-slate-950'
+                          : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
+                      }`}
+                    >
+                      p={preset}
+                    </button>
+                  ))}
+              </div>
+            </div>
+
+            <span
+              data-testid="darcy-rank-rel-l2"
+              className="inline-flex shrink-0 items-center rounded-md bg-accent/12 px-2.5 py-1 font-mono text-[13px] font-semibold text-accent tabular-nums"
+            >
+              Rank-{effectiveRankP2D} Rel L² ={' '}
+              {(recon2D.liveRelL2 * 100).toFixed(2)}% (
+              {formatRelL2Scientific(recon2D.liveRelL2)})
+            </span>
+          </div>
+
+          {/* 2D Reconstructed Field + 2D Error Heatmap + Log Rel L² vs Rank p Curve */}
+          <div className="grid gap-4 lg:grid-cols-12">
+            <div className="grid gap-4 sm:grid-cols-2 lg:col-span-6">
+              <ScientificCanvas2D
+                data={recon2D.predField}
+                xAxis={dataset.grid.x}
+                yAxis={dataset.grid.y}
+                colormap="viridis"
+                min={recon2D.reconScale.min}
+                max={recon2D.reconScale.max}
+                title={`${activeRankModel.name} 重建場 û${toUnicodeSubscript(effectiveRankP2D)}(x, y)`}
+                xLabel={dataset.grid.xLabel}
+                yLabel={dataset.grid.yLabel}
+                unitLabel={`Rank p=${effectiveRankP2D} · Viridis`}
+                compact
+              />
+              <ScientificCanvas2D
+                data={recon2D.errField}
+                xAxis={dataset.grid.x}
+                yAxis={dataset.grid.y}
+                colormap="inferno"
+                min={0}
+                max={recon2D.errMax}
+                title={`2D 重建誤差 |u − û${toUnicodeSubscript(effectiveRankP2D)}|`}
+                xLabel={dataset.grid.xLabel}
+                yLabel={dataset.grid.yLabel}
+                unitLabel={`Rel L² = ${(recon2D.liveRelL2 * 100).toFixed(2)}%`}
+                compact
+              />
+            </div>
+
+            <div className="lg:col-span-6">
+              <ScientificPlot1D
+                x={rankAxis2D}
+                series={rankConvergenceSeries2D}
+                xLabel="2D 截斷秩數 Rank p"
+                yLabel="Relative L² Error (%) [log]"
+                title="2D Darcy 基底截斷對數收斂曲線（POD vs. Vanilla Trunk）"
+                height={230}
+                yScale="log"
+                highlightXIndex={effectiveRankP2D - 1}
+                showExport
+                integerXTicks
+                directLabels
+              />
+            </div>
+          </div>
         </div>
       )}
 
@@ -1022,6 +1277,160 @@ export function PdeBenchmarkExplorer({
     };
   }, [activeManifestEntry, activeDataset]);
 
+  // Background-fetch remaining manifest datasets in full mode so the Cross-PDE Relative L²
+  // Summary Table and Pareto Scatter immediately display all 4 implemented benchmarks.
+  useEffect(() => {
+    if (compact || manifestEntries.length === 0) return;
+
+    const missing = manifestEntries.filter(
+      (entry) =>
+        !preloadedDatasets?.[entry.id] && !fetchedDatasets[entry.id],
+    );
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    const controller =
+      typeof AbortController !== 'undefined' ? new AbortController() : null;
+
+    Promise.all(
+      missing.map(async (entry) => {
+        const fileUrl = `${import.meta.env.BASE_URL}data/pde/${entry.file}`;
+        try {
+          const res = await fetch(
+            fileUrl,
+            controller ? { signal: controller.signal } : undefined,
+          );
+          if (!res.ok) return null;
+          const raw = await res.json();
+          const parsed = PdeDatasetSchema.safeParse(raw);
+          return parsed.success ? ([entry.id, parsed.data] as const) : null;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((results) => {
+      if (cancelled) return;
+      const updates: Record<string, PdeDataset> = {};
+      let added = 0;
+      for (const item of results) {
+        if (item) {
+          updates[item[0]] = item[1];
+          added++;
+        }
+      }
+      if (added > 0) {
+        setFetchedDatasets((prev) => {
+          let changed = false;
+          const next = { ...prev };
+          for (const [k, ds] of Object.entries(updates)) {
+            if (!next[k]) {
+              next[k] = ds;
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      controller?.abort();
+    };
+  }, [compact, manifestEntries, preloadedDatasets, fetchedDatasets]);
+
+  const allDatasetsById = useMemo<Record<string, PdeDataset>>(() => {
+    const map: Record<string, PdeDataset> = { ...fetchedDatasets };
+    if (preloadedDatasets) {
+      for (const [k, ds] of Object.entries(preloadedDatasets)) {
+        map[k] = ds;
+      }
+    }
+    return map;
+  }, [preloadedDatasets, fetchedDatasets]);
+
+  const PROBLEM_DISPLAY_SHORT: Record<string, string> = {
+    antiderivative_1d: '1D Antiderivative',
+    advection_1d: '1D Linear Advection',
+    burgers_1d: '1D Viscous Burgers',
+    darcy_2d: '2D Darcy Flow',
+  };
+
+  const PARETO_SHORT_TAG: Record<string, string> = {
+    antiderivative_1d: 'Antideriv.',
+    advection_1d: 'Advection',
+    burgers_1d: 'Burgers',
+    darcy_2d: 'Darcy',
+  };
+
+  const summaryGroups = useMemo(() => {
+    return manifestEntries.map((entry) => {
+      const ds = allDatasetsById[entry.id];
+      const displayName = PROBLEM_DISPLAY_SHORT[entry.id] ?? entry.title;
+      if (!ds) {
+        return {
+          entry,
+          displayName,
+          models: [] as Array<{
+            id: string;
+            name: string;
+            color: string;
+            meanRelL2: number;
+            params: number;
+            multiplier: number | null;
+            isBest: boolean;
+            isBaseline: boolean;
+          }>,
+        };
+      }
+      const vanilla = ds.models.find((m) => m.id === 'vanilla_deeponet');
+      const bestMean = ds.models.reduce(
+        (acc, m) => Math.min(acc, m.meanRelL2),
+        Number.POSITIVE_INFINITY,
+      );
+      const models = ds.models.map((m) => {
+        const isBaseline = m.id === 'vanilla_deeponet';
+        const multiplier =
+          vanilla && !isBaseline && m.meanRelL2 > 1e-12
+            ? vanilla.meanRelL2 / m.meanRelL2
+            : null;
+        return {
+          id: m.id,
+          name: m.name,
+          color: m.color,
+          meanRelL2: m.meanRelL2,
+          params: m.params,
+          multiplier,
+          isBest: Math.abs(m.meanRelL2 - bestMean) < 1e-12,
+          isBaseline,
+        };
+      });
+      return { entry, displayName, models };
+    });
+  }, [manifestEntries, allDatasetsById]);
+
+  const paretoPoints = useMemo<ParetoPoint[]>(() => {
+    const pts: ParetoPoint[] = [];
+    for (const entry of manifestEntries) {
+      const ds = allDatasetsById[entry.id];
+      if (!ds) continue;
+      const problemShort = PARETO_SHORT_TAG[entry.id] ?? entry.title;
+      for (const m of ds.models) {
+        pts.push({
+          id: `${entry.id}::${m.id}`,
+          problemId: entry.id,
+          problemShort,
+          modelId: m.id,
+          modelName: m.name,
+          params: m.params,
+          meanRelL2: m.meanRelL2,
+          color: m.color,
+        });
+      }
+    }
+    return pts;
+  }, [manifestEntries, allDatasetsById]);
+
   const [sampleIdxByTab, setSampleIdxByTab] = useState<Record<string, number>>(
     {},
   );
@@ -1093,7 +1502,7 @@ export function PdeBenchmarkExplorer({
     <section
       data-testid="pde-benchmark-explorer"
       aria-label="PDE 數值基準探索器"
-      className={compact ? 'space-y-4' : 'space-y-5'}
+      className={compact ? 'space-y-4' : 'space-y-6'}
     >
       {/* Header (full mode only) */}
       {!compact && (
@@ -1102,8 +1511,184 @@ export function PdeBenchmarkExplorer({
             4 大偏微分方程基準與本地 JSON 實證探索器
           </h2>
           <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-secondary">
-            依序探索 1D Antiderivative、1D Advection、1D Viscous Burgers（時空熱圖與時間切片）與 2D Darcy Flow（同步四聯熱圖與 Top-8 空間基底模態），亦可拖曳上傳本地求解器 JSON 進行即時對照。
+            依序探索 1D Antiderivative、1D Advection、1D Viscous Burgers（時空熱圖與時間切片）與 2D Darcy Flow（同步四聯熱圖、2D 基底截斷重建與 Top-8 空間基底模態），亦可拖曳上傳本地求解器 JSON 進行即時對照。
           </p>
+        </div>
+      )}
+
+      {/* Part 3: Prominent Publication-Grade Cross-PDE Relative L² Summary Booktabs Table */}
+      {!compact && summaryGroups.length > 0 && (
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="font-editorial text-lg font-semibold text-ink">
+                實作基準結果總覽：Relative L² Error 量化比較
+              </h3>
+              <span className="text-xs text-ink-muted">
+                點選任一列即時切換至對應 PDE 基準實驗分頁 · 誤差愈低愈佳
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table
+                data-testid="rel-l2-summary-table"
+                className="w-full min-w-[640px] border-collapse border-y-2 border-border-strong text-left text-[13px]"
+              >
+                <thead>
+                  <tr className="border-b border-border-strong text-xs font-semibold text-ink-muted">
+                    <th scope="col" className="py-2 pr-3 pl-2">
+                      PDE 基準問題
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      模型架構
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right">
+                      Mean Test Rel L² (%)
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right">
+                      科學記號
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right">
+                      參數量
+                    </th>
+                    <th scope="col" className="py-2 pr-2 pl-3 text-right">
+                      相對 Vanilla 降幅
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summaryGroups.map(({ entry, displayName, models }, gIdx) => {
+                    const isActiveGroup = activeTabId === entry.id;
+                    if (models.length === 0) {
+                      return (
+                        <tr
+                          key={entry.id}
+                          onClick={() => handleSelectTab(entry.id, false)}
+                          className={`cursor-pointer transition-colors hover:bg-subtle/70 ${
+                            gIdx > 0 ? 'border-t border-hairline' : ''
+                          } ${isActiveGroup ? 'bg-subtle/60' : ''}`}
+                        >
+                          <td className="py-2 pr-3 pl-2 font-medium text-ink">
+                            {displayName}
+                          </td>
+                          <td
+                            colSpan={5}
+                            className="px-3 py-2 text-xs text-ink-muted"
+                          >
+                            載入基準數據中…
+                          </td>
+                        </tr>
+                      );
+                    }
+
+                    return models.map((m, mIdx) => {
+                      const isFirstInGroup = mIdx === 0;
+                      return (
+                        <tr
+                          key={`${entry.id}-${m.id}`}
+                          data-testid={`summary-row-${entry.id}-${m.id}`}
+                          data-active-problem={isActiveGroup ? 'true' : 'false'}
+                          onClick={() => handleSelectTab(entry.id, false)}
+                          className={`cursor-pointer transition-colors hover:bg-subtle/80 ${
+                            isFirstInGroup && gIdx > 0
+                              ? 'border-t border-border-strong/60'
+                              : !isFirstInGroup
+                                ? 'border-t border-hairline/50'
+                                : ''
+                          } ${isActiveGroup ? 'bg-subtle/50' : ''}`}
+                        >
+                          <td className="py-2 pr-3 pl-2 align-middle">
+                            {isFirstInGroup ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleSelectTab(entry.id, false);
+                                }}
+                                className="inline-flex items-center gap-1.5 text-left font-medium text-ink hover:text-accent"
+                              >
+                                {isActiveGroup && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="inline-block h-1.5 w-1.5 rounded-full bg-accent"
+                                  />
+                                )}
+                                <span>{displayName}</span>
+                                <span className="rounded bg-subtle px-1 py-0.5 font-mono text-[10px] font-semibold text-ink-muted">
+                                  {DIMENSION_BADGE[entry.dimension]}
+                                </span>
+                              </button>
+                            ) : (
+                              <span className="sr-only">{displayName}</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 align-middle">
+                            <span className="inline-flex items-center gap-2">
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{ backgroundColor: m.color }}
+                                aria-hidden="true"
+                              />
+                              <span
+                                className={
+                                  m.isBest
+                                    ? 'font-semibold text-ink'
+                                    : 'text-ink-secondary'
+                                }
+                              >
+                                {m.name}
+                              </span>
+                            </span>
+                          </td>
+                          <td
+                            className={`px-3 py-2 text-right font-mono tabular-nums ${
+                              m.isBest
+                                ? 'font-bold text-ink'
+                                : 'text-ink-secondary'
+                            }`}
+                          >
+                            {(m.meanRelL2 * 100).toFixed(2)}%
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono text-xs text-ink-secondary tabular-nums">
+                            {formatRelL2Scientific(m.meanRelL2)}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono text-xs text-ink-secondary tabular-nums">
+                            {formatParamCount(m.params)}
+                          </td>
+                          <td className="py-2 pr-2 pl-3 text-right font-mono text-xs tabular-nums">
+                            {m.isBaseline ? (
+                              <span className="text-ink-muted">Baseline</span>
+                            ) : m.multiplier !== null ? (
+                              <span
+                                className={
+                                  m.isBest
+                                    ? 'rounded bg-emerald-500/12 px-1.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-400'
+                                    : 'font-medium text-ink'
+                                }
+                              >
+                                {m.multiplier.toFixed(1)}×
+                              </span>
+                            ) : (
+                              <span className="text-ink-muted">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    });
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Visual D: Accuracy (Mean Relative L² Error) vs Parameters Log-Log Pareto Scatter */}
+          {paretoPoints.length > 0 && (
+            <ParetoScatterPlot
+              points={paretoPoints}
+              activeProblemId={activeLocalPreview ? undefined : activeTabId}
+              onSelectProblem={(pid) => handleSelectTab(pid, false)}
+            />
+          )}
         </div>
       )}
 
@@ -1303,7 +1888,8 @@ export function PdeBenchmarkExplorer({
                     />
                     <span className="font-medium">{m.name}</span>
                     <span className="text-ink-secondary tabular-nums">
-                      Mean L² {(m.meanRelL2 * 100).toFixed(2)}% ·{' '}
+                      Mean L² {(m.meanRelL2 * 100).toFixed(2)}% (
+                      {formatRelL2Scientific(m.meanRelL2)}) ·{' '}
                       {formatParamCount(m.params)}
                     </span>
                     {m.paperId && (
@@ -1344,6 +1930,22 @@ export function PdeBenchmarkExplorer({
               )}
             </div>
           </div>
+
+          {/* Part 3: Per-Tab & Local-JSON Relative L² Error Horizontal Bar Comparison */}
+          <RelL2ComparisonBar
+            dataset={activeDataset}
+            sampleIdx={activeSampleIdx}
+            selectedModelId={
+              activeDataset.dimension === '1d' ? undefined : activeModelId
+            }
+            onSelectModel={
+              activeDataset.dimension === '1d'
+                ? undefined
+                : (mid) =>
+                    setModelIdByTab((prev) => ({ ...prev, [activeTabId]: mid }))
+            }
+            compact={compact}
+          />
 
           {/* Tailored Dimension View */}
           {activeDataset.dimension === '1d' && (
