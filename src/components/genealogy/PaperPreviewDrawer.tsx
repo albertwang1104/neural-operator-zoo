@@ -138,18 +138,20 @@ export function PaperPreviewDrawer({
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-hairline px-5 py-4 sm:px-6">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-[13px]">
               <span
-                className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
-                style={{
-                  backgroundColor: `${accentColor}1a`,
-                  color: accentColor,
-                }}
+                className="inline-flex items-center gap-1.5 font-medium"
+                style={{ color: accentColor }}
               >
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: accentColor }}
+                  aria-hidden="true"
+                />
                 {track?.titleZh ?? paper.track}
               </span>
-              <span className="font-mono text-xs text-ink-muted">
-                {paper.year} · {paper.venue}
+              <span className="text-ink-muted tabular-nums">
+                · {paper.year} · {paper.venue}
               </span>
             </div>
 
@@ -162,22 +164,22 @@ export function PaperPreviewDrawer({
             <p className="mt-1 text-sm leading-snug text-ink-secondary">
               {paper.title}
             </p>
-            <p className="mt-1.5 text-xs text-ink-muted">
+            <p className="mt-1.5 text-[13px] text-ink-muted">
               {paper.authors.join(', ')}
             </p>
 
             {/* Verified external quick links */}
             {(paper.links.arxiv || paper.links.doi || paper.links.code) && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[13px]">
                 {paper.links.arxiv && (
                   <a
                     href={paper.links.arxiv}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle/70 px-2 py-0.5 text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                    className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle/70 px-2.5 py-0.5 text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
                   >
                     arXiv
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 )}
                 {paper.links.doi && (
@@ -185,10 +187,10 @@ export function PaperPreviewDrawer({
                     href={paper.links.doi}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle/70 px-2 py-0.5 text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                    className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle/70 px-2.5 py-0.5 text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
                   >
                     DOI
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 )}
                 {paper.links.code && (
@@ -196,9 +198,9 @@ export function PaperPreviewDrawer({
                     href={paper.links.code}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle/70 px-2 py-0.5 text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                    className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle/70 px-2.5 py-0.5 text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
                   >
-                    <Code2 className="h-3 w-3" aria-hidden="true" />
+                    <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Code
                   </a>
                 )}
@@ -224,7 +226,7 @@ export function PaperPreviewDrawer({
         >
           {/* Summary */}
           <section>
-            <h3 className="font-mono text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
+            <h3 className="text-[13px] font-semibold text-ink-muted">
               核心摘要
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-ink">
@@ -233,21 +235,21 @@ export function PaperPreviewDrawer({
           </section>
 
           {/* Key Equation */}
-          <section>
-            <h3 className="font-mono text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
+          <section className="border-t border-hairline pt-4">
+            <h3 className="text-[13px] font-semibold text-ink-muted">
               核心數學算子形式
             </h3>
-            <div className="mt-2 rounded-lg border border-hairline bg-subtle/60 px-3 py-2">
+            <div className="mt-2 rounded-lg bg-subtle/70 px-3 py-2">
               <KaTeXBlock math={paper.mathFormulation.equation} />
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
+            <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
               <MathText text={paper.mathFormulation.explanation} />
             </p>
           </section>
 
           {/* Architecture Modification Pills */}
-          <section>
-            <h3 className="font-mono text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
+          <section className="border-t border-hairline pt-4">
+            <h3 className="text-[13px] font-semibold text-ink-muted">
               架構改動模組
             </h3>
             <div className="mt-2 space-y-2">
@@ -262,7 +264,7 @@ export function PaperPreviewDrawer({
                       return (
                         <div
                           key={blockId}
-                          className="rounded-lg border border-hairline bg-subtle/50 px-2.5 py-1.5 text-xs"
+                          className="rounded-lg bg-subtle/60 px-3 py-2 text-[13px]"
                         >
                           <div className="flex items-center gap-1.5">
                             <span className="font-medium text-ink">
@@ -270,7 +272,7 @@ export function PaperPreviewDrawer({
                             </span>
                             {changeStyle && (
                               <span
-                                className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${changeStyle.className}`}
+                                className={`rounded border px-1.5 py-0.5 text-[12px] font-medium ${changeStyle.className}`}
                               >
                                 {changeStyle.label}
                               </span>
@@ -278,10 +280,10 @@ export function PaperPreviewDrawer({
                           </div>
                           {ann && (
                             <>
-                              <p className="mt-0.5 text-[11px] font-medium text-ink-secondary">
+                              <p className="mt-1 text-[13px] font-medium text-ink-secondary">
                                 <MathText text={ann.title} />
                               </p>
-                              <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-ink-muted">
+                              <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-muted">
                                 <MathText text={ann.delta} />
                               </p>
                             </>
@@ -291,17 +293,17 @@ export function PaperPreviewDrawer({
                     })}
                   </div>
                 ) : (
-                  <span className="inline-flex items-center rounded-md border border-hairline bg-subtle px-2.5 py-1 text-xs text-ink-secondary">
+                  <span className="inline-flex items-center rounded-md bg-subtle px-2.5 py-1 text-[13px] text-ink-secondary">
                     基準範式 / 理論奠基（Vanilla DeepONet 主幹）
                   </span>
                 )
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center rounded-md border border-hairline bg-subtle px-2.5 py-1 text-xs font-medium text-ink">
+                  <span className="inline-flex items-center rounded-md bg-subtle px-2.5 py-1 text-[13px] font-medium text-ink">
                     {FAMILY_LABELS[architectureDiff.baseDiagram]}
                   </span>
                   {architectureDiff.deeponetContrast && (
-                    <span className="text-xs text-ink-secondary">
+                    <span className="text-[13px] text-ink-secondary">
                       <MathText
                         text={architectureDiff.deeponetContrast.paradigm}
                       />
@@ -313,15 +315,15 @@ export function PaperPreviewDrawer({
           </section>
 
           {/* Upstream & Downstream Lineage Chips */}
-          <section className="space-y-3">
-            <h3 className="flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
+          <section className="space-y-3 border-t border-hairline pt-4">
+            <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-muted">
               <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
               系譜關聯（點擊切換預覽）
             </h3>
 
             {/* Upstream */}
             <div>
-              <p className="text-xs font-medium text-ink-secondary">
+              <p className="text-[13px] font-medium text-ink-secondary tabular-nums">
                 上游奠基（{incoming.length}）
               </p>
               {incoming.length > 0 ? (
@@ -336,23 +338,23 @@ export function PaperPreviewDrawer({
                         type="button"
                         onClick={() => onSelectPaper(sourcePaper.id)}
                         title={edge.label}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-subtle/60 px-2.5 py-1 text-left text-xs text-ink transition-colors hover:border-accent hover:bg-subtle"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-subtle/60 px-2.5 py-1 text-left text-[13px] text-ink transition-colors hover:border-accent hover:bg-subtle"
                       >
                         <span className="font-medium">
                           {sourcePaper.shortName}
                         </span>
-                        <span className="font-mono text-[10px] text-ink-muted">
+                        <span className="text-ink-muted tabular-nums">
                           {sourcePaper.year}
                         </span>
-                        <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-ink-secondary">
-                          {relMeta.labelZh}
+                        <span className="text-ink-secondary">
+                          · {relMeta.labelZh}
                         </span>
                       </button>
                     );
                   })}
                 </div>
               ) : (
-                <p className="mt-1 text-xs text-ink-muted">
+                <p className="mt-1 text-[13px] text-ink-muted">
                   無上游文獻（為本圖譜之奠基起點之一）
                 </p>
               )}
@@ -360,7 +362,7 @@ export function PaperPreviewDrawer({
 
             {/* Downstream */}
             <div>
-              <p className="text-xs font-medium text-ink-secondary">
+              <p className="text-[13px] font-medium text-ink-secondary tabular-nums">
                 下游延伸（{outgoing.length}）
               </p>
               {outgoing.length > 0 ? (
@@ -375,23 +377,23 @@ export function PaperPreviewDrawer({
                         type="button"
                         onClick={() => onSelectPaper(targetPaper.id)}
                         title={edge.label}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-subtle/60 px-2.5 py-1 text-left text-xs text-ink transition-colors hover:border-accent hover:bg-subtle"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-subtle/60 px-2.5 py-1 text-left text-[13px] text-ink transition-colors hover:border-accent hover:bg-subtle"
                       >
                         <span className="font-medium">
                           {targetPaper.shortName}
                         </span>
-                        <span className="font-mono text-[10px] text-ink-muted">
+                        <span className="text-ink-muted tabular-nums">
                           {targetPaper.year}
                         </span>
-                        <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-ink-secondary">
-                          {relMeta.labelZh}
+                        <span className="text-ink-secondary">
+                          · {relMeta.labelZh}
                         </span>
                       </button>
                     );
                   })}
                 </div>
               ) : (
-                <p className="mt-1 text-xs text-ink-muted">
+                <p className="mt-1 text-[13px] text-ink-muted">
                   目前為該分支之最新前沿文獻
                 </p>
               )}

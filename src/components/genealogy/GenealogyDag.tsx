@@ -221,7 +221,7 @@ function GenealogyDagCanvas({
   if (papers.length === 0) {
     return (
       <div className="space-y-3" data-testid="genealogy-dag-empty">
-        <div className="editorial-card flex flex-col items-center justify-center rounded-xl px-6 py-20 text-center">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-hairline bg-subtle/40 px-6 py-20 text-center">
           <p className="font-editorial text-lg font-medium text-ink">
             沒有符合目前篩選條件的文獻
           </p>
@@ -232,7 +232,7 @@ function GenealogyDagCanvas({
             <button
               type="button"
               onClick={onResetFilters}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-subtle"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-subtle"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               重設篩選
@@ -245,39 +245,18 @@ function GenealogyDagCanvas({
   }
 
   return (
-    <div className="space-y-3" data-testid="genealogy-dag">
+    <div className="space-y-2.5" data-testid="genealogy-dag">
       <div
-        className="editorial-card relative h-[560px] w-full overflow-hidden rounded-xl sm:h-[640px]"
+        className="relative h-[520px] w-full overflow-hidden rounded-xl border border-hairline sm:h-[580px]"
         style={{ backgroundColor: 'var(--bg-canvas)' }}
       >
-        {/* Top-left floating status / lineage focus indicator */}
-        <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2">
-          <div className="pointer-events-auto rounded-lg border border-hairline bg-surface/92 px-3 py-1.5 text-xs shadow-xs backdrop-blur-xs">
-            {focusPaper && activeChain ? (
-              <span className="text-ink">
-                <strong className="font-editorial font-semibold">
-                  {focusPaper.shortName}
-                </strong>
-                <span className="ml-2 font-mono text-[11px] text-ink-secondary">
-                  上游 {activeChain.ancestors.size} 篇 · 下游{' '}
-                  {activeChain.descendants.size} 篇
-                </span>
-              </span>
-            ) : (
-              <span className="text-ink-secondary">
-                懸停節點可高亮完整上下游系譜 · 點擊節點開啟側欄預覽（左→右依時間演化）
-              </span>
-            )}
-          </div>
-        </div>
-
         {/* Top-right fit view button */}
         <div className="absolute top-3 right-3 z-20">
           <button
             type="button"
             onClick={handleFitView}
             aria-label="重置視角至全圖"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface/92 px-2.5 py-1.5 text-xs font-medium text-ink-secondary shadow-xs backdrop-blur-xs transition-colors hover:border-border-strong hover:text-ink"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface/92 px-2.5 py-1.5 text-[13px] font-medium text-ink-secondary backdrop-blur-xs transition-colors hover:border-border-strong hover:text-ink"
           >
             <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">全圖適配</span>
@@ -326,6 +305,28 @@ function GenealogyDagCanvas({
         </ReactFlow>
       </div>
 
+      {/* Quiet caption line below canvas frame (zero overlap with Fit View on 390px mobile) */}
+      <div
+        data-testid="dag-hint-caption"
+        className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-secondary"
+      >
+        {focusPaper && activeChain ? (
+          <p className="text-ink tabular-nums">
+            <strong className="font-editorial font-semibold">
+              {focusPaper.shortName}
+            </strong>
+            <span className="ml-2 text-ink-secondary">
+              上游 {activeChain.ancestors.size} 篇 · 下游{' '}
+              {activeChain.descendants.size} 篇
+            </span>
+          </p>
+        ) : (
+          <p>
+            懸停節點可高亮完整上下游系譜 · 點擊節點開啟側欄預覽（左→右依時間演化）
+          </p>
+        )}
+      </div>
+
       {/* Color-coded edge relation legend */}
       <EdgeRelationLegend isDark={isDark} relationCounts={relationCounts} />
     </div>
@@ -342,12 +343,10 @@ function EdgeRelationLegend({
   return (
     <div
       data-testid="edge-relation-legend"
-      className="editorial-card rounded-xl px-4 py-3"
+      className="border-t border-hairline pt-2.5"
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-        <span className="font-mono text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
-          系譜關聯圖例
-        </span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
+        <span className="font-medium text-ink-muted">系譜關聯圖例</span>
         {EDGE_RELATION_ORDER.map((rel) => {
           const meta = EDGE_RELATION_STYLES[rel];
           const color = isDark ? meta.strokeDark : meta.strokeLight;
@@ -377,9 +376,7 @@ function EdgeRelationLegend({
                 <polygon points="15,2 21,5 15,8" fill={color} />
               </svg>
               <span>{meta.labelZh}</span>
-              <span className="font-mono text-[10px] text-ink-muted">
-                ({count})
-              </span>
+              <span className="text-ink-muted tabular-nums">({count})</span>
             </div>
           );
         })}

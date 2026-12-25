@@ -17,7 +17,7 @@ function buildPaperRow(paper: Paper, tracks: Map<string, Track>): string[] {
   const trackLabel = tracks.get(paper.track)?.titleZh ?? paper.track;
   const attrs = paper.matrixAttributes;
   const pdeSuffix =
-    attrs.primaryPdes.length > 0 ? ` — ${attrs.primaryPdes.join('; ')}` : '';
+    attrs.primaryPdes.length > 0 ? ` · ${attrs.primaryPdes.join('; ')}` : '';
 
   return [
     `${paper.shortName} (${paper.year})`,

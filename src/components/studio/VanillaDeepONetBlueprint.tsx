@@ -88,7 +88,7 @@ export const DEEPONET_BASELINE_BLOCKS: Record<
     id: 'loss',
     shortLabel: 'Loss / Objective',
     zhLabel: '損失函數 / 物理約束',
-    subLabel: 'L_data(G_θ(u)(y), G(u)(y))',
+    subLabel: 'ℒ(Gθ(u)(y), G(u)(y))',
     baselineRole:
       '基準保留（未改動）：純資料驅動的均方誤差（MSE）監督損失，於成對觀測三元組 $(u^{(i)}, y_j, G(u^{(i)})(y_j))$ 上最小化預測殘差。',
     baselineEquation:
@@ -190,19 +190,19 @@ export function VanillaDeepONetBlueprint({
   return (
     <div className="space-y-3">
       {/* Legend & Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-ink-secondary uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />
             DeepONet 6-Block Blueprint
           </span>
           {architectureDiff.isBaselineOrTheory ? (
-            <span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
-              基準架構 / 理論框架
+            <span className="text-[13px] font-medium text-ink-muted">
+              · 基準架構 / 理論框架
             </span>
           ) : (
             <span
-              className="rounded-full px-2 py-0.5 font-mono text-[11px] font-medium"
+              className="rounded-full px-2 py-0.5 text-[13px] font-medium tabular-nums"
               style={{
                 backgroundColor: `${trackColor}1a`,
                 color: trackColor,
@@ -215,7 +215,7 @@ export function VanillaDeepONetBlueprint({
         </div>
 
         <div
-          className="flex flex-wrap items-center gap-2.5 text-[11px] text-ink-muted"
+          className="flex flex-wrap items-center gap-2.5 text-[13px] text-ink-muted"
           aria-label="變更類型圖例"
         >
           <span className="inline-flex items-center gap-1">
@@ -526,7 +526,7 @@ export function VanillaDeepONetBlueprint({
                 role="button"
                 tabIndex={0}
                 aria-pressed={isSelected}
-                aria-label={`${info.zhLabel} (${info.shortLabel}) — ${
+                aria-label={`${info.zhLabel} (${info.shortLabel})：${
                   badge ? `${badge.zh} (${badge.en})` : '基準保留'
                 }`}
                 data-testid={`deeponet-block-${blockId}`}
@@ -666,9 +666,9 @@ export function VanillaDeepONetBlueprint({
               type="button"
               onClick={() => onSelectBlock(blockId)}
               aria-pressed={isSelected}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[13px] transition-colors ${
                 isSelected
-                  ? 'border-accent bg-accent text-white dark:text-slate-950 font-medium'
+                  ? 'border-accent bg-accent font-medium text-white dark:text-slate-950'
                   : 'border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
               }`}
             >
@@ -685,7 +685,7 @@ export function VanillaDeepONetBlueprint({
               )}
               <span>{info.zhLabel}</span>
               {modified && changeType && (
-                <span className="font-mono text-[10px] opacity-85">
+                <span className="text-xs opacity-85">
                   {CHANGE_BADGE_STYLE[changeType].en}
                 </span>
               )}
@@ -697,18 +697,18 @@ export function VanillaDeepONetBlueprint({
       {/* Selected Block Annotation Inspector */}
       <div
         data-testid="deeponet-block-inspector"
-        className={`rounded-xl border border-hairline bg-surface ${
+        className={`rounded-lg bg-subtle/60 ${
           compact ? 'p-3.5' : 'p-4 sm:p-5'
         }`}
         style={
           activeChangeType
-            ? { borderLeftWidth: '4px', borderLeftColor: trackColor }
+            ? { borderLeftWidth: '3px', borderLeftColor: trackColor }
             : undefined
         }
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            <span className="text-[13px] font-medium text-ink-muted">
               {activeBaseline.shortLabel}
             </span>
             <span className="text-sm font-semibold text-ink">
@@ -718,15 +718,15 @@ export function VanillaDeepONetBlueprint({
 
           {activeChangeType ? (
             <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${CHANGE_BADGE_STYLE[activeChangeType].pillClass}`}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[13px] font-medium ${CHANGE_BADGE_STYLE[activeChangeType].pillClass}`}
             >
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               {CHANGE_BADGE_STYLE[activeChangeType].zh} ·{' '}
               {CHANGE_BADGE_STYLE[activeChangeType].en}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-subtle px-2.5 py-0.5 font-mono text-[11px] text-ink-secondary">
-              <Info className="h-3 w-3" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-[13px] text-ink-secondary">
+              <Info className="h-3.5 w-3.5" aria-hidden="true" />
               基準保留 · Unchanged
             </span>
           )}
@@ -734,7 +734,7 @@ export function VanillaDeepONetBlueprint({
 
         {activeAnnotation ? (
           <div className="mt-2.5 space-y-1.5">
-            <h4 className="text-sm font-semibold text-ink">
+            <h4 className="text-base font-semibold text-ink">
               <MathText text={activeAnnotation.title} />
             </h4>
             <p className="text-sm leading-relaxed text-ink-secondary">
@@ -746,7 +746,7 @@ export function VanillaDeepONetBlueprint({
             <p className="text-sm leading-relaxed text-ink-secondary">
               <MathText text={activeBaseline.baselineRole} />
             </p>
-            <div className="rounded-lg border border-hairline bg-subtle/60 px-3 py-1.5">
+            <div className="rounded-lg bg-surface px-3 py-1.5">
               <KaTeXBlock math={activeBaseline.baselineEquation} />
             </div>
           </div>

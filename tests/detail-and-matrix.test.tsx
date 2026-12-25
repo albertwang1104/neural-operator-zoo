@@ -565,4 +565,64 @@ describe('MatrixPage & exportUtils', () => {
     });
     expect(screen.queryByText(/已複製 Markdown/)).not.toBeInTheDocument();
   });
+
+  it('keeps the paper name column sticky at left-0 with opaque bg-surface and renders mobile right-edge scroll fade', () => {
+    renderMatrix();
+
+    const table = screen.getByRole('table');
+    const methodHeader = within(table).getByRole('columnheader', {
+      name: /方法與年份/,
+    });
+    expect(methodHeader.className).toContain('sticky');
+    expect(methodHeader.className).toContain('left-0');
+    expect(methodHeader.className).toContain('bg-surface');
+
+    const firstBodyRow = within(table).getAllByRole('row')[1];
+    const firstCell = within(firstBodyRow).getAllByRole('cell')[0];
+    expect(firstCell.className).toContain('sticky');
+    expect(firstCell.className).toContain('left-0');
+    expect(firstCell.className).toContain('z-10');
+    expect(firstCell.className).toContain('bg-surface');
+
+    expect(screen.getByTestId('matrix-scroll-fade')).toBeInTheDocument();
+  });
+});
+
+describe('Wave 2 UI copy hygiene & structural regression checks', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('omits decorative 01-05 section prefixes and visible ASCII u_t/u_xx subscripts on PaperDetailPage', () => {
+    const { container } = renderPaperDetail('/paper/wang2021pideeponet');
+
+    // No decorative chapter numbers 01..05 next to section headings
+    const sectionIds = [
+      'section-background',
+      'section-math',
+      'section-theory',
+      'section-benchmarks',
+      'section-limitations',
+    ];
+    for (const [idx, secId] of sectionIds.entries()) {
+      const section = container.querySelector(`#${secId}`);
+      expect(section).not.toBeNull();
+      const heading = section!.querySelector('h2');
+      expect(heading).not.toBeNull();
+      const prefix = `0${idx + 1}`;
+      expect(heading!.textContent).not.toContain(prefix);
+      expect(heading!.previousElementSibling?.textContent?.trim()).not.toBe(
+        prefix,
+      );
+    }
+
+    // Zero raw ASCII u_t / u_xx / RdBu_r leaked in visible text or titles
+    const visibleText = container.textContent ?? '';
+    expect(visibleText).not.toMatch(/\bu_t\b|\bu_xx\b|\bRdBu_r\b/);
+    const linksWithTitle = Array.from(container.querySelectorAll('a[title]'));
+    for (const link of linksWithTitle) {
+      const title = link.getAttribute('title') ?? '';
+      expect(title).not.toMatch(/\bu_t\b|\bu_xx\b|\bRdBu_r\b/);
+    }
+  });
 });

@@ -6,7 +6,6 @@ import {
   ChevronUp,
   Clock,
   ExternalLink,
-  FlaskConical,
   Grid2x2,
   Sparkles,
   X,
@@ -30,6 +29,20 @@ import {
 import { ScientificCanvas2D } from './ScientificCanvas2D';
 import { ScientificPlot1D, type PlotSeries1D } from './ScientificPlot1D';
 import { LocalDatasetDropzone } from './LocalDatasetDropzone';
+
+const SUBSCRIPT_DIGITS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+
+function toUnicodeSubscript(n: number): string {
+  return String(n)
+    .split('')
+    .map((ch) => {
+      const idx = Number(ch);
+      return Number.isInteger(idx) && idx >= 0 && idx <= 9
+        ? SUBSCRIPT_DIGITS[idx]
+        : ch;
+    })
+    .join('');
+}
 
 export interface PdeBenchmarkExplorerProps {
   initialProblemId?: string;
@@ -163,7 +176,7 @@ function PdeView1D({ dataset, sampleIdx, compact }: View1DProps) {
     <div data-testid="pde-view-1d" className="space-y-4">
       {/* Model visibility chips */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[11px] text-ink-muted uppercase">
+        <span className="text-[13px] font-medium text-ink-muted">
           顯示模型曲線：
         </span>
         {dataset.models.map((model) => {
@@ -180,9 +193,9 @@ function PdeView1D({ dataset, sampleIdx, compact }: View1DProps) {
                   ? { backgroundColor: 'var(--accent-tint)' }
                   : undefined
               }
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[13px] font-medium transition-colors ${
                 isShown
-                  ? 'border-accent text-ink font-semibold'
+                  ? 'border-accent font-semibold text-ink'
                   : 'border-hairline bg-subtle/60 text-ink-muted line-through'
               }`}
             >
@@ -193,7 +206,7 @@ function PdeView1D({ dataset, sampleIdx, compact }: View1DProps) {
               />
               <span>{model.name}</span>
               {pred && (
-                <span className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink tabular-nums">
+                <span className="rounded bg-surface px-1.5 py-0.5 text-xs font-semibold text-ink tabular-nums">
                   {(pred.relL2 * 100).toFixed(2)}%
                 </span>
               )}
@@ -316,7 +329,7 @@ function PdeView1DSpacetime({
     <div data-testid="pde-view-1d-spacetime" className="space-y-4">
       {/* Model selector */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[11px] text-ink-muted uppercase">
+        <span className="text-[13px] font-medium text-ink-muted">
           2D 時空場檢視模型：
         </span>
         {dataset.models.map((model) => {
@@ -330,7 +343,7 @@ function PdeView1DSpacetime({
               aria-pressed={isActive}
               title={!pred ? '此樣本未包含該模型預測' : undefined}
               onClick={() => onSelectModel(model.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 isActive
                   ? 'border-accent bg-accent font-semibold text-on-accent shadow-xs'
                   : 'border-hairline bg-surface font-medium text-ink hover:border-border-strong hover:bg-subtle/70'
@@ -346,7 +359,7 @@ function PdeView1DSpacetime({
               <span>{model.name}</span>
               {pred ? (
                 <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                  className={`rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
                     isActive
                       ? 'bg-black/20 text-white dark:bg-white/30 dark:text-slate-950'
                       : 'bg-subtle text-ink-secondary'
@@ -355,7 +368,7 @@ function PdeView1DSpacetime({
                   {(pred.relL2 * 100).toFixed(2)}%
                 </span>
               ) : (
-                <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                <span className="rounded bg-subtle px-1.5 py-0.5 text-xs text-ink-muted">
                   無此樣本預測
                 </span>
               )}
@@ -423,7 +436,7 @@ function PdeView1DSpacetime({
         <div
           role="status"
           data-testid="missing-prediction-notice"
-          className="editorial-card flex items-center gap-2 rounded-xl border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200"
+          className="flex items-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-4 text-[13px] text-amber-800 dark:text-amber-200"
         >
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
@@ -433,18 +446,18 @@ function PdeView1DSpacetime({
       )}
 
       {/* Interactive Time-Slice Scrubber t* */}
-      <div className="editorial-card space-y-3 rounded-xl p-4">
+      <div className="space-y-3 border-t border-hairline pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label
             htmlFor={`time-slice-${dataset.id}`}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-ink"
+            className="inline-flex items-center gap-2 text-[13px] font-semibold text-ink"
           >
             <Clock className="h-4 w-4 text-accent" aria-hidden="true" />
             <span>時間切片檢視器 Time-Slice Scrubber t*</span>
           </label>
           <span
             data-testid="time-slice-value"
-            className="rounded-md border border-accent/35 bg-accent/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-accent tabular-nums"
+            className="rounded-md bg-accent/10 px-2.5 py-0.5 text-[13px] font-semibold text-accent tabular-nums"
           >
             t* = {formatScientificValue(currentT, 3)}（步驟 {safeTimeIdx + 1}/
             {nt}）
@@ -452,7 +465,7 @@ function PdeView1DSpacetime({
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+          <span className="text-xs text-ink-muted tabular-nums">
             t={formatScientificValue(dataset.grid.t[0] ?? 0, 2)}
           </span>
           <input
@@ -467,7 +480,7 @@ function PdeView1DSpacetime({
             aria-label="時間切片 t*"
             className="h-2 flex-1 cursor-pointer accent-accent"
           />
-          <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+          <span className="text-xs text-ink-muted tabular-nums">
             t={formatScientificValue(dataset.grid.t[nt - 1] ?? 1, 2)}
           </span>
         </div>
@@ -477,10 +490,10 @@ function PdeView1DSpacetime({
           series={sliceSeries}
           xLabel={dataset.grid.xLabel}
           yLabel={`u(x, t*=${formatScientificValue(currentT, 3)})`}
-          title={`時間切片對比 u(x, t*) — 全模型同步比較`}
+          title={`時間切片對比 u(x, t*)：全模型同步比較`}
           height={compact ? 185 : 220}
           showExport={!compact}
-          className="border-0 p-0 shadow-none"
+          className="p-0"
         />
       </div>
     </div>
@@ -559,7 +572,7 @@ function PdeView2D({
     <div data-testid="pde-view-2d" className="space-y-4">
       {/* Model selector */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[11px] text-ink-muted uppercase">
+        <span className="text-[13px] font-medium text-ink-muted">
           2D 場域預測模型：
         </span>
         {dataset.models.map((model) => {
@@ -573,7 +586,7 @@ function PdeView2D({
               aria-pressed={isActive}
               title={!pred ? '此樣本未包含該模型預測' : undefined}
               onClick={() => onSelectModel(model.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 isActive
                   ? 'border-accent bg-accent font-semibold text-on-accent shadow-xs'
                   : 'border-hairline bg-surface font-medium text-ink hover:border-border-strong hover:bg-subtle/70'
@@ -589,7 +602,7 @@ function PdeView2D({
               <span>{model.name}</span>
               {pred ? (
                 <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                  className={`rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
                     isActive
                       ? 'bg-black/20 text-white dark:bg-white/30 dark:text-slate-950'
                       : 'bg-subtle text-ink-secondary'
@@ -598,7 +611,7 @@ function PdeView2D({
                   {(pred.relL2 * 100).toFixed(2)}%
                 </span>
               ) : (
-                <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                <span className="rounded bg-subtle px-1.5 py-0.5 text-xs text-ink-muted">
                   無此樣本預測
                 </span>
               )}
@@ -610,14 +623,14 @@ function PdeView2D({
       {/* Synchronized Crosshair Summary Readout Bar */}
       <div
         data-testid="darcy-sync-readout"
-        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-subtle/60 px-3.5 py-2 font-mono text-xs tabular-nums"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-subtle/60 px-3.5 py-2 text-[13px] tabular-nums"
       >
         {syncReadout ? (
           <>
             <span className="font-semibold text-accent">
               同步準星 ({syncReadout.x}, {syncReadout.y})
             </span>
-            <div className="flex flex-wrap items-center gap-4 text-[11px] text-ink">
+            <div className="flex flex-wrap items-center gap-4 text-[13px] text-ink">
               <span>
                 <span className="text-ink-muted">Input a:</span> {syncReadout.a}
               </span>
@@ -635,7 +648,7 @@ function PdeView2D({
             </div>
           </>
         ) : (
-          <span className="text-[11px] text-ink-muted">
+          <span className="text-[13px] text-ink-muted">
             滑鼠移入任一 2D 熱圖即可於四幅圖同步顯示準星與精確數值讀數（GT 與 Prediction 共用同一 Viridis 色階）。
           </span>
         )}
@@ -715,7 +728,7 @@ function PdeView2D({
         <div
           role="status"
           data-testid="missing-prediction-notice"
-          className="editorial-card flex items-center gap-2 rounded-xl border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200"
+          className="flex items-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-4 text-[13px] text-amber-800 dark:text-amber-200"
         >
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
@@ -726,16 +739,16 @@ function PdeView2D({
 
       {/* Expandable Top-8 2D Spatial Basis Modes Gallery */}
       {resolvedModesEntry && (
-        <div className="editorial-card rounded-xl p-4">
+        <div className="border-t border-hairline pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Grid2x2 className="h-4 w-4 text-accent" aria-hidden="true" />
               <div>
-                <h4 className="font-editorial text-sm font-semibold text-ink">
+                <h4 className="font-editorial text-base font-semibold text-ink">
                   Top-8 2D 空間基底模態圖庫（Trunk / POD Spatial Modes）
                 </h4>
-                <p className="text-[11px] text-ink-muted">
-                  採用零值對稱 RdBu_r 發散色階（[-max|φ|, +max|φ|]），對比精確 SVD POD 模態與神經 Trunk 學得模態
+                <p className="text-[13px] text-ink-muted">
+                  採用零值對稱紅藍發散色階（[−max|φ|, +max|φ|]），對比精確 SVD POD 模態與神經 Trunk 學得模態
                 </p>
               </div>
             </div>
@@ -745,7 +758,7 @@ function PdeView2D({
               data-testid="toggle-modes-gallery"
               aria-expanded={showModesGallery}
               onClick={() => setShowModesGallery((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-accent hover:text-accent"
             >
               <span>
                 {showModesGallery
@@ -775,7 +788,7 @@ function PdeView2D({
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => setActiveModesKey(key)}
-                        className={`rounded-lg border px-3 py-1 text-xs font-medium transition-colors ${
+                        className={`rounded-lg border px-3 py-1 text-[13px] font-medium transition-colors ${
                           isSelected
                             ? 'border-accent bg-accent text-white dark:text-slate-950'
                             : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle/60'
@@ -800,7 +813,7 @@ function PdeView2D({
                       colormap="rdbu_r"
                       min={-maxAbs}
                       max={maxAbs}
-                      title={`Mode φ_${idx + 1}(x, y)`}
+                      title={`Mode φ${toUnicodeSubscript(idx + 1)}(x, y)`}
                       xLabel="x"
                       yLabel="y"
                       unitLabel={`±${formatScientificValue(maxAbs, 2)}`}
@@ -1084,20 +1097,11 @@ export function PdeBenchmarkExplorer({
     >
       {/* Header (full mode only) */}
       {!compact && (
-        <div className="editorial-card rounded-xl p-5 sm:p-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent">
-              <FlaskConical className="h-3 w-3" aria-hidden="true" />
-              Studio B · Part II
-            </span>
-            <span className="font-mono text-[11px] text-ink-muted">
-              Real PyTorch &amp; SciPy Benchmarks · Zero-Backend Exploration
-            </span>
-          </div>
-          <h2 className="font-editorial mt-1.5 text-xl font-semibold text-ink sm:text-2xl">
+        <div className="border-t border-hairline pt-6">
+          <h2 className="font-editorial text-xl font-semibold text-ink sm:text-2xl">
             4 大偏微分方程基準與本地 JSON 實證探索器
           </h2>
-          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-ink-secondary sm:text-sm">
+          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-secondary">
             依序探索 1D Antiderivative、1D Advection、1D Viscous Burgers（時空熱圖與時間切片）與 2D Darcy Flow（同步四聯熱圖與 Top-8 空間基底模態），亦可拖曳上傳本地求解器 JSON 進行即時對照。
           </p>
         </div>
@@ -1105,7 +1109,7 @@ export function PdeBenchmarkExplorer({
 
       {/* Manifest loading / error state */}
       {manifestLoading && !manifest && (
-        <div className="editorial-card rounded-xl p-6 text-center text-xs text-ink-secondary">
+        <div className="rounded-lg bg-subtle/60 p-6 text-center text-sm text-ink-secondary">
           正在載入 PDE 基準清單…
         </div>
       )}
@@ -1113,7 +1117,7 @@ export function PdeBenchmarkExplorer({
       {manifestError && !manifest && (
         <div
           role="status"
-          className="rounded-xl border border-hairline bg-subtle/60 p-4 text-xs text-ink-secondary"
+          className="rounded-lg bg-subtle/60 p-4 text-[13px] text-ink-secondary"
         >
           <span className="inline-flex items-center gap-1.5">
             <AlertCircle className="h-4 w-4 text-ink-muted" aria-hidden="true" />
@@ -1138,7 +1142,7 @@ export function PdeBenchmarkExplorer({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => handleSelectTab(entry.id, false)}
-                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] transition-colors ${
                   isActive
                     ? 'border-accent bg-accent font-semibold text-on-accent'
                     : 'border-hairline bg-surface font-medium text-ink hover:border-border-strong hover:bg-subtle/70'
@@ -1146,7 +1150,7 @@ export function PdeBenchmarkExplorer({
               >
                 <span>{entry.title}</span>
                 <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                  className={`rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
                     isActive
                       ? 'bg-black/20 text-white dark:bg-white/30 dark:text-slate-950'
                       : 'bg-subtle text-ink-muted'
@@ -1174,11 +1178,11 @@ export function PdeBenchmarkExplorer({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => handleSelectTab(tabId, true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium"
                 >
                   <span>{dataset.titleZh || dataset.title}</span>
                   <span
-                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                    className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
                       isActive
                         ? 'bg-black/20 text-white dark:bg-white/30 dark:text-slate-950'
                         : 'bg-emerald-600/20 text-emerald-800 dark:text-emerald-300'
@@ -1197,7 +1201,7 @@ export function PdeBenchmarkExplorer({
                       : 'text-ink-muted hover:bg-subtle hover:text-ink'
                   }`}
                 >
-                  <X className="h-3 w-3" aria-hidden="true" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             );
@@ -1207,7 +1211,7 @@ export function PdeBenchmarkExplorer({
 
       {/* Dataset Loading / Error */}
       {!activeDataset && datasetLoadingId && (
-        <div className="editorial-card rounded-xl p-8 text-center text-xs text-ink-secondary">
+        <div className="rounded-lg bg-subtle/60 p-8 text-center text-sm text-ink-secondary">
           正在載入 {activeManifestEntry?.title ?? datasetLoadingId} 數值場資料…
         </div>
       )}
@@ -1215,7 +1219,7 @@ export function PdeBenchmarkExplorer({
       {!activeDataset && datasetError && (
         <div
           role="alert"
-          className="editorial-card flex items-center gap-2 rounded-xl border-rose-500/35 p-4 text-xs text-rose-700 dark:text-rose-300"
+          className="flex items-center gap-2 rounded-lg border border-rose-500/35 bg-rose-500/5 p-4 text-[13px] text-rose-700 dark:text-rose-300"
         >
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>載入數值資料集失敗：{datasetError}</span>
@@ -1225,10 +1229,8 @@ export function PdeBenchmarkExplorer({
       {/* Active Dataset Explorer Body */}
       {activeDataset && (
         <div className="space-y-4">
-          {/* Problem Summary + Equation + Sample & Related Paper Strip */}
-          <div
-            className={`editorial-card rounded-xl ${compact ? 'p-4' : 'p-5'}`}
-          >
+          {/* Flat Problem Summary + Equation + Sample & Related Paper Strip */}
+          <div className="space-y-3 rounded-lg bg-subtle/50 p-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1239,16 +1241,16 @@ export function PdeBenchmarkExplorer({
                   >
                     {activeDataset.titleZh}
                   </h3>
-                  <span className="rounded border border-hairline bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary">
-                    {activeDataset.title}
+                  <span className="text-[13px] text-ink-muted">
+                    · {activeDataset.title}
                   </span>
                   {activeLocalPreview && (
-                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                       本地預覽
                     </span>
                   )}
                 </div>
-                <p className="max-w-3xl text-xs leading-relaxed text-ink-secondary">
+                <p className="max-w-3xl text-sm leading-relaxed text-ink-secondary">
                   {activeDataset.description}
                 </p>
               </div>
@@ -1257,7 +1259,7 @@ export function PdeBenchmarkExplorer({
               <div className="shrink-0">
                 <label
                   htmlFor={`pde-sample-select-${activeTabId}`}
-                  className="mb-1 block font-mono text-[10px] tracking-wider text-ink-muted uppercase"
+                  className="mb-1 block text-[13px] font-medium text-ink-muted tabular-nums"
                 >
                   測試樣本 ({activeDataset.samples.length})
                 </label>
@@ -1270,7 +1272,7 @@ export function PdeBenchmarkExplorer({
                       [activeTabId]: Number(e.target.value),
                     }))
                   }
-                  className="w-full min-w-44 rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs font-medium text-ink focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+                  className="w-full min-w-44 rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
                 >
                   {activeDataset.samples.map((s, idx) => (
                     <option key={s.id} value={idx}>
@@ -1282,17 +1284,17 @@ export function PdeBenchmarkExplorer({
             </div>
 
             {/* Governing Equation */}
-            <div className="mt-3 rounded-lg border border-hairline bg-subtle/50 px-3 py-2">
+            <div className="rounded-lg bg-surface px-3 py-2">
               <KaTeXBlock math={activeDataset.equation} />
             </div>
 
             {/* Model Metrics & Related Paper Links */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
                 {activeDataset.models.map((m) => (
                   <span
                     key={m.id}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle/55 px-2 py-1 text-[11px] text-ink"
+                    className="inline-flex items-center gap-1.5 text-ink"
                   >
                     <span
                       className="h-2 w-2 rounded-full"
@@ -1300,7 +1302,7 @@ export function PdeBenchmarkExplorer({
                       aria-hidden="true"
                     />
                     <span className="font-medium">{m.name}</span>
-                    <span className="font-mono text-[10px] text-ink-secondary tabular-nums">
+                    <span className="text-ink-secondary tabular-nums">
                       Mean L² {(m.meanRelL2 * 100).toFixed(2)}% ·{' '}
                       {formatParamCount(m.params)}
                     </span>
@@ -1310,7 +1312,7 @@ export function PdeBenchmarkExplorer({
                         className="ml-0.5 inline-flex items-center text-accent no-underline hover:underline"
                         title={`檢視論文 ${m.paperId}`}
                       >
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                         <span className="sr-only">
                           {paperById.get(m.paperId)?.shortName ?? m.paperId}
                         </span>
@@ -1321,10 +1323,10 @@ export function PdeBenchmarkExplorer({
               </div>
 
               {activeDataset.relatedPaperIds.length > 0 && !compact && (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-ink-muted uppercase">
-                    <Sparkles className="h-3 w-3 text-accent" aria-hidden="true" />
-                    關聯文獻:
+                <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+                  <span className="inline-flex items-center gap-1 text-ink-muted">
+                    <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                    關聯文獻：
                   </span>
                   {activeDataset.relatedPaperIds.map((pid) => {
                     const paper = paperById.get(pid);
@@ -1332,7 +1334,7 @@ export function PdeBenchmarkExplorer({
                       <Link
                         key={pid}
                         to={`/paper/${pid}`}
-                        className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-secondary no-underline transition-colors hover:border-accent hover:text-accent"
+                        className="rounded-full border border-hairline bg-surface px-2.5 py-0.5 text-[13px] font-medium text-ink-secondary no-underline transition-colors hover:border-accent hover:text-accent"
                       >
                         {paper ? paper.shortName : pid}
                       </Link>

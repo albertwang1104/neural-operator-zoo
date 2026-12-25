@@ -586,7 +586,7 @@ export function ScientificPlot1D({
     : `1D scientific plot of ${yLabel} vs ${xLabel}`;
 
   return (
-    <figure className={`editorial-card flex min-w-0 flex-col rounded-xl p-4 ${className}`}>
+    <figure className={`flex min-w-0 flex-col bg-transparent p-2 ${className}`}>
       {/* Header & Legend Row */}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -599,7 +599,7 @@ export function ScientificPlot1D({
             {series.map((s) => (
               <span
                 key={s.id}
-                className="inline-flex items-center gap-1.5 text-xs text-ink-secondary"
+                className="inline-flex items-center gap-1.5 text-[13px] text-ink-secondary"
               >
                 <svg
                   width="18"
@@ -632,7 +632,7 @@ export function ScientificPlot1D({
             onClick={handleExportSvg}
             aria-label={`Export ${title ?? 'plot'} as SVG`}
             title="Export SVG"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-hairline bg-subtle px-2 py-1 font-mono text-[11px] text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-hairline bg-subtle px-2 py-1 text-xs text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
           >
             <Download className="h-3 w-3" aria-hidden="true" />
             <span>SVG</span>

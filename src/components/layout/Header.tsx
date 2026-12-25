@@ -136,7 +136,7 @@ export function Header({ onOpenSearch }: HeaderProps) {
             type="button"
             onClick={onOpenSearch}
             aria-label="搜尋文獻"
-            className="inline-flex h-8.5 items-center gap-2 rounded-lg border border-hairline bg-surface px-2.5 text-xs text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+            className="inline-flex h-8.5 items-center gap-2 rounded-lg border border-hairline bg-surface px-2.5 text-[13px] text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
           >
             <Search className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">搜尋文獻</span>

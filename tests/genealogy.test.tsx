@@ -359,4 +359,34 @@ describe('OverviewPage filters, views, URL sync & drawer', () => {
     );
     expect(screen.getByText(/沒有符合目前篩選條件的文獻/)).toBeInTheDocument();
   });
+
+  it('renders compact masthead with collapsible filter toggle showing active count and places DAG hint caption outside the floating canvas', () => {
+    renderOverview('/');
+
+    expect(
+      screen.getByRole('heading', { name: 'DeepONet 與算子學習演化系譜' }),
+    ).toBeInTheDocument();
+
+    // DAG hint caption rendered outside floating top-left overlay
+    const hintCaption = screen.getByTestId('dag-hint-caption');
+    expect(hintCaption).toHaveTextContent(/懸停節點可高亮完整上下游系譜/);
+    expect(hintCaption.className).not.toContain('absolute');
+
+    // Filter toggle shows active filter count and collapses/expands secondary filter strip
+    const filterToggle = screen.getByRole('button', { name: /篩選條件/ });
+    expect(filterToggle).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Physics-Informed/i }),
+    );
+    expect(
+      screen.getByRole('button', { name: /篩選 \(1\)/ }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /篩選 \(1\)/ }));
+    expect(screen.getByRole('button', { name: /篩選 \(1\)/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
 });

@@ -623,4 +623,36 @@ describe('StudioPage & PaperDetailPage integration', () => {
       ).toBeInTheDocument();
     });
   });
+
+  it('renders zero visible ASCII subscripts (u_t, u_xx, Ĝ_p, φ_1) or raw RdBu_r slug across BranchTrunkLab and PdeBenchmarkExplorer', async () => {
+    const { container } = render(
+      <StrictMode>
+        <ThemeProvider>
+          <CorpusProvider initialCorpus={corpus}>
+            <MemoryRouter initialEntries={['/studio?tab=lab']}>
+              <BranchTrunkLab
+                initialProblemId="antiderivative_1d"
+                initialDatasets={{
+                  antiderivative_1d: antiderivFixture,
+                  advection_1d: advectionFixture,
+                }}
+              />
+              <PdeBenchmarkExplorer
+                preloadedManifest={manifestFixture}
+                preloadedDatasets={allPreloadedDatasets}
+                initialProblemId="darcy_2d"
+              />
+            </MemoryRouter>
+          </CorpusProvider>
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    // Expand Top-8 2D modes gallery so mode titles are mounted
+    fireEvent.click(screen.getByTestId('toggle-modes-gallery'));
+
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/\bu_t\b|\bu_xx\b|\bRdBu_r\b|Ĝ_p|φ_1|τ_1|b_1/);
+    expect(text).toContain('Mode φ₁(x, y)');
+  });
 });

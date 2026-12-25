@@ -152,20 +152,20 @@ export function LocalDatasetDropzone({
   return (
     <section
       aria-label="載入本地 PDE JSON 實驗資料集"
-      className={`editorial-card rounded-xl ${compact ? 'p-4' : 'p-5'}`}
+      className={`border-t border-hairline ${compact ? 'pt-4' : 'pt-6'}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <FileJson2 className="h-4 w-4 text-accent" aria-hidden="true" />
-            <h3 className="font-editorial text-base font-semibold text-ink">
+            <h3 className="font-editorial text-lg font-semibold text-ink">
               載入本地 PDE JSON 實測結果
             </h3>
-            <span className="rounded-full border border-hairline bg-subtle px-2 py-0.5 font-mono text-[10px] text-ink-secondary">
-              Client-Side Zod Schema
+            <span className="text-[13px] text-ink-muted">
+              · Client-Side Zod Schema
             </span>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+          <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
             拖曳或選取符合標準格式的 <code className="font-mono">.json</code> 檔案，即可於上方探索器掛載為「本地預覽」分頁。純前端瀏覽器驗證與渲染，檔案不會上傳至任何伺服器。
           </p>
         </div>
@@ -173,7 +173,7 @@ export function LocalDatasetDropzone({
         <a
           href={schemaHref}
           download="pde-dataset.schema.json"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 font-mono text-xs font-medium text-ink no-underline transition-colors hover:border-accent hover:text-accent"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink no-underline transition-colors hover:border-accent hover:text-accent"
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           <span>下載 JSON Schema</span>
@@ -198,13 +198,13 @@ export function LocalDatasetDropzone({
           className={`h-5 w-5 ${isDragging ? 'text-accent' : 'text-ink-muted'}`}
           aria-hidden="true"
         />
-        <p className="mt-2 text-xs font-medium text-ink">
+        <p className="mt-2 text-sm font-medium text-ink">
           {isParsing
             ? '正在驗證 JSON 結構與張量維度…'
             : '拖曳 PDE 實驗 JSON 至此處，或點擊下方按鈕選取檔案'}
         </p>
-        <p className="mt-1 font-mono text-[11px] text-ink-muted">
-          支援 dimension: &quot;1d&quot; | &quot;1d_spacetime&quot; | &quot;2d&quot; · 自動檢查網格與張量形狀一致
+        <p className="mt-1 text-[13px] text-ink-muted">
+          支援 <code className="font-mono">dimension: &quot;1d&quot; | &quot;1d_spacetime&quot; | &quot;2d&quot;</code> · 自動檢查網格與張量形狀一致
         </p>
 
         <input
@@ -217,18 +217,18 @@ export function LocalDatasetDropzone({
           className="sr-only"
         />
 
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             disabled={isParsing}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60 dark:text-slate-950"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60 dark:text-slate-950"
           >
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
             <span>選取 .json 檔案</span>
           </button>
-          <span className="font-mono text-[11px] text-ink-muted">
-            Schema: pde-dataset.schema.json
+          <span className="font-mono text-[13px] text-ink-muted">
+            pde-dataset.schema.json
           </span>
         </div>
       </div>

@@ -434,7 +434,7 @@ describe('CorpusContext & Global Shell', () => {
     );
 
     expect(
-      screen.getByRole('heading', { name: '全景演化與文獻圖譜' }),
+      screen.getByRole('heading', { name: 'DeepONet 與算子學習演化系譜' }),
     ).toBeInTheDocument();
   });
 

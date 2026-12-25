@@ -70,22 +70,22 @@ export const PaperNode = memo(function PaperNode({
         {/* Top metadata row */}
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[11px] font-semibold text-ink-secondary">
+            <span className="text-xs font-semibold text-ink-secondary tabular-nums">
               {paper.year}
             </span>
             {chainRole === 'ancestor' && (
-              <span className="rounded bg-subtle px-1 py-0.5 font-mono text-[9px] font-medium text-ink-secondary">
+              <span className="rounded bg-subtle px-1 py-0.5 text-[11px] font-medium text-ink-secondary">
                 上游
               </span>
             )}
             {chainRole === 'descendant' && (
-              <span className="rounded bg-subtle px-1 py-0.5 font-mono text-[9px] font-medium text-ink-secondary">
+              <span className="rounded bg-subtle px-1 py-0.5 text-[11px] font-medium text-ink-secondary">
                 下游
               </span>
             )}
             {chainRole === 'focus' && (
               <span
-                className="rounded px-1 py-0.5 font-mono text-[9px] font-semibold text-white dark:text-slate-950"
+                className="rounded px-1 py-0.5 text-[11px] font-semibold text-white dark:text-slate-950"
                 style={{ backgroundColor: accentColor }}
               >
                 聚焦
@@ -97,7 +97,7 @@ export const PaperNode = memo(function PaperNode({
             {paper.matrixAttributes.physicsInformed && (
               <span
                 title="Physics-Informed"
-                className="inline-flex items-center rounded bg-subtle px-1 py-0.5 font-mono text-[9px] font-medium text-ink-secondary"
+                className="inline-flex items-center rounded bg-subtle px-1 py-0.5 text-[11px] font-medium text-ink-secondary"
               >
                 PI
               </span>
@@ -129,9 +129,9 @@ export const PaperNode = memo(function PaperNode({
         </h3>
 
         {/* Bottom row: first author + degree */}
-        <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-ink-muted">
+        <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-ink-muted">
           <span className="truncate">{authorSummary}</span>
-          <span className="shrink-0 font-mono">
+          <span className="shrink-0 tabular-nums">
             ↑{incomingCount} · ↓{outgoingCount}
           </span>
         </div>

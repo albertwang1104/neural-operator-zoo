@@ -483,22 +483,22 @@ export function ScientificCanvas2D({
 
   return (
     <figure
-      className={`editorial-card flex min-w-0 flex-col rounded-xl ${
-        compact ? 'p-3' : 'p-4'
+      className={`flex min-w-0 flex-col bg-transparent ${
+        compact ? 'p-1.5' : 'p-2'
       } ${className}`}
     >
       {/* Header: title, unit label, and optional PNG export */}
-      <div className="mb-2.5 flex items-center justify-between gap-2">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <div className="min-w-0">
           <figcaption
             className={`truncate font-medium text-ink ${
-              compact ? 'text-xs' : 'text-sm'
+              compact ? 'text-[13px]' : 'text-sm'
             }`}
           >
             {title}
           </figcaption>
           {unitLabel && (
-            <span className="font-mono text-[11px] text-ink-muted">
+            <span className="text-xs text-ink-muted tabular-nums">
               {unitLabel}
             </span>
           )}
@@ -509,7 +509,7 @@ export function ScientificCanvas2D({
             onClick={handleExportPng}
             aria-label={`Export ${title} as PNG`}
             title="Export PNG"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-hairline bg-subtle px-2 py-1 font-mono text-[11px] text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-hairline bg-subtle px-2 py-1 text-xs text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
           >
             <Download className="h-3 w-3" aria-hidden="true" />
             <span>PNG</span>
