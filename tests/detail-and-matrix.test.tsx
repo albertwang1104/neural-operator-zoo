@@ -264,6 +264,95 @@ describe('PaperDetailPage', () => {
     const matrixLink = screen.getByRole('link', { name: /瀏覽比較矩陣/ });
     expect(matrixLink).toHaveAttribute('href', '/matrix');
   });
+
+  it('keeps the full citation header static, reveals a compact single-line sticky mini-bar when scrolled past, and enforces 65ch prose and mobile overflow guards', async () => {
+    let observerCallback: ((entries: IntersectionObserverEntry[]) => void) | null =
+      null;
+    const origIO = globalThis.IntersectionObserver;
+
+    class MockIntersectionObserver implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = '';
+      readonly thresholds = [0];
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = (entries) => cb(entries, this);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+    }
+
+    globalThis.IntersectionObserver = MockIntersectionObserver;
+
+    try {
+      const { container } = renderPaperDetail('/paper/lu2021deeponet');
+
+      // Full citation header is static (normal flow), NOT sticky
+      const fullHeader = screen.getByTestId('sticky-citation-header');
+      expect(fullHeader.className).toContain('static');
+      expect(fullHeader.className).not.toContain('md:sticky');
+
+      // Compact mini-bar is hidden initially while full header is in view
+      expect(screen.queryByTestId('compact-sticky-bar')).not.toBeInTheDocument();
+
+      // Prose containers enforce 65ch reading width
+      const proseBlocks = Array.from(container.querySelectorAll('.editorial-prose'));
+      expect(proseBlocks.length).toBeGreaterThan(0);
+      for (const prose of proseBlocks) {
+        expect(prose.className).toContain('max-w-[65ch]');
+      }
+
+      // Equation blocks & benchmark table wrapper enforce min-w-0 max-w-full overflow-x-auto
+      const katexWrappers = Array.from(
+        container.querySelectorAll('.katex-block-wrapper'),
+      );
+      expect(katexWrappers.length).toBeGreaterThan(0);
+      for (const kw of katexWrappers) {
+        expect(kw.className).toContain('min-w-0');
+        expect(kw.className).toContain('max-w-full');
+        expect(kw.className).toContain('overflow-x-auto');
+      }
+
+      const tableParent = screen.getByRole('table').parentElement;
+      expect(tableParent?.className).toContain('min-w-0');
+      expect(tableParent?.className).toContain('max-w-full');
+      expect(tableParent?.className).toContain('overflow-x-auto');
+
+      // Simulate scrolling past full citation header -> compact sticky mini-bar appears
+      expect(observerCallback).not.toBeNull();
+      const { act } = await import('@testing-library/react');
+      act(() => {
+        observerCallback!([
+          { isIntersecting: false } as IntersectionObserverEntry,
+        ]);
+      });
+
+      const compactBar = screen.getByTestId('compact-sticky-bar');
+      expect(compactBar.className).toContain('h-[46px]');
+      expect(compactBar.className).toContain('md:sticky');
+      expect(within(compactBar).getByText('Vanilla DeepONet')).toBeInTheDocument();
+      expect(within(compactBar).getByText('(2021)')).toBeInTheDocument();
+      expect(
+        within(compactBar).getByRole('link', { name: /Diff Studio/i }),
+      ).toHaveAttribute('href', '/studio?tab=diff&paper=lu2021deeponet');
+      expect(
+        within(compactBar).getByRole('button', { name: /複製 BibTeX/i }),
+      ).toBeInTheDocument();
+
+      // Simulate scrolling back to top -> compact mini-bar hides
+      act(() => {
+        observerCallback!([
+          { isIntersecting: true } as IntersectionObserverEntry,
+        ]);
+      });
+      expect(screen.queryByTestId('compact-sticky-bar')).not.toBeInTheDocument();
+    } finally {
+      globalThis.IntersectionObserver = origIO;
+    }
+  });
 });
 
 describe('MatrixPage & exportUtils', () => {

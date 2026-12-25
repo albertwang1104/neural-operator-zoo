@@ -248,7 +248,7 @@ function GenealogyDagCanvas({
     <div className="space-y-3" data-testid="genealogy-dag">
       <div
         className="editorial-card relative h-[560px] w-full overflow-hidden rounded-xl sm:h-[640px]"
-        style={{ backgroundColor: isDark ? '#111317' : '#FAF8F4' }}
+        style={{ backgroundColor: 'var(--bg-canvas)' }}
       >
         {/* Top-left floating status / lineage focus indicator */}
         <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2">
@@ -306,7 +306,7 @@ function GenealogyDagCanvas({
             variant={BackgroundVariant.Dots}
             gap={20}
             size={1.25}
-            color={isDark ? '#2A303B' : '#D6CFC2'}
+            color={isDark ? '#2A303B' : '#D8DCE0'}
           />
           <Controls
             showInteractive={false}
@@ -316,7 +316,7 @@ function GenealogyDagCanvas({
           <MiniMap
             nodeColor={miniMapNodeColor}
             maskColor={
-              isDark ? 'rgba(17, 19, 23, 0.72)' : 'rgba(250, 248, 244, 0.72)'
+              isDark ? 'rgba(17, 19, 23, 0.72)' : 'rgba(255, 255, 255, 0.72)'
             }
             pannable
             zoomable

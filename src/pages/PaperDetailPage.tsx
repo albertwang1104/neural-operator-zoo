@@ -162,9 +162,9 @@ function ProseParagraphs({ text }: { text: string }) {
     .filter(Boolean);
 
   return (
-    <div className="editorial-prose max-w-[74ch] space-y-3.5 text-[0.97rem] leading-[1.82] text-ink">
+    <div className="editorial-prose min-w-0 max-w-[65ch] space-y-3.5 text-[0.97rem] leading-[1.82] text-ink">
       {paragraphs.map((paragraph, index) => (
-        <p key={index}>
+        <p key={index} className="break-words">
           <MathText text={paragraph} />
         </p>
       ))}
@@ -185,15 +185,40 @@ export function PaperDetailPage({
     'idle' | 'copied' | 'failed'
   >('idle');
   const [showBibtex, setShowBibtex] = useState(false);
+  const [showCompactBar, setShowCompactBar] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const citationHeaderRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setBibtexCopyStatus('idle');
     setShowBibtex(false);
+    setShowCompactBar(false);
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = null;
     }
+  }, [id]);
+
+  useEffect(() => {
+    const headerEl = citationHeaderRef.current;
+    if (!headerEl || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setShowCompactBar(!entry.isIntersecting);
+      },
+      {
+        rootMargin: '-61px 0px 0px 0px',
+        threshold: 0,
+      },
+    );
+    observer.observe(headerEl);
+    return () => {
+      observer.disconnect();
+    };
   }, [id]);
 
   useEffect(() => {
@@ -320,15 +345,86 @@ export function PaperDetailPage({
   ].filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
   return (
-    <article className="space-y-8">
-      {/* Sticky Citation Header */}
+    <article className="min-w-0 max-w-full space-y-8">
+      {/* Compact Single-Line Sticky Mini-Bar (desktop only, visible when scrolled past full header) */}
+      {showCompactBar && (
+        <div
+          data-testid="compact-sticky-bar"
+          role="region"
+          aria-label="論文快速操作列"
+          className="hidden h-[46px] items-center justify-between gap-3 rounded-xl border border-hairline px-4 shadow-xs backdrop-blur-md md:sticky md:top-[61px] md:z-20 md:flex"
+          style={{ backgroundColor: 'var(--bg-header)' }}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ backgroundColor: trackColor }}
+              aria-hidden="true"
+            />
+            <span className="truncate font-editorial text-sm font-semibold text-ink">
+              {paper.shortName}
+            </span>
+            <span className="shrink-0 font-mono text-xs text-ink-muted">
+              ({paper.year})
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {externalLinks.map(({ label, href, icon: Icon }) => (
+              <a
+                key={`compact-${label}`}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={label}
+                aria-label={label}
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-surface px-2 text-[11px] font-medium text-ink-secondary no-underline transition-colors hover:border-border-strong hover:text-ink"
+              >
+                <Icon className="h-3 w-3" aria-hidden="true" />
+                <span className="hidden lg:inline">{label === 'GitHub Code' ? 'Code' : label}</span>
+              </a>
+            ))}
+
+            <button
+              type="button"
+              onClick={handleCopyBibtex}
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-surface px-2.5 text-[11px] font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle/70"
+            >
+              {bibtexCopyStatus === 'copied' ? (
+                <>
+                  <Check
+                    className="h-3 w-3 text-emerald-600 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  <span>已複製</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3 text-ink-secondary" aria-hidden="true" />
+                  <span>複製 BibTeX</span>
+                </>
+              )}
+            </button>
+
+            <Link
+              to={`/studio?tab=diff&paper=${paper.id}`}
+              className="inline-flex h-7 items-center gap-1 rounded-md bg-accent px-2.5 text-[11px] font-medium text-on-accent no-underline transition-colors hover:bg-accent-hover"
+            >
+              <Layers className="h-3 w-3" aria-hidden="true" />
+              <span>Diff Studio</span>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Full Paper Citation Header (normal document flow) */}
       <header
+        ref={citationHeaderRef}
         data-testid="sticky-citation-header"
-        className="editorial-card rounded-xl p-5 backdrop-blur-md sm:p-6 md:sticky md:top-[61px] md:z-20"
-        style={{ backgroundColor: 'var(--bg-header)' }}
+        className="editorial-card static min-w-0 max-w-full rounded-xl p-5 sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Link
               to="/"
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-ink-secondary no-underline transition-colors hover:bg-subtle hover:text-ink"
@@ -359,8 +455,8 @@ export function PaperDetailPage({
             </span>
           </div>
 
-          <div className="flex items-center gap-2 font-mono text-[11px] text-ink-muted">
-            <span>{paper.id}</span>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[11px] text-ink-muted">
+            <span className="break-all">{paper.id}</span>
             <span aria-hidden="true">·</span>
             <span>
               {paper.venue} ({paper.year})
@@ -368,11 +464,11 @@ export function PaperDetailPage({
           </div>
         </div>
 
-        <h1 className="font-editorial mt-3 text-2xl leading-snug font-semibold text-ink sm:text-3xl">
+        <h1 className="font-editorial mt-3 break-words text-2xl leading-snug font-semibold text-ink sm:text-3xl">
           {paper.title}
         </h1>
 
-        <p className="mt-1.5 text-sm text-ink-secondary">
+        <p className="mt-1.5 break-words text-sm text-ink-secondary">
           {paper.authors.join(', ')}
         </p>
 
@@ -439,7 +535,7 @@ export function PaperDetailPage({
 
             <Link
               to={`/studio?tab=diff&paper=${paper.id}`}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-medium text-white no-underline transition-colors hover:bg-accent-hover dark:text-slate-950"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-medium text-on-accent no-underline transition-colors hover:bg-accent-hover"
             >
               <Layers className="h-3.5 w-3.5" aria-hidden="true" />
               在 Diff Studio 開啟
@@ -449,7 +545,7 @@ export function PaperDetailPage({
 
         {/* Toggleable Raw BibTeX Drawer */}
         {showBibtex && (
-          <div className="mt-3.5 rounded-lg border border-hairline bg-subtle/80 p-3.5">
+          <div className="mt-3.5 min-w-0 max-w-full overflow-x-auto rounded-lg border border-hairline bg-subtle/80 p-3.5">
             <div className="mb-2 flex items-center justify-between">
               <span className="font-mono text-[11px] font-medium tracking-wider text-ink-muted uppercase">
                 BibTeX Citation
@@ -466,7 +562,7 @@ export function PaperDetailPage({
                     : '複製全文'}
               </button>
             </div>
-            <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-ink">
+            <pre className="min-w-0 max-w-full overflow-x-auto font-mono text-xs leading-relaxed text-ink">
               {paper.bibtex}
             </pre>
           </div>
@@ -474,13 +570,13 @@ export function PaperDetailPage({
       </header>
 
       {/* Executive Summary & Structured Snapshot */}
-      <section className="editorial-card rounded-xl p-6 sm:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-          <div className="space-y-4">
+      <section className="editorial-card min-w-0 max-w-full rounded-xl p-6 sm:p-8">
+        <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 flex-1 space-y-4">
             <p className="font-mono text-[11px] tracking-wider text-ink-muted uppercase">
               Abstract Summary
             </p>
-            <div className="editorial-prose max-w-[74ch] text-base leading-[1.8] text-ink">
+            <div className="editorial-prose min-w-0 max-w-[65ch] break-words text-base leading-[1.8] text-ink">
               <MathText text={paper.summary} />
             </div>
             {paper.tags.length > 0 && (
@@ -497,7 +593,7 @@ export function PaperDetailPage({
             )}
           </div>
 
-          <aside className="w-full shrink-0 rounded-lg border border-hairline bg-subtle/50 p-4 lg:w-72">
+          <aside className="w-full min-w-0 shrink-0 rounded-lg border border-hairline bg-subtle/50 p-4 lg:w-72">
             <p className="font-mono text-[11px] font-medium tracking-wider text-ink-muted uppercase">
               技術屬性速覽
             </p>
@@ -538,7 +634,7 @@ export function PaperDetailPage({
       {/* Section 1: Problem Background */}
       <section
         id="section-background"
-        className="editorial-card rounded-xl p-6 sm:p-8"
+        className="editorial-card min-w-0 max-w-full rounded-xl p-6 sm:p-8"
       >
         <div className="mb-4 flex items-center gap-2.5">
           <span className="font-mono text-xs font-semibold text-accent">
@@ -554,7 +650,7 @@ export function PaperDetailPage({
       {/* Section 2: Math Formulation & Architecture Diff */}
       <section
         id="section-math"
-        className="editorial-card space-y-6 rounded-xl p-6 sm:p-8"
+        className="editorial-card min-w-0 max-w-full space-y-6 rounded-xl p-6 sm:p-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -571,7 +667,7 @@ export function PaperDetailPage({
         </div>
 
         {/* Core Mathematical Equation */}
-        <div className="rounded-xl border border-hairline bg-subtle/55 px-4 py-4 sm:px-6">
+        <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-hairline bg-subtle/55 px-4 py-4 sm:px-6">
           <p className="mb-1.5 font-mono text-[11px] tracking-wider text-ink-muted uppercase">
             Core Operator Formulation
           </p>
@@ -582,7 +678,7 @@ export function PaperDetailPage({
 
         {/* Modified Architecture Component Pills (for DeepONet family) */}
         {paper.architectureDiff.baseDiagram === 'deeponet' && (
-          <div className="space-y-4 border-t border-hairline pt-5">
+          <div className="min-w-0 space-y-4 border-t border-hairline pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-editorial text-lg font-semibold text-ink">
                 DeepONet 六區塊改動總覽
@@ -626,7 +722,7 @@ export function PaperDetailPage({
             </div>
 
             {blockAnnotationEntries.length > 0 && (
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid min-w-0 gap-3 md:grid-cols-2">
                 {blockAnnotationEntries.map(([blockKey, annotation]) => {
                   const blockLabel =
                     BLOCK_META[blockKey as DeepONetBlockId]?.zh ?? blockKey;
@@ -634,7 +730,7 @@ export function PaperDetailPage({
                   return (
                     <div
                       key={blockKey}
-                      className="rounded-lg border border-hairline bg-subtle/45 p-4"
+                      className="min-w-0 rounded-lg border border-hairline bg-subtle/45 p-4"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-medium text-ink-muted uppercase">
@@ -646,10 +742,10 @@ export function PaperDetailPage({
                           {changeMeta.label}
                         </span>
                       </div>
-                      <h4 className="mt-1.5 text-sm font-semibold text-ink">
+                      <h4 className="mt-1.5 break-words text-sm font-semibold text-ink">
                         <MathText text={annotation.title} />
                       </h4>
-                      <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                      <p className="mt-1.5 break-words text-xs leading-relaxed text-ink-secondary">
                         <MathText text={annotation.delta} />
                       </p>
                     </div>
@@ -659,14 +755,14 @@ export function PaperDetailPage({
             )}
 
             {/* Vanilla vs Variant Formula Contrast */}
-            <div className="grid gap-3 pt-1 lg:grid-cols-2">
-              <div className="rounded-lg border border-hairline bg-surface p-3.5">
+            <div className="grid min-w-0 gap-3 pt-1 lg:grid-cols-2">
+              <div className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-hairline bg-surface p-3.5">
                 <p className="font-mono text-[11px] text-ink-muted uppercase">
                   Vanilla DeepONet 基準式
                 </p>
                 <KaTeXBlock math={paper.architectureDiff.vanillaFormula} />
               </div>
-              <div className="rounded-lg border border-accent/35 bg-surface p-3.5">
+              <div className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-accent/35 bg-surface p-3.5">
                 <p className="font-mono text-[11px] text-accent uppercase">
                   {paper.shortName} 公式演進
                 </p>
@@ -678,7 +774,7 @@ export function PaperDetailPage({
 
         {/* Non-DeepONet Paradigm Contrast Panel */}
         {paper.architectureDiff.deeponetContrast && (
-          <div className="space-y-4 border-t border-hairline pt-5">
+          <div className="min-w-0 space-y-4 border-t border-hairline pt-5">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
               <h3 className="font-editorial text-lg font-semibold text-ink">
@@ -686,32 +782,32 @@ export function PaperDetailPage({
               </h3>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-3">
-              <div className="rounded-lg border border-hairline bg-subtle/45 p-4">
+            <div className="grid min-w-0 gap-3 md:grid-cols-3">
+              <div className="min-w-0 rounded-lg border border-hairline bg-subtle/45 p-4">
                 <p className="font-mono text-[11px] text-ink-muted uppercase">
                   算子範式
                 </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-ink">
+                <p className="mt-1.5 break-words text-xs leading-relaxed text-ink">
                   <MathText
                     text={paper.architectureDiff.deeponetContrast.paradigm}
                   />
                 </p>
               </div>
-              <div className="rounded-lg border border-hairline bg-subtle/45 p-4">
+              <div className="min-w-0 rounded-lg border border-hairline bg-subtle/45 p-4">
                 <p className="font-mono text-[11px] text-ink-muted uppercase">
                   輸入處理機制
                 </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-ink">
+                <p className="mt-1.5 break-words text-xs leading-relaxed text-ink">
                   <MathText
                     text={paper.architectureDiff.deeponetContrast.inputHandling}
                   />
                 </p>
               </div>
-              <div className="rounded-lg border border-hairline bg-subtle/45 p-4">
+              <div className="min-w-0 rounded-lg border border-hairline bg-subtle/45 p-4">
                 <p className="font-mono text-[11px] text-ink-muted uppercase">
                   離散無關性對比
                 </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-ink">
+                <p className="mt-1.5 break-words text-xs leading-relaxed text-ink">
                   <MathText
                     text={
                       paper.architectureDiff.deeponetContrast.discretization
@@ -721,29 +817,29 @@ export function PaperDetailPage({
               </div>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-lg border border-emerald-600/25 bg-emerald-500/5 p-4">
+            <div className="grid min-w-0 gap-3 md:grid-cols-2">
+              <div className="min-w-0 rounded-lg border border-emerald-600/25 bg-emerald-500/5 p-4">
                 <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                   相較 DeepONet 之優勢
                 </p>
                 <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-ink">
                   {paper.architectureDiff.deeponetContrast.strengthsVsDeepONet.map(
                     (item, idx) => (
-                      <li key={idx}>
+                      <li key={idx} className="break-words">
                         <MathText text={item} />
                       </li>
                     ),
                   )}
                 </ul>
               </div>
-              <div className="rounded-lg border border-amber-600/25 bg-amber-500/5 p-4">
+              <div className="min-w-0 rounded-lg border border-amber-600/25 bg-amber-500/5 p-4">
                 <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
                   相較 DeepONet 之權衡與限制
                 </p>
                 <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-ink">
                   {paper.architectureDiff.deeponetContrast.tradeoffsVsDeepONet.map(
                     (item, idx) => (
-                      <li key={idx}>
+                      <li key={idx} className="break-words">
                         <MathText text={item} />
                       </li>
                     ),
@@ -758,7 +854,7 @@ export function PaperDetailPage({
       {/* Section 3: Theory Guarantees */}
       <section
         id="section-theory"
-        className="editorial-card rounded-xl p-6 sm:p-8"
+        className="editorial-card min-w-0 max-w-full rounded-xl p-6 sm:p-8"
       >
         <div className="mb-4 flex items-center gap-2.5">
           <span className="font-mono text-xs font-semibold text-accent">
@@ -774,7 +870,7 @@ export function PaperDetailPage({
       {/* Section 4: Benchmarks & PDE Demo Slot */}
       <section
         id="section-benchmarks"
-        className="editorial-card space-y-6 rounded-xl p-6 sm:p-8"
+        className="editorial-card min-w-0 max-w-full space-y-6 rounded-xl p-6 sm:p-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -791,7 +887,7 @@ export function PaperDetailPage({
         </div>
 
         {paper.benchmarks.length > 0 ? (
-          <div className="overflow-x-auto">
+          <div className="min-w-0 max-w-full overflow-x-auto">
             <table className="booktabs-table text-sm">
               <thead>
                 <tr className="text-xs font-semibold tracking-wide text-ink-secondary uppercase">
@@ -838,7 +934,7 @@ export function PaperDetailPage({
         {paper.pdeDemoIds.length > 0 && (
           <div
             data-testid="pde-demo-slot"
-            className="rounded-xl border border-accent/25 bg-subtle/50 p-5"
+            className="min-w-0 max-w-full rounded-xl border border-accent/25 bg-subtle/50 p-4 sm:p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -856,11 +952,11 @@ export function PaperDetailPage({
             </div>
 
             {PdeMiniPreviewSlot ? (
-              <div className="mt-4">
+              <div className="mt-4 min-w-0 max-w-full">
                 <PdeMiniPreviewSlot demoIds={paper.pdeDemoIds} paper={paper} />
               </div>
             ) : (
-              <div className="mt-4 space-y-4">
+              <div className="mt-4 min-w-0 max-w-full space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   {paper.pdeDemoIds.map((demoId) => {
                     const meta = PDE_DEMO_META[demoId] ?? {
@@ -903,7 +999,7 @@ export function PaperDetailPage({
       {/* Section 5: Limitations & Extensions */}
       <section
         id="section-limitations"
-        className="editorial-card rounded-xl p-6 sm:p-8"
+        className="editorial-card min-w-0 max-w-full rounded-xl p-6 sm:p-8"
       >
         <div className="mb-5 flex items-center gap-2.5">
           <span className="font-mono text-xs font-semibold text-accent">
@@ -914,15 +1010,15 @@ export function PaperDetailPage({
           </h2>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="rounded-lg border border-hairline bg-subtle/40 p-5">
+        <div className="grid min-w-0 gap-6 md:grid-cols-2">
+          <div className="min-w-0 rounded-lg border border-hairline bg-subtle/40 p-5">
             <h3 className="font-editorial text-base font-semibold text-ink">
               主要限制與開放挑戰
             </h3>
             {paper.limitations.length > 0 ? (
               <ul className="mt-3 list-disc space-y-2.5 pl-4 text-sm leading-relaxed text-ink">
                 {paper.limitations.map((item, idx) => (
-                  <li key={idx}>
+                  <li key={idx} className="break-words">
                     <MathText text={item} />
                   </li>
                 ))}
@@ -932,14 +1028,14 @@ export function PaperDetailPage({
             )}
           </div>
 
-          <div className="rounded-lg border border-hairline bg-subtle/40 p-5">
+          <div className="min-w-0 rounded-lg border border-hairline bg-subtle/40 p-5">
             <h3 className="font-editorial text-base font-semibold text-ink">
               後續延伸與學術影響
             </h3>
             {paper.extensions.length > 0 ? (
               <ul className="mt-3 list-disc space-y-2.5 pl-4 text-sm leading-relaxed text-ink">
                 {paper.extensions.map((item, idx) => (
-                  <li key={idx}>
+                  <li key={idx} className="break-words">
                     <MathText text={item} />
                   </li>
                 ))}
@@ -954,7 +1050,7 @@ export function PaperDetailPage({
       {/* Lineage Footer: Upstream & Downstream */}
       <footer
         aria-label="演化系譜連結"
-        className="editorial-card rounded-xl p-6 sm:p-8"
+        className="editorial-card min-w-0 max-w-full rounded-xl p-6 sm:p-8"
       >
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -972,9 +1068,9 @@ export function PaperDetailPage({
           </Link>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid min-w-0 gap-6 md:grid-cols-2">
           {/* Incoming (Upstream) */}
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             <h3 className="font-mono text-xs font-semibold tracking-wider text-ink-muted uppercase">
               上游奠基 ({incoming.length})
             </h3>
@@ -994,7 +1090,7 @@ export function PaperDetailPage({
                     <Link
                       key={`${edge.source}-${edge.relation}`}
                       to={`/paper/${edge.source}`}
-                      className="group block rounded-lg border border-hairline bg-surface p-3.5 no-underline transition-colors hover:border-accent"
+                      className="group block min-w-0 rounded-lg border border-hairline bg-surface p-3.5 no-underline transition-colors hover:border-accent"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-2 font-editorial text-sm font-semibold text-ink group-hover:text-accent">
@@ -1011,7 +1107,7 @@ export function PaperDetailPage({
                           {EDGE_RELATION_LABELS[edge.relation] ?? edge.relation}
                         </span>
                       </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                      <p className="mt-1.5 break-words text-xs leading-relaxed text-ink-secondary">
                         <MathText text={edge.label} />
                       </p>
                     </Link>
@@ -1022,7 +1118,7 @@ export function PaperDetailPage({
           </div>
 
           {/* Outgoing (Downstream) */}
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             <h3 className="font-mono text-xs font-semibold tracking-wider text-ink-muted uppercase">
               下游延伸 ({outgoing.length})
             </h3>
@@ -1042,7 +1138,7 @@ export function PaperDetailPage({
                     <Link
                       key={`${edge.target}-${edge.relation}`}
                       to={`/paper/${edge.target}`}
-                      className="group block rounded-lg border border-hairline bg-surface p-3.5 no-underline transition-colors hover:border-accent"
+                      className="group block min-w-0 rounded-lg border border-hairline bg-surface p-3.5 no-underline transition-colors hover:border-accent"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-2 font-editorial text-sm font-semibold text-ink group-hover:text-accent">
@@ -1059,7 +1155,7 @@ export function PaperDetailPage({
                           {EDGE_RELATION_LABELS[edge.relation] ?? edge.relation}
                         </span>
                       </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                      <p className="mt-1.5 break-words text-xs leading-relaxed text-ink-secondary">
                         <MathText text={edge.label} />
                       </p>
                     </Link>

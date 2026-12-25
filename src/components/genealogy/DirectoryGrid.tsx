@@ -126,7 +126,7 @@ export function DirectoryGrid({
                   ? `0 0 0 1.5px ${accentColor}, var(--shadow-card)`
                   : undefined,
               }}
-              className="editorial-card group flex cursor-pointer flex-col overflow-hidden rounded-xl transition-all hover:-translate-y-0.5 hover:border-border-strong"
+              className="editorial-card group flex cursor-pointer flex-col overflow-hidden rounded-xl transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong"
             >
               {/* Top track bar */}
               <div

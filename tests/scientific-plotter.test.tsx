@@ -3,8 +3,11 @@ import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
+  buildLogTicks,
+  buildNiceTicks,
   computeFieldRange,
   computeRelativeL2,
+  formatScientificValue,
   mapClientCoordToGridIndex,
   normalizeValue,
   sampleColormap,
@@ -13,6 +16,7 @@ import {
 } from '../src/components/pde/colormaps';
 import {
   ScientificPlot1D,
+  serializeStandaloneSvg,
   type PlotSeries1D,
 } from '../src/components/pde/ScientificPlot1D';
 import { ScientificCanvas2D } from '../src/components/pde/ScientificCanvas2D';
@@ -561,5 +565,304 @@ describe('ScientificCanvas2D', () => {
     expect([img.data[8], img.data[9], img.data[10], img.data[11]]).toEqual([
       68, 1, 84, 255,
     ]);
+  });
+
+  it('uses an exact 2-row x 3-column CSS Grid with square canvas default, guards non-finite crosshair, clears canvas on empty data, and dedupes leave callbacks', () => {
+    const onHover = vi.fn();
+    const clearRect = vi.fn();
+    const mockCtx = {
+      imageSmoothingEnabled: true,
+      createImageData: vi.fn((w: number, h: number) => ({
+        width: w,
+        height: h,
+        data: new Uint8ClampedArray(w * h * 4),
+      })),
+      putImageData: vi.fn(),
+      drawImage: vi.fn(),
+      clearRect,
+      fillRect: vi.fn(),
+      strokeRect: vi.fn(),
+      fillText: vi.fn(),
+      save: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      restore: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mockCtx);
+
+    const { rerender } = render(
+      <StrictMode>
+        <ScientificCanvas2D
+          data={data}
+          xAxis={xAxis}
+          yAxis={yAxis}
+          colormap="viridis"
+          title="Darcy Square Grid"
+          crosshair={{ ix: Number.NaN, iy: Number.POSITIVE_INFINITY }}
+          onHover={onHover}
+        />
+      </StrictMode>,
+    );
+
+    // 2-row x 3-column CSS Grid (6 direct grid cells)
+    const grid = screen.getByTestId('canvas2d-grid');
+    expect(grid.className).toContain('grid-cols-[auto_minmax(0,1fr)_auto]');
+    expect(grid.children).toHaveLength(6);
+
+    // Default aspectSquare=true renders square plot area
+    const plotArea = screen.getByTestId('canvas2d-plot-area');
+    expect(plotArea.className).toContain('aspect-square');
+
+    // Non-finite crosshair must NOT render crosshair lines
+    expect(screen.queryByTestId('canvas2d-crosshair-v')).toBeNull();
+    expect(screen.queryByTestId('canvas2d-crosshair-h')).toBeNull();
+
+    // Dedupe pointerLeave + mouseLeave firing consecutively
+    vi.spyOn(plotArea, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 300,
+      height: 300,
+      right: 300,
+      bottom: 300,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    fireEvent.mouseMove(plotArea, { clientX: 50, clientY: 50 });
+    onHover.mockClear();
+    fireEvent.pointerLeave(plotArea);
+    fireEvent.mouseLeave(plotArea);
+    expect(onHover).toHaveBeenCalledTimes(1);
+    expect(onHover).toHaveBeenCalledWith(null);
+
+    // Switching aspectSquare=false switches to 4:3, and transitioning to empty data calls clearRect
+    clearRect.mockClear();
+    rerender(
+      <StrictMode>
+        <ScientificCanvas2D
+          data={[]}
+          xAxis={[]}
+          yAxis={[]}
+          colormap="viridis"
+          title="Darcy Square Grid"
+          aspectSquare={false}
+        />
+      </StrictMode>,
+    );
+    expect(screen.getByTestId('canvas2d-plot-area').className).toContain(
+      'aspect-[4/3]',
+    );
+    expect(clearRect).toHaveBeenCalled();
+  });
+
+  it('exports a composite publication PNG with backdrop, title, axes, and colorbar when 2D context is available', () => {
+    const fillText = vi.fn();
+    const fillRect = vi.fn();
+    const drawImage = vi.fn();
+    const mockCtx = {
+      imageSmoothingEnabled: true,
+      createImageData: vi.fn((w: number, h: number) => ({
+        width: w,
+        height: h,
+        data: new Uint8ClampedArray(w * h * 4),
+      })),
+      putImageData: vi.fn(),
+      drawImage,
+      clearRect: vi.fn(),
+      fillRect,
+      strokeRect: vi.fn(),
+      fillText,
+      save: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      restore: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mockCtx);
+    const toDataURLSpy = vi
+      .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+      .mockReturnValue('data:image/png;base64,COMPOSITE');
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    render(
+      <StrictMode>
+        <ScientificCanvas2D
+          data={data}
+          xAxis={xAxis}
+          yAxis={yAxis}
+          colormap="viridis"
+          title="Composite Export Field"
+          unitLabel="Shared Viridis Scale"
+          showExport
+        />
+      </StrictMode>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /export.*png/i }));
+    expect(toDataURLSpy).toHaveBeenCalledWith('image/png');
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(drawImage).toHaveBeenCalled();
+    expect(fillRect.mock.calls.length).toBeGreaterThan(100); // backdrop + colorbar scanlines
+    const drawnTexts = fillText.mock.calls.map((c) => String(c[0]));
+    expect(drawnTexts).toContain('Composite Export Field');
+    expect(drawnTexts).toContain('Shared Viridis Scale');
+  });
+});
+
+describe('formatScientificValue, buildNiceTicks, buildLogTicks & ScientificPlot1D Wave 1 features', () => {
+  it('formats precision=0 integers cleanly and normalizes -0 to "0"', () => {
+    expect(formatScientificValue(-0, 3)).toBe('0');
+    expect(formatScientificValue(-1e-14, 3)).toBe('0');
+    expect(formatScientificValue(-0.0001, 0)).toBe('-1e-4');
+    expect(formatScientificValue(-0.04, 0)).toBe('0');
+    expect(formatScientificValue(100, 0)).toBe('100');
+    expect(formatScientificValue(10, 0)).toBe('10');
+    expect(formatScientificValue(12.4, 0)).toBe('12');
+    expect(formatScientificValue(12.6, 0)).toBe('13');
+    expect(formatScientificValue(0, 0)).toBe('0');
+    expect(formatScientificValue(Number.NaN, 0)).toBe('—');
+  });
+
+  it('generates integer-only nice ticks for Rank p axes without fractional labels like 3.75 or 6.5', () => {
+    const rank12 = buildNiceTicks(1, 12, 5, true);
+    expect(rank12.length).toBeGreaterThanOrEqual(3);
+    for (const t of rank12) {
+      expect(Number.isInteger(t)).toBe(true);
+      expect(t).toBeGreaterThanOrEqual(1);
+      expect(t).toBeLessThanOrEqual(12);
+    }
+    expect(rank12).not.toContain(3.75);
+    expect(rank12).not.toContain(6.5);
+
+    const rank5 = buildNiceTicks(1, 5, 5, true);
+    expect(rank5).toEqual([1, 2, 3, 4, 5]);
+
+    const linear = buildNiceTicks(0, 1, 5, false);
+    expect(linear[0]).toBe(0);
+    expect(linear[linear.length - 1]).toBe(1);
+  });
+
+  it('generates clean logarithmic ticks for multi-decade and single-decade positive ranges', () => {
+    const decades = buildLogTicks(1e-3, 10);
+    expect(decades).toEqual([0.001, 0.01, 0.1, 1, 10]);
+
+    const narrow = buildLogTicks(0.15, 0.9);
+    expect(narrow.length).toBeGreaterThanOrEqual(2);
+    for (const t of narrow) {
+      expect(t).toBeGreaterThanOrEqual(0.15);
+      expect(t).toBeLessThanOrEqual(0.9);
+    }
+  });
+
+  it('renders clipPath, integer X ticks, log Y scale, directLabels with collision avoidance, and standalone SVG export with zero var(-- references', () => {
+    const rankX = Array.from({ length: 12 }, (_, i) => i + 1);
+    const convSeries: PlotSeries1D[] = [
+      {
+        id: 'vanilla',
+        label: 'Vanilla DeepONet',
+        values: [40, 32, 26, 21, 17, 14, 12, 10, 9, 8.2, 7.6, 7.2],
+        color: '#2B5B84',
+      },
+      {
+        id: 'pod',
+        label: 'POD-DeepONet',
+        values: [30, 18, 10, 6, 4, 2.8, 2.2, 1.9, 1.7, 1.6, 1.55, 1.5],
+        color: '#2E6F5E',
+      },
+      {
+        id: 'qr',
+        label: 'Two-Step QR',
+        values: [28, 16, 9, 5.5, 3.8, 2.7, 2.1, 1.85, 1.68, 1.58, 1.52, 1.48],
+        color: '#9C4A2D',
+      },
+    ];
+
+    const { container } = render(
+      <StrictMode>
+        <ScientificPlot1D
+          x={rankX}
+          series={convSeries}
+          xLabel="Rank p"
+          yLabel="Relative L² Error (%)"
+          title="Rank-p Convergence"
+          integerXTicks
+          yScale="log"
+          directLabels
+          highlightXIndex={5}
+          showExport
+        />
+      </StrictMode>,
+    );
+
+    // 1. <defs><clipPath> present and applied to series paths
+    const clipPath = container.querySelector('defs clipPath');
+    expect(clipPath).not.toBeNull();
+    const clipId = clipPath?.getAttribute('id');
+    expect(clipId).toBeTruthy();
+    const clippedGroups = container.querySelectorAll(
+      `g[clip-path="url(#${clipId})"]`,
+    );
+    expect(clippedGroups.length).toBeGreaterThanOrEqual(2);
+
+    // 2. Integer X-axis ticks (no 3.75 or 6.5)
+    const xTickTexts = Array.from(
+      container.querySelectorAll('[data-testid="plot1d-xtick"] text'),
+    ).map((el) => el.textContent ?? '');
+    expect(xTickTexts.length).toBeGreaterThanOrEqual(3);
+    for (const label of xTickTexts) {
+      expect(label).not.toContain('.');
+    }
+
+    // 3. Direct endpoint labels rendered & de-overlapped (>= 12px vertical separation)
+    const directLabelEls = Array.from(
+      container.querySelectorAll('[data-direct-label]'),
+    );
+    expect(directLabelEls).toHaveLength(3);
+    const ys = directLabelEls
+      .map((el) => Number(el.getAttribute('y')))
+      .sort((a, b) => a - b);
+    for (let i = 1; i < ys.length; i++) {
+      expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(12);
+    }
+
+    // 4. Standalone SVG export resolves ALL var(--...) variables and inserts backdrop + title
+    const svgEl = container.querySelector('svg[role="group"]') as SVGSVGElement;
+    expect(svgEl).not.toBeNull();
+    const exportedSvg = serializeStandaloneSvg(svgEl, 'Rank-p Convergence');
+    expect(exportedSvg).not.toContain('var(--');
+    expect(exportedSvg).toContain('data-export-backdrop="true"');
+    expect(exportedSvg).toContain('data-export-title="true"');
+    expect(exportedSvg).toContain('Rank-p Convergence');
+
+    // Verify handleExportSvg passes standalone SVG (with zero var(--) to Blob
+    const origBlob = globalThis.Blob;
+    const capturedBlobs: string[] = [];
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:standalone-svg');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    globalThis.Blob = class extends origBlob {
+      constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
+        super(parts, options);
+        if (parts && typeof parts[0] === 'string') {
+          capturedBlobs.push(parts[0]);
+        }
+      }
+    };
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /export.*svg/i }));
+      expect(capturedBlobs).toHaveLength(1);
+      expect(capturedBlobs[0]).not.toContain('var(--');
+      expect(capturedBlobs[0]).toContain('Rank-p Convergence');
+    } finally {
+      globalThis.Blob = origBlob;
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+    }
   });
 });

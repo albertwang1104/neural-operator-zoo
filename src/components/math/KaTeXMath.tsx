@@ -123,7 +123,7 @@ export const KaTeXBlock = memo(function KaTeXBlock({
   if (rendered.html === null) {
     return (
       <div
-        className={`katex-block-wrapper katex-fallback overflow-x-auto px-3 py-2 ${className}`.trim()}
+        className={`katex-block-wrapper katex-fallback min-w-0 max-w-full overflow-x-auto px-3 py-2 ${className}`.trim()}
         data-katex-error="true"
         title={rendered.error ?? 'LaTeX render error'}
       >
@@ -134,7 +134,7 @@ export const KaTeXBlock = memo(function KaTeXBlock({
 
   return (
     <div
-      className={`katex-block-wrapper overflow-x-auto ${className}`.trim()}
+      className={`katex-block-wrapper min-w-0 max-w-full overflow-x-auto ${className}`.trim()}
       dangerouslySetInnerHTML={{ __html: rendered.html }}
     />
   );

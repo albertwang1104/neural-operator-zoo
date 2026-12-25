@@ -54,7 +54,7 @@ export const PaperNode = memo(function PaperNode({
             ? `0 0 0 1px ${accentColor}, var(--shadow-card)`
             : 'var(--shadow-card)',
       }}
-      className={`group relative flex cursor-pointer overflow-hidden rounded-lg border bg-surface text-left transition-all duration-150 ${
+      className={`group relative flex cursor-pointer overflow-hidden rounded-lg border bg-surface text-left transition-[transform,opacity,border-color,box-shadow] duration-150 ${
         isDimmed ? 'opacity-25' : 'opacity-100 hover:-translate-y-0.5'
       }`}
     >

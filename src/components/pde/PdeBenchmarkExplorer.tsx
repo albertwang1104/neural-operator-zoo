@@ -175,10 +175,15 @@ function PdeView1D({ dataset, sampleIdx, compact }: View1DProps) {
               type="button"
               aria-pressed={isShown}
               onClick={() => toggleModel(model.id)}
+              style={
+                isShown
+                  ? { backgroundColor: 'var(--accent-tint)' }
+                  : undefined
+              }
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
                 isShown
-                  ? 'border-accent/50 bg-accent/10 text-ink'
-                  : 'border-hairline bg-subtle/40 text-ink-muted line-through'
+                  ? 'border-accent text-ink font-semibold'
+                  : 'border-hairline bg-subtle/60 text-ink-muted line-through'
               }`}
             >
               <span
@@ -188,7 +193,7 @@ function PdeView1D({ dataset, sampleIdx, compact }: View1DProps) {
               />
               <span>{model.name}</span>
               {pred && (
-                <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary tabular-nums">
+                <span className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink tabular-nums">
                   {(pred.relL2 * 100).toFixed(2)}%
                 </span>
               )}
@@ -325,10 +330,10 @@ function PdeView1DSpacetime({
               aria-pressed={isActive}
               title={!pred ? '此樣本未包含該模型預測' : undefined}
               onClick={() => onSelectModel(model.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 isActive
-                  ? 'border-accent bg-accent text-white dark:text-slate-950'
-                  : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle/70'
+                  ? 'border-accent bg-accent font-semibold text-on-accent shadow-xs'
+                  : 'border-hairline bg-surface font-medium text-ink hover:border-border-strong hover:bg-subtle/70'
               }`}
             >
               <span
@@ -341,9 +346,9 @@ function PdeView1DSpacetime({
               <span>{model.name}</span>
               {pred ? (
                 <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                     isActive
-                      ? 'bg-black/15 text-white dark:bg-black/15 dark:text-slate-950'
+                      ? 'bg-black/20 text-white dark:bg-white/30 dark:text-slate-950'
                       : 'bg-subtle text-ink-secondary'
                   }`}
                 >
@@ -377,6 +382,7 @@ function PdeView1DSpacetime({
             onHover={setCrosshair}
             showExport={!compact}
             compact={compact}
+            aspectSquare={false}
           />
           <ScientificCanvas2D
             data={activePred.pred}
@@ -393,6 +399,7 @@ function PdeView1DSpacetime({
             onHover={setCrosshair}
             showExport={!compact}
             compact={compact}
+            aspectSquare={false}
           />
           <ScientificCanvas2D
             data={activePred.absError}
@@ -409,6 +416,7 @@ function PdeView1DSpacetime({
             onHover={setCrosshair}
             showExport={!compact}
             compact={compact}
+            aspectSquare={false}
           />
         </div>
       ) : (
@@ -565,10 +573,10 @@ function PdeView2D({
               aria-pressed={isActive}
               title={!pred ? '此樣本未包含該模型預測' : undefined}
               onClick={() => onSelectModel(model.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 isActive
-                  ? 'border-accent bg-accent text-white dark:text-slate-950'
-                  : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle/70'
+                  ? 'border-accent bg-accent font-semibold text-on-accent shadow-xs'
+                  : 'border-hairline bg-surface font-medium text-ink hover:border-border-strong hover:bg-subtle/70'
               }`}
             >
               <span
@@ -581,9 +589,9 @@ function PdeView2D({
               <span>{model.name}</span>
               {pred ? (
                 <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                     isActive
-                      ? 'bg-black/15 text-white dark:bg-black/15 dark:text-slate-950'
+                      ? 'bg-black/20 text-white dark:bg-white/30 dark:text-slate-950'
                       : 'bg-subtle text-ink-secondary'
                   }`}
                 >
@@ -1130,17 +1138,17 @@ export function PdeBenchmarkExplorer({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => handleSelectTab(entry.id, false)}
-                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
                   isActive
-                    ? 'border-accent bg-accent text-white dark:text-slate-950'
-                    : 'border-hairline bg-surface text-ink hover:border-border-strong hover:bg-subtle/70'
+                    ? 'border-accent bg-accent font-semibold text-on-accent'
+                    : 'border-hairline bg-surface font-medium text-ink hover:border-border-strong hover:bg-subtle/70'
                 }`}
               >
                 <span>{entry.title}</span>
                 <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
                     isActive
-                      ? 'bg-black/15 text-white dark:bg-black/15 dark:text-slate-950'
+                      ? 'bg-black/20 text-white dark:bg-white/30 dark:text-slate-950'
                       : 'bg-subtle text-ink-muted'
                   }`}
                 >
@@ -1157,7 +1165,7 @@ export function PdeBenchmarkExplorer({
                 key={tabId}
                 className={`inline-flex items-center rounded-lg border transition-colors ${
                   isActive
-                    ? 'border-accent bg-accent text-white dark:text-slate-950'
+                    ? 'border-accent bg-accent font-semibold text-on-accent'
                     : 'border-emerald-600/40 bg-emerald-500/10 text-ink'
                 }`}
               >
@@ -1170,9 +1178,9 @@ export function PdeBenchmarkExplorer({
                 >
                   <span>{dataset.titleZh || dataset.title}</span>
                   <span
-                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
                       isActive
-                        ? 'bg-black/15 text-white dark:bg-black/15 dark:text-slate-950'
+                        ? 'bg-black/20 text-white dark:bg-white/30 dark:text-slate-950'
                         : 'bg-emerald-600/20 text-emerald-800 dark:text-emerald-300'
                     }`}
                   >

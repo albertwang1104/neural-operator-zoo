@@ -162,7 +162,7 @@ export function TimelineView({
                         ? `0 0 0 1.5px ${accentColor}, var(--shadow-card)`
                         : undefined,
                     }}
-                    className="editorial-card group relative flex w-full cursor-pointer overflow-hidden rounded-xl text-left transition-all hover:-translate-y-0.5 hover:border-border-strong"
+                    className="editorial-card group relative flex w-full cursor-pointer overflow-hidden rounded-xl text-left transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-border-strong"
                   >
                     <div
                       className="w-1.5 shrink-0"

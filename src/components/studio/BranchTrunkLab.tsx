@@ -697,9 +697,9 @@ export function BranchTrunkLab({
                       </span>
                       <div className="relative h-3.5 flex-1 overflow-hidden rounded-sm bg-subtle">
                         <div
-                          className="h-full rounded-sm transition-all duration-150"
+                          className="h-full w-full origin-left rounded-sm transition-[transform,opacity] duration-150"
                           style={{
-                            width: `${widthPct}%`,
+                            transform: `scaleX(${(widthPct / 100).toFixed(4)})`,
                             backgroundColor: isPositive
                               ? activeModel.color
                               : '#B2182B',
@@ -778,6 +778,8 @@ export function BranchTrunkLab({
                 height={230}
                 highlightXIndex={effectiveRankP - 1}
                 showExport
+                integerXTicks
+                directLabels
               />
             </div>
 
