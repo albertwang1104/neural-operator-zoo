@@ -15,6 +15,7 @@ const EXPECTED_TRACKS = [
   { id: 'multi-uq', color: '#6D4C91', darkColor: '#B99CE0' },
   { id: 'geometry-hybrid', color: '#9E6B1E', darkColor: '#EAB866' },
   { id: 'operator-baselines', color: '#4A5568', darkColor: '#A0AEC0' },
+  { id: 'interface-problems', color: '#A22C58', darkColor: '#F08AB0' },
 ] as const;
 
 const VALID_PDE_DEMO_IDS = new Set([
@@ -65,10 +66,10 @@ function collectProseFields(paper: Paper): Array<[string, string]> {
 describe('Verified Neural Operator Zoo Corpus', () => {
   const corpus = compileCorpus(DATA_DIR);
 
-  it('compiles cleanly with >= 47 papers (exact 47) spanning all 6 thematic tracks', () => {
-    expect(corpus.tracks).toHaveLength(6);
-    expect(corpus.papers.length).toBeGreaterThanOrEqual(47);
-    expect(corpus.papers).toHaveLength(47);
+  it('compiles cleanly with >= 51 papers (exact 51) spanning all 7 thematic tracks', () => {
+    expect(corpus.tracks).toHaveLength(7);
+    expect(corpus.papers.length).toBeGreaterThanOrEqual(51);
+    expect(corpus.papers).toHaveLength(51);
 
     const trackById = new Map(corpus.tracks.map((t) => [t.id, t]));
     for (const expected of EXPECTED_TRACKS) {
@@ -76,12 +77,17 @@ describe('Verified Neural Operator Zoo Corpus', () => {
       expect(track, `Missing track ${expected.id}`).toBeDefined();
       expect(track?.color).toBe(expected.color);
       expect(track?.darkColor).toBe(expected.darkColor);
+      expect(
+        track?.description,
+        `Raw $ delimiter in tracks.yaml description for ${expected.id}`,
+      ).not.toContain('$');
 
       const count = corpus.papers.filter((p) => p.track === expected.id).length;
+      const minPapers = expected.id === 'interface-problems' ? 4 : 5;
       expect(
         count,
-        `Track ${expected.id} should have at least 5 papers`,
-      ).toBeGreaterThanOrEqual(5);
+        `Track ${expected.id} should have at least ${minPapers} papers`,
+      ).toBeGreaterThanOrEqual(minPapers);
     }
   });
 
@@ -259,6 +265,17 @@ describe('Verified Neural Operator Zoo Corpus', () => {
     for (const id of frontierIds) {
       expect(idSet.has(id), `Missing Wave 4 frontier paper: ${id}`).toBe(true);
     }
+    const interfacePrecursorIds = [
+      'hu2022dcsnn',
+      'tseng2023stokesdccpinn',
+      'sarma2024ipinns',
+      'chang2024stokesmac',
+    ];
+    for (const id of interfacePrecursorIds) {
+      expect(idSet.has(id), `Missing interface/Stokes precursor paper: ${id}`).toBe(
+        true,
+      );
+    }
   });
 
   it('has consistent architectureDiff metadata and valid PDE demo cross-links', () => {
@@ -266,6 +283,12 @@ describe('Verified Neural Operator Zoo Corpus', () => {
     for (const demoId of VALID_PDE_DEMO_IDS) {
       demoCoverage.set(demoId, 0);
     }
+
+    const allowedInterfaceDiagrams = new Set([
+      'deeponet',
+      'fno',
+      'interface_solver',
+    ]);
 
     for (const paper of corpus.papers) {
       if (paper.track === 'operator-baselines') {
@@ -277,6 +300,17 @@ describe('Verified Neural Operator Zoo Corpus', () => {
           paper.architectureDiff.deeponetContrast,
           `Operator baseline ${paper.id} must define deeponetContrast`,
         ).not.toBeNull();
+      } else if (paper.track === 'interface-problems') {
+        expect(
+          allowedInterfaceDiagrams.has(paper.architectureDiff.baseDiagram),
+          `Interface track paper ${paper.id} has unexpected baseDiagram "${paper.architectureDiff.baseDiagram}"`,
+        ).toBe(true);
+        if (paper.architectureDiff.baseDiagram !== 'deeponet') {
+          expect(
+            paper.architectureDiff.deeponetContrast,
+            `Non-DeepONet interface paper ${paper.id} must define deeponetContrast`,
+          ).not.toBeNull();
+        }
       } else {
         expect(
           paper.architectureDiff.baseDiagram,

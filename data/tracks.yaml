@@ -35,3 +35,9 @@ tracks:
     color: "#4A5568"
     darkColor: "#A0AEC0"
     description: 收錄與 DeepONet 平行演進的核心算子家族（GNO、FNO、CNO）、算子 Transformer（OFormer、GNOT、Transolver）與多 PDE 預訓練基礎模型（ICON、PROSE、DPOT、Poseidon）。
+  - id: interface-problems
+    titleZh: 介面問題與不連續場算子
+    titleEn: Interface & Discontinuous Operators
+    color: "#A22C58"
+    darkColor: "#F08AB0"
+    description: 聚焦橢圓與 Stokes 介面偏微分方程之不連續係數、解值跳躍、導數尖點與奇異力挑戰，串聯 (d+1) 維座標擴增與混合前驅求解器、子域分解算子（IONet）、Level-Set 可變介面算子（XI-DeepONet）、局部解析基底（PI-TFPONet）、Walsh-Hadamard 譜算子（WHNO）、正交 ELM 加速（ELM-IONet）與潛在介面嵌入（φ-DeepONet）。

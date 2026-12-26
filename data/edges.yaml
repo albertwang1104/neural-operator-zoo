@@ -293,3 +293,24 @@ edges:
     relation: foundation_evolution
     label: 突破 2D 均勻網格多尺度基礎模型限制，透過 2D-to-3D 統一補零與不對稱歸一化實現跨維度物理預訓練
 
+  # ── 8. Interface Problems & Discontinuous Operators (Precursors) ───────────
+  - source: wang2021pideeponet
+    target: hu2022dcsnn
+    relation: contrasts_with
+    label: 對比參數化物理資訊算子與單實例 (d+1) 維座標擴增淺層介面求解器（DCSNN），為後續介面算子奠定不連續表徵基礎
+  - source: hu2022dcsnn
+    target: tseng2023stokesdccpinn
+    relation: extends
+    label: 將 (d+1) 維座標擴增延伸至不可壓縮 Stokes 介面問題，以雙擴增特徵（壓力指示函數＋速度尖點水平集）耦合應力平衡
+  - source: hu2022dcsnn
+    target: chang2024stokesmac
+    relation: hybrids_with
+    label: 將淺層介面神經網路專用於學習 Stokes 奇異跳躍部分，並與經典交錯網格 MAC／Uzawa 正則求解器結合
+  - source: tseng2023stokesdccpinn
+    target: chang2024stokesmac
+    relation: contrasts_with
+    label: 對比純軟約束無網格 Stokes 雙擴增 PINN 與奇異–正則分解之混合 MAC 有限差分格式（兼顧二階收斂與嚴格無散度）
+  - source: wang2021pideeponet
+    target: sarma2024ipinns
+    relation: extends
+    label: 於物理資訊網路中引入跨子域權重共享與子域專屬激活函數（I-PINNs），精簡捕捉銳利介面不連續性
