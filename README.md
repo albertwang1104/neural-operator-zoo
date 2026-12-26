@@ -13,11 +13,11 @@
 | --- | --- | --- |
 | **Macro（宏觀譜系）** | `#/` Overview & `#/paper/:id` | **57 篇已查證論文**（涵蓋 1995–2026 前沿基礎模型、KAN／共形 UQ／RK4 時間積分變體與 **Elliptic → Stokes 介面問題專題**）、**89 條演化有向邊**、**7 大主題軌道（Tracks）**。支援 Dagre 有向無環圖（DAG）演化圖譜、時間軸（Timeline）與卡片目錄（Directory）切換；提供 **4 條導覽閱讀路徑（Guided Reading Paths，含介面與 Stokes 算子專題）**、單實例介面求解器 `前驅` 徽章標示與篩選集合一鍵 **批次匯出 `.bib`**；點擊節點可開啟側欄快速預覽（Slide-Over Drawer）或進入完整論文精讀頁（含 KaTeX 公式推導、上下游脈絡、一鍵 BibTeX 複製與內嵌 PDE 預覽）。支援 `Cmd/Ctrl + K` 全域檢索。 |
 | **Meso（中觀架構）** | `#/studio` Studio A | **6 區塊 Vanilla DeepONet 差異引擎（Diff Engine）**：針對 `input`、`branch`、`trunk`、`fusion`、`loss`、`geometry` 六大模組以視覺化高亮與公式對照呈現每篇變體論文的具體改動；支援 **雙論文並排比較（Compare Mode，含 `IONet vs XI-DeepONet` 快速對比）**。非 DeepONet 論文自動切換至 **6 套專屬互動架構藍圖**（`fno`、`gno`、`cno`、`transformer`、`foundation`、`interface_solver`，合計 **7 大架構藍圖家族**）並提供對照 DeepONet 的結構權衡表。內建 **Branch–Trunk 基底合成互動實驗室**（即時調整基底秩 $p$ 與係數 $b_k(u)$ 觀察 $\sum_{k=1}^{p} b_k(u)\tau_k(y)$ 的函數重建）。 |
-| **Micro（微觀數值）** | `#/studio` Studio B & `#/matrix` Matrix | **4 組可重現 CPU PDE 基準實驗**：涵蓋 1D 反導數（正交基底與兩階段 QR）、1D 線性遷移波（Kolmogorov $n$-width 瓶頸與 Shift-DeepONet）、1D 黏性 Burgers 方程（少資料下 `torch.autograd` 物理殘差 vs. 1D FNO 時空切片）與 2D Darcy 流（4 面板熱圖、同步十字準線與 **2D Rank-$p$ 空間模態即時截斷重建**）；並提供 **相對 $L^2$ 誤差衰減曲線** 與 **參數量–精度 Pareto 前緣散點圖**。**Matrix 比較矩陣**內建 **4 題選型決策精靈（Decision Wizard，含介面跳躍／高對比不連續場維度）**（輸出 Top 3 推薦與一鍵雙論文 Diff Studio 對比）、多維度篩選排序、釘選最多 4 篇並排比較，以及一鍵 **CSV / Markdown / 批次 `.bib`（含釘選 `.bib`）** 匯出。 |
+| **Micro（微觀數值）** | `#/studio` Studio B & `#/matrix` Matrix | **5 組可重現 CPU PDE 基準實驗**：涵蓋 1D 反導數（正交基底與兩階段 QR）、1D 線性遷移波（Kolmogorov $n$-width 瓶頸與 Shift-DeepONet）、1D 黏性 Burgers 方程（少資料下 `torch.autograd` 物理殘差 vs. 1D FNO 時空切片）、2D Darcy 流（4 面板熱圖、同步十字準線與 **2D Rank-$p$ 空間模態即時截斷重建**）與 **2D 橢圓介面方程（可變半徑強跳躍、$\phi=0$ 零水平集輪廓疊圖，對照 Vanilla DeepONet / Fixed-IONet / XI-DeepONet / 閉式 ELM-IONet）**；並提供 **相對 $L^2$ 誤差衰減曲線** 與 **參數量–精度 Pareto 前緣散點圖**。**Matrix 比較矩陣**內建 **4 題選型決策精靈（Decision Wizard，含介面跳躍／高對比不連續場維度）**（輸出 Top 3 推薦與一鍵雙論文 Diff Studio 對比）、多維度篩選排序、釘選最多 4 篇並排比較，以及一鍵 **CSV / Markdown / 批次 `.bib`（含釘選 `.bib`）** 匯出。 |
 
 ### 專題深度調研（Deep Research Surveys）
 
-- [**介面問題神經算子學習深度調研：從橢圓介面算子邁向 Stokes 介面算子**](docs/research/interface-operator-learning-survey.md)：完整推導參數化橢圓介面與兩相不可壓縮 Stokes 介面方程之跳躍／應力平衡結構，剖析標準 DeepONet／FNO 的五重失效機制，系統對照 Track 7 全部 10 篇論文（四大設計範式），精讀深析 **IONet vs. XI-DeepONet vs. ELM-IONet**，並提出具體的 **Stokes 介面神經算子設計藍圖**（雙擴增 Trunk、三條無散度約束路線權衡、高黏度比條件數平衡與 `Stokes-ELM-IONet` 加速構想）。
+- [**介面問題神經算子學習深度調研：從橢圓介面算子邁向 Stokes 介面算子**](docs/research/interface-operator-learning-survey.md)：完整推導參數化橢圓介面與兩相不可壓縮 Stokes 介面方程之跳躍／應力平衡結構，剖析標準 DeepONet／FNO 的五重失效機制，系統對照 Track 7 全部 10 篇論文（四大設計範式），精讀深析 **IONet vs. XI-DeepONet vs. ELM-IONet**，提出具體的 **Stokes 介面神經算子設計藍圖**（雙擴增 Trunk、三條無散度約束路線權衡、高黏度比條件數平衡與 `Stokes-ELM-IONet` 加速構想），並完整彙整第 5 組基準 `elliptic_interface_2d`（`seed=42`）之實測精度、耗時與跨半徑分層診斷。
 
 ---
 
@@ -114,7 +114,7 @@ npm run build:corpus && npm test
 
 ---
 
-## 重現 4 組 CPU PDE 數值基準（Reproducible CPU PDE Benchmarks）
+## 重現 5 組 CPU PDE 數值基準（Reproducible CPU PDE Benchmarks）
 
 `experiments/` 目錄提供完全確定性（固定隨機種子 `seed=42`）、無需 GPU 即可於一般 CPU 幾分鐘內完整重跑的 PyTorch / SciPy 數值基準管線。
 
@@ -126,7 +126,7 @@ python3 -m venv .venv
 .venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2,<3"
 .venv/bin/pip install -r experiments/requirements.txt
 
-# 依序重跑全部 4 組基準並覆寫 public/data/pde/*.json 與 manifest.json
+# 依序重跑全部 5 組基準並覆寫 public/data/pde/*.json 與 manifest.json
 .venv/bin/python experiments/run_all.py
 
 # 執行 Python 基準完整性與匯入器測試（pytest）
@@ -148,6 +148,10 @@ python3 -m venv .venv
 | **2D Darcy Flow** (`darcy_2d`) | `2d` (`32×32`, 5 點有限體積稀疏求解器) | Vanilla DeepONet | 54,353 | **14.51%** (`0.1451`) | 逐點座標 MLP 難以在有限預算下捕獲高頻非均質係數場 |
 | | | POD-DeepONet | 48,440 | **3.03%** (`0.0303`) | 2D POD 主空間模態顯著提升橢圓場重建精度 |
 | | | 2D FNO | 481,781 | **2.31%** (`0.0231`) | 2D FFT 譜卷積在規則網格上達成最低測試誤差 |
+| **2D Elliptic Interface** (`elliptic_interface_2d`) | `2d` (`32×32`, 可變圓半徑 $r_0 \in [0.35, 0.65]$, $\alpha^+ \in [10, 50]$) | Vanilla DeepONet | 54,353 | **15.62%** (`0.15617`) | 平滑 `Tanh` Trunk 跨介面強跳躍過度平滑並於 $\phi=0$ 產生環狀過衝 |
+| | | IONet (Fixed $r=0.5$) | 108,706 | **10.92%** (`0.10921`) | 僅於 $r_0 \approx 0.5$ 精確（`0.0315`），半徑偏離時雙倍參數仍嚴重退化 |
+| | | XI-DeepONet | 54,625 | **1.49%** (`0.014892`) | 水平集 $[\alpha,\phi]$ 與擴增 Trunk $(x,y,|\phi|,I_\phi)$ 跨全半徑誤差降 10.5 倍 |
+| | | ELM-IONet | 6,400 | **0.41%** (`0.004134`) | 延拓投影＋雙側 QR 預條件閉式解僅耗 `1.53 s` CPU 達成最低誤差 |
 
 ---
 
@@ -183,8 +187,8 @@ neural-operator-zoo/
 │   ├── build-corpus.ts            # YAML -> src/generated/corpus.json 編譯與驗證器
 │   └── import_bibtex.py           # Zotero BibTeX 匯入與 arXiv/OpenAlex 補全 CLI
 ├── experiments/
-│   ├── run_all.py                 # 4 組 CPU PDE 基準主執行器（seed=42）
-│   ├── pde_*.py                   # Antiderivative / Advection / Burgers / Darcy2D 實作
+│   ├── run_all.py                 # 5 組 CPU PDE 基準主執行器（seed=42）
+│   ├── pde_*.py                   # Antiderivative / Advection / Burgers / Darcy2D / EllipticInterface2D 實作
 │   └── requirements.txt           # Python 實驗與匯入環境相依表
 ├── public/
 │   ├── data/pde/*.json            # 預計算 PDE 基準輸出與 manifest.json

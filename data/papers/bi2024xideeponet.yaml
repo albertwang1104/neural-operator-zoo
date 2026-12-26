@@ -121,4 +121,5 @@ matrixAttributes:
   primaryPdes:
     - "1D/2D Variable-Interface Elliptic PDE"
     - "High-Contrast Circular & Petal-Shaped Interface"
-pdeDemoIds: []
+pdeDemoIds:
+  - elliptic_interface_2d

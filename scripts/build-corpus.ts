@@ -462,6 +462,11 @@ export function buildPdeDatasetJsonSchema(): Record<string, unknown> {
                   description:
                     '2D ground truth field of shape [grid.y.length][grid.x.length]',
                 },
+                interfaceLevelSet: {
+                  ...numberArray2D,
+                  description:
+                    'Optional 2D signed level-set field phi(x, y) of shape [grid.y.length][grid.x.length] whose zero contour phi = 0 marks an embedded interface',
+                },
                 predictions: {
                   type: 'object',
                   additionalProperties: { $ref: '#/$defs/Prediction2D' },

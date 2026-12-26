@@ -112,4 +112,5 @@ matrixAttributes:
   primaryPdes:
     - "1D/2D Parametric Elliptic Interface"
     - "Multi-Subdomain Discontinuous Coefficient Poisson"
-pdeDemoIds: []
+pdeDemoIds:
+  - elliptic_interface_2d

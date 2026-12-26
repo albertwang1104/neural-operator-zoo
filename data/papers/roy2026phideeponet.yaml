@@ -116,4 +116,5 @@ matrixAttributes:
     - "1D/2D Multi-Interface Elliptic PDE"
     - "Discontinuous Input & Strong Jump Interface"
     - "2D Petal-Shaped Interface"
-pdeDemoIds: []
+pdeDemoIds:
+  - elliptic_interface_2d

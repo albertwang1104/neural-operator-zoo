@@ -120,4 +120,5 @@ matrixAttributes:
     - "1D/2D/3D Parametric Elliptic Interface"
     - "2D Flower-Shaped & Variable-Radius Interface"
     - "3D Spherical Interface with Strong Jump"
-pdeDemoIds: []
+pdeDemoIds:
+  - elliptic_interface_2d

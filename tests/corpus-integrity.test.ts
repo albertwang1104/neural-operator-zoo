@@ -23,6 +23,7 @@ const VALID_PDE_DEMO_IDS = new Set([
   'advection_1d',
   'burgers_1d',
   'darcy_2d',
+  'elliptic_interface_2d',
 ]);
 
 function collectProseFields(paper: Paper): Array<[string, string]> {

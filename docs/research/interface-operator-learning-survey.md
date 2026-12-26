@@ -1,8 +1,8 @@
 # 介面問題神經算子學習深度調研：從橢圓介面算子邁向 Stokes 介面算子
 
-> **文件範圍**：`neural-operator-zoo` Wave 1 專題研究綜述（對應 Track 7 `interface-problems`：10 篇已查證核心文獻、57 篇總語料、89 條演化有向邊）  
+> **文件範圍**：`neural-operator-zoo` 介面算子學習專題綜述與實證基準報告（對應 Track 7 `interface-problems`：10 篇已查證核心文獻、57 篇總語料、89 條演化有向邊與第 5 組可重現 CPU PDE 基準 `elliptic_interface_2d`）  
 > **目標讀者**：科學計算機器學習（SciML）、偏微分方程數值方法與兩相流體介面問題研究者  
-> **互動導覽**：搭配本專案之譜系圖譜（Guided Path #4「介面與 Stokes 算子專題（7 篇）」）、Studio A 互動藍圖（含 `interface_solver` 前驅藍圖與 `IONet vs XI-DeepONet` 快速對比）及 Matrix 選型精靈（`'interface'` 決策維度）閱讀。
+> **互動導覽**：搭配本專案之譜系圖譜（Guided Path #4「介面與 Stokes 算子專題（7 篇）」）、Studio A 互動藍圖（含 `interface_solver` 前驅藍圖與 `IONet vs XI-DeepONet` 快速對比）、Studio B 第 5 組 `2D Elliptic Interface` 基準（支援 $\phi(x, y) = 0$ 零水平集輪廓疊圖）及 Matrix 選型精靈（`'interface'` 決策維度）閱讀。
 
 ---
 
@@ -160,7 +160,7 @@ $$\mathcal{G}_\theta(a)(\mathbf{x}) = \sum_{k=1}^{p} b_k\!\big(a(\mathbf{y}_1), 
 | **IONet** (`算子`) | I. 域分解 | 固定介面（須重訓） | 強跳躍＋弱尖點（原生） | 低／零內部資料（DD/PI） | 隨 $I$ 線性膨脹（$I$ 個 Trunk） | 172K–213K 參數，Adam（0.17–0.76 h） | 1D $[\![u]\!]=1$: DD `3.95e-3`, PI `8.30e-3`（vs. PI-DeepONet `4.70e-1`） |
 | **XI-DeepONet** (`算子`) | II. 水平集擴增 | **原生支援可變介面** | 弱尖點原生；強跳躍須減法延拓 | 零內部資料（PI）或配對 | 單水平集雙相為主 | ~134K–142K 參數，一次訓練泛化全族 | 1D 9 介面 `5.2e-3`（耗時僅 IONet 42%）；2D $10^3$ 對比可變圓 `1.30e-3`–`5.08e-3` |
 | **PI-TFPONet** (`算子`) | III. 局部解析基底 | 固定貼合單元網格 | 強跳躍＋弱尖點＋薄內層 | 零內部資料（免 PDE 殘差） | 單元原生支援多介面 | 粗網格（32 / $16^2$）訓推 8× 細網格 | 1D 奇異攝動 $a=10^{-3}$: `9.61e-3`（vs. PI-IONet `7.99e-1`）；2D 奇異 `1.07e-2` |
-| **WHNO** (`算子`) | IV. 非平滑譜基底 | **原生支援任意多夾雜** | 階躍係數弱尖點與激波 | 高（6.4K–18K 配對場） | **無需追蹤，原生多夾雜** | 1.555M 參數，2D FWHT $O(N\log N)$ | 2D 不連續熱傳導 MAE `0.01531`（FNO `0.01663`）；CV 集成 MSE 降 35% |
+| **WHNO** (`算子`) | IV. 非平滑譜基底 | **原生支援任意多夾雜** | 階躍係數弱尖點與激波 | 高（6.4K–18K 配對場） | **無需追蹤，原生多夾雜** | 1.555M 參數，2D FWHT $O(N\log N)$ | 2D 不連續熱傳導 MAE `0.01531`（FNO `0.01663`）；CV 集成 MSE 較 FNO 降 35% |
 | **ELM-IONet** (`算子`) | III. 隨機正交＋擴增 | 支援參數化可變半徑 | 強跳躍＋弱尖點（原生） | DD 配對 或 PI 零內部資料 | 擴增座標易推廣 | 28.8K 參數，DDELM 閉式解 **0.16–1.21 s** | 1D $[\![u]\!]=1$: `4.62e-7`（0.17 s）；2D 五瓣花 `7.91e-5`（1.21 s）；3D 球 `4.28e-4` |
 | **$\phi$-DeepONet** (`算子`) | II. 潛在類別嵌入 | 固定多介面拓撲 | 強跳躍＋弱尖點（原生） | 零內部資料（PI + SOAP） | **單一 Trunk 高效多介面** | 5 子域耗時僅 IONet 之 42%（Cost 1.14 vs 2.71） | 1D 單介面 `3.45e-3`；1D 4 介面 5 子域 `1.18e-2`（vs. PI-DeepONet `2.29e+0`） |
 
@@ -272,7 +272,7 @@ $$\mathbf{b}^{(u)}(\boldsymbol{\eta}) = \mathbf{W}_u\Big(\mathbf{b}_{\text{geom}
 
 此設計具備兩大結構性優勢：
 1. **速度連續性硬保證**：由於 $\Phi_{\text{cusp}}(\mathbf{x})$ 於 $\Gamma$ 上連續為零，$[\![\mathbf{u}_\theta]\!]_\Gamma \equiv \mathbf{0}$ 恆成立，無需額外速度跳躍懲罰項；
-2. **極簡解析應力跳躍計算**：承襲 `Stokes DCC-PINN`（Tseng & Lai, Eqs. 3.4–3.7），壓力跳躍與黏性梯度跳躍可直接由 Trunk 閉式表達：
+2. **極簡解析應力跳躍計算**：承襲 `Stokes DCC-PINN`（Tseng & Lai, Eqs. 3.4–3.7），壓力跳躍與黏性梯度跳躍（以 $\Phi_{\text{cusp}} = |\phi|$ 為例）可直接由 Trunk 閉式表達：
    $$[\![p_\theta]\!]_\Gamma(\mathbf{x}_\Gamma) = \sum_{k=1}^{m_p} b_k^{(p)}(\boldsymbol{\eta})\Big(t_k^{(p)}(\mathbf{x}_\Gamma, +1) - t_k^{(p)}(\mathbf{x}_\Gamma, -1)\Big),$$
    $$[\![\mu \nabla u_{\theta,j}]\!]_\Gamma(\mathbf{x}_\Gamma) = [\![\mu]\!]\nabla_{\mathbf{x}} U_{\theta,j}(\mathbf{x}_\Gamma, 0) + (\mu^+ + \mu^-)\,\partial_z U_{\theta,j}(\mathbf{x}_\Gamma, 0)\,\nabla\phi(\mathbf{x}_\Gamma),$$
    僅需對每個訓練實例施加 $d$ 條耦合應力平衡殘差 $\big[\!\big[(-p_\theta\mathbf{I} + \mu(\nabla\mathbf{u}_\theta + \nabla\mathbf{u}_\theta^\top))\mathbf{n}\big]\!\big]_\Gamma + \mathbf{f}_\Gamma = \mathbf{0}$，徹底省去傳統增廣 IIM 在 2D/3D 的 6 至 9 條手工局部跳躍推導。
@@ -295,7 +295,7 @@ $$\mathbf{b}^{(u)}(\boldsymbol{\eta}) = \mathbf{W}_u\Big(\mathbf{b}_{\text{geom}
   $$[\![\psi]\!]_\Gamma = 0, \qquad [\![\nabla\psi]\!]_\Gamma = \mathbf{0} \quad (\psi \in C^1(\Omega)), \qquad [\![\nabla^2 \psi]\!]_\Gamma \neq \mathbf{0}, \qquad [\![\nabla\Delta\psi]\!]_\Gamma \neq \mathbf{0}.$$
   **直接後果**：若對流函數 Trunk 套用一階尖點特徵 $|\phi(\mathbf{x})|$，其一階導數在 $\Gamma$ 跳躍，將導致速度 $\mathbf{u} = \nabla^\perp\psi$ 不連續而違背物理！因此流函數 Trunk 必須改採 **$C^1$ 光滑、$C^2$ 尖點** 的二階水平集擴增特徵，例如：
   $$\Phi_2(\mathbf{x}) := \phi(\mathbf{x})|\phi(\mathbf{x})| \qquad \text{或} \qquad \Phi_2(\mathbf{x}) := \big(\operatorname{ReLU}(\phi(\mathbf{x}))\big)^2,$$
-  其梯度 $\nabla\Phi_2 = 2|\phi|\nabla\phi$ 在 $\Gamma$ 處平滑歸零（嚴格保證 $[\![\mathbf{u}]\!]_\Gamma = \mathbf{0}$），而 Hessian $\nabla^2\Phi_2$ 跨介面產生非零跳躍 $4\nabla\phi\nabla\phi^\top$（原生捕捉黏性速度導數尖點）。
+  （對 $\Phi_2 = \phi|\phi|$ 而言）其梯度 $\nabla\Phi_2 = 2|\phi|\nabla\phi$ 在 $\Gamma$ 處平滑歸零（嚴格保證 $[\![\mathbf{u}]\!]_\Gamma = \mathbf{0}$），而 Hessian $\nabla^2\Phi_2$ 跨介面產生非零跳躍 $4\nabla\phi\nabla\phi^\top$（原生捕捉黏性速度導數尖點）。
 - **代價**：雖達機器精度無散度，但將動量方程中的黏性項 $\mu\Delta\mathbf{u} = \mu\nabla^\perp\Delta\psi$ 推升至**三階空間微分**（自動微分計算圖規模與梯度病態暴增），且 3D 向量位勢須額外施加規範條件（如 Coulomb gauge $\nabla\cdot\boldsymbol{\psi} = 0$）。
 
 #### 路線 C：算子化奇異–正則混合分解（Operatorized `Hybrid NN-MAC`）
@@ -340,27 +340,52 @@ $$\mathbf{b}^{(u)}(\boldsymbol{\eta}) = \mathbf{W}_u\Big(\mathbf{b}_{\text{geom}
 
 ## 6. Wave 2 實證基準：`elliptic_interface_2d` 實驗設計與量測彙整
 
-為使本綜述的理論分析與 `neural-operator-zoo` Studio B 互動數值實驗室緊密銜接，本專案於 Wave 2 規劃並執行第 5 組完全可重現之確定性 CPU PDE 基準——**`elliptic_interface_2d`**（實驗腳本 `experiments/pde_elliptic_interface2d.py`，規格定案於設計文件 `docs/superpowers/specs/2026-12-25-interface-operator-learning-design.md` §5）。
+為使本綜述的理論分析與 `neural-operator-zoo` Studio B 互動數值實驗室緊密銜接，本專案於 Wave 2 實作並執行第 5 組完全可重現之確定性 CPU PDE 基準——**`elliptic_interface_2d`**（實驗腳本 `experiments/pde_elliptic_interface2d.py`，結果資料集 `public/data/pde/elliptic_interface_2d.json`，總 CPU 執行耗時 `72.8 s`）。
 
 ### 6.1 確定性基準實驗協定（`seed=42`, CPU Reproducible）
 
-- **幾何與介面設定**：2D 方形計算域 $\Omega = [-1, 1]^2$，$32 \times 32$ 規則網格，內嵌**可變半徑圓形介面** $\Gamma = \{x^2 + y^2 = r_0^2\}$，其中半徑 $r_0 \in [0.35, 0.65]$ 隨樣本變動，有號水平集函數為 $\phi(x, y) = \sqrt{x^2 + y^2} - r_0$。
-- **高對比介質與單通道輸入**：內域擴散係數固定為 $\alpha^- = 1$，外域係數於 $\alpha^+ \in [10, 50]$ 取樣。輸入張量儲存分段常數場 $\alpha(x, y)$（唯一編碼介面半徑 $r_0$ 與係數對比度 $\alpha^+$）。
+- **幾何與介面設定**：2D 方形計算域 $\Omega = [-1, 1]^2$，$32 \times 32$ 規則網格（$m_y = 1024$ 空間點），內嵌**可變半徑圓形介面** $\Gamma = \{x^2 + y^2 = r_0^2\}$，其中半徑 $r_0 \sim \mathcal{U}[0.35, 0.65]$ 隨樣本變動，有號水平集函數為 $\phi(x, y) = \sqrt{x^2 + y^2} - r_0$。
+- **高對比介質與單通道輸入**：內域擴散係數固定為 $\alpha^- = 1$，外域係數於 $\alpha^+ \sim \mathcal{U}[10, 50]$ 取樣。資料集以分段常數場 $\alpha(x, y) = \alpha^- \mathbf{1}_{\phi < 0} + \alpha^+ \mathbf{1}_{\phi \ge 0}$ 作為單通道輸入（同時唯一決定介面半徑 $r_0$ 與係數對比度 $\alpha^+$）。
 - **精確解析強跳躍＋通量跳躍真值**：
   $$u^-(x, y) = \frac{r^2}{\alpha^-} + 0.35\,xy, \qquad u^+(x, y) = \frac{r^2}{\alpha^+} + \left(\frac{1}{\alpha^-} - \frac{1}{\alpha^+}\right) r_0^2 + 0.85 + 0.25\sin(\pi x)\cos(\pi y),$$
   在 $\Gamma$ 上同時具備非零強解值跳躍 $[\![u]\!]_\Gamma \neq 0$ 與通量跳躍 $[\![\alpha\partial_n u]\!]_\Gamma \neq 0$。
-- **受控四模型對照（$N_{\text{train}} = 160$，$N_{\text{test}} = 40$）**：
-  1. **`vanilla_deeponet`**（`lu2021deeponet`）：`CNNBranch2d` 編碼 $\alpha(x,y)$ ＋ 平滑 MLP Trunk $(x,y)$。
-  2. **`ionet_fixed`**（`wu2024ionet`）：以固定參考圓 $r_{\text{ref}} = 0.5$ 執行顯式子域拆分之雙 Branch／雙 Trunk 架構，用於實證固定介面切分於可變幾何下的退化現象。
-  3. **`xi_deeponet`**（`bi2024xideeponet`）：水平集擴增 Branch $[\alpha, \phi]$ ＋ 擴增 Trunk $(x, y, |\phi|, I_\phi)$，跨可變半徑泛化。
-  4. **`elm_ionet`**（`li2026elmionet`）：延拓投影＋雙側 QR／Gram–Schmidt 預條件閉式解（DDELM-IONet 演算法）。
+- **受控四模型對照與訓練超參數（$N_{\text{train}} = 160$，$N_{\text{test}} = 40$，相同切分 `rng(42 + 400)`）**：
+  1. **`vanilla_deeponet`**（`lu2021deeponet`）：`CNNBranch2d` 編碼 $\alpha(x,y)$ ＋ `(64, 64)` `Tanh` 平滑 MLP Trunk $(x,y)$（基底秩 `rank = 24`）。
+  2. **`ionet_fixed`**（`wu2024ionet`）：以固定參考圓 $r_{\text{ref}} = 0.5$ 執行顯式子域拆分之雙 Branch／雙 Trunk 架構（參數量為 Vanilla 之 2 倍），用於實證固定介面切分於可變幾何下的退化現象。
+  3. **`xi_deeponet`**（`bi2024xideeponet`）：水平集擴增 2 通道 Branch $[\alpha, \phi]$ ＋ 單一擴增 Trunk $(x, y, |\phi|, I_\phi)$（僅較 Vanilla 增加 272 個參數），跨可變半徑泛化。
+     *(註：模型 1–3 皆採相同訓練排程：`AdamW(lr=3e-3, weight_decay=1e-4)`＋`CosineAnnealingLR`，`epochs = 260`，`batch_size = 32`。)*
+  4. **`elm_ionet`**（`li2026elmionet`）：於 $(x, y, |\phi|, I_\phi)$（Trunk）與僅由可觀測場 $(\alpha, \phi)$ 提取之空間摘要特徵（Branch）上建構 $p = 80$ 維隨機 `Tanh` 特徵，透過雙側 SVD 正則化 QR 預條件（`ridge_trunk = 1e-6`, `ridge_branch = 1e-5`）一步閉式求解 $p \times p = 6{,}400$ 個讀出權重。
 
-### 6.2 實證結果狀態與檢驗假說
+### 6.2 四模型整體測試精度、參數量與訓練耗時實測（$N_{\text{test}} = 40$）
 
-> **Wave 1 交付狀態**：本節已完整鎖定實驗數學規格與受控對照模型。Wave 2 實作並執行 `experiments/pde_elliptic_interface2d.py`（確定性 `seed=42`）後，實測參數量、測試集平均相對 $L^2$ 誤差、訓練耗時對照表與 Studio B 零水平集輪廓疊圖（$\phi(x,y) = 0$）之定量分析將直接填入本節，並驗證以下三項核心科學假說：
-> 1. `xi_deeponet` 平均相對 $L^2$ 誤差顯著低於 `vanilla_deeponet`（驗證水平集與指示擴增消除平滑 Trunk 過度平滑效應）；
-> 2. `xi_deeponet` 平均相對 $L^2$ 誤差顯著低於 `ionet_fixed`（驗證固定子域拆分在可變介面半徑下之幾何失配瓶頸）；
-> 3. `elm_ionet` 平均相對 $L^2$ 誤差顯著低於 `vanilla_deeponet` 且透過 QR 預條件閉式求解實現數量級訓練加速。
+| 模型 ID | 模型名稱 | 對應論文 | 測試集平均相對 $L^2$ 誤差 | 參數量 | CPU 訓練耗時 | 相對 Vanilla 改善倍率 |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| `vanilla_deeponet` | Vanilla DeepONet | `lu2021deeponet` | **0.15617** (`15.62%`) | 54,353 | 12.14 s | 基準（`1.00×`） |
+| `ionet_fixed` | IONet (Fixed $r_0 = 0.5$) | `wu2024ionet` | **0.10921** (`10.92%`) | 108,706 | 18.94 s | 誤差降 **`1.43×`**（參數量 `2.00×`） |
+| `xi_deeponet` | XI-DeepONet | `bi2024xideeponet` | **0.014892** (`1.49%`) | 54,625 | 39.69 s | 誤差降 **`10.49×`**（vs. IONet Fixed 降 **`7.33×`**） |
+| `elm_ionet` | ELM-IONet | `li2026elmionet` | **0.004134** (`0.41%`) | 6,400 | **1.53 s** | 誤差降 **`37.78×`**，較 XI-DeepONet 加速 **`25.9×`** |
+
+上述 `seed=42` 實測結果完整驗證三項核心科學假說：
+1. **消除平滑 Trunk 過度平滑效應**：`xi_deeponet` 僅比 `vanilla_deeponet` 增加 272 個輸入層參數（`54,625` vs. `54,353`），即將測試集平均相對 $L^2$ 誤差由 `0.15617` 壓低至 `0.014892`（**降低 `10.49×`**），直接印證水平集與子域指示擴增對捕捉跨介面強跳躍的決定性作用。
+2. **揭示固定子域拆分的幾何失配瓶頸**：`ionet_fixed` 雖動用雙倍參數（`108,706`），在可變半徑測試集上的平均相對 $L^2$ 誤差仍高達 `0.10921`（較 `xi_deeponet` 劣化 **`7.33×`**），實證第 2.4 節所述之可變介面 Kolmogorov $n$-width 與固定切分失效機制。
+3. **驗證 QR 預條件 ELM 閉式求解的精度與速度雙重優勢**：`elm_ionet` 以 `6,400` 個讀出權重於 CPU 僅耗時 **`1.53 s`** 即達成 **`0.004134`**（`0.41%`）最低相對 $L^2$ 誤差，較 `vanilla_deeponet` 精確 **`37.78×`**、較 `xi_deeponet` 精確 **`3.60×`** 且快 **`25.9×`**，全程無任何數值病態或 NaN/Inf。
+
+### 6.3 跨半徑分層誤差分析與 Studio B 零水平集輪廓診斷
+
+Studio B 互動實驗室匯出 4 組橫跨小半徑、參考半徑、大半徑與高係數對比的代表性測試樣本，並於 2D 熱圖即時疊加 $\phi(x, y) = 0$ 零水平集虛線輪廓。逐樣本實測誤差（Rel $L^2$ / 最大逐點絕對誤差 $\max |e|$）如下表所示：
+
+| 匯出樣本 | 介面半徑 $r_0$ | 外域係數 $\alpha^+$ | 水平集 $\phi$ 範圍 | Vanilla DeepONet | IONet (Fixed $r_{\text{ref}}=0.5$) | XI-DeepONet | ELM-IONet |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `sample_1`（小半徑） | `0.371` | `41.99` | `[-0.3253, 1.0433]` | `0.14356` / `0.5468` | `0.10105` / `0.5027` | `0.015675` / `0.0589` | **`0.0032317`** / `0.0089` |
+| `sample_2`（參考半徑） | `0.502` | `18.82` | `[-0.4559, 0.9127]` | `0.15030` / `0.6100` | **`0.031458`** / `0.1695` | `0.013696` / `0.0527` | **`0.0011153`** / `0.0051` |
+| `sample_3`（大半徑） | `0.628` | `26.12` | `[-0.5828, 0.7858]` | `0.18537` / `0.5877` | `0.15267` / `0.5696` | `0.017644` / `0.1013` | **`0.0028854`** / `0.0093` |
+| `sample_4`（高對比） | `0.553` | `47.14` | `[-0.5070, 0.8617]` | `0.16539` / `0.6365` | `0.13625` / `0.6799` | `0.015046` / `0.0643` | **`0.0017616`** / `0.0079` |
+
+從逐半徑分層數據與 Studio B 誤差熱圖上的 $\phi(x, y) = 0$ 輪廓疊加可清晰觀察四項關鍵現象：
+- **平滑 Trunk 的全域介面過衝（`vanilla_deeponet`）**：誤差在四組樣本中均維持於 `0.1436`–`0.1854`（峰值誤差 `0.55`–`0.64`），誤差熱圖呈現緊貼 $\phi(x,y) = 0$ 圓周的亮帶，證實全域 `Tanh` 基底無法消除強跳躍過衝。
+- **固定切分 IONet 的「甜蜜點脆弱性」（`ionet_fixed`）**：當真實介面半徑恰與固定切分半徑重合時（`sample_2`，$r_0 = 0.502 \approx r_{\text{ref}} = 0.5$），`ionet_fixed` 展現極佳子域解耦效果，誤差驟降至 **`0.031458`**（較 Vanilla 降 `4.78×`）；然而一旦真實半徑偏離 $0.5$（`sample_1` $r_0 = 0.371$、`sample_3` $r_0 = 0.628$ 或 `sample_4` $r_0 = 0.553$），真實跳躍落入單一光滑子域網路內部，誤差立即反彈至 **`0.1011`–`0.1527`**，在誤差圖上於 $r_0$ 與 $r_{\text{ref}} = 0.5$ 兩圓環之間形成明顯的雙環偽影。
+- **水平集擴增的跨幾何穩健性（`xi_deeponet`）**：不論介面半徑縮至 `0.371`、擴至 `0.628` 或外域對比度升至 `47.14`，誤差均穩定維持於 **`0.0137`–`0.0176`**（`1.37%`–`1.76%`），誤差熱圖上之介面亮環幾乎完全消失。
+- **閉式正交預條件的極致均勻精度（`elm_ionet`）**：在全部 4 組樣本上均保持 **`0.00112`–`0.00323`**（`0.11%`–`0.32%`）相對 $L^2$ 誤差與 **$< 0.01$** 之最大逐點誤差（`0.0051`–`0.0093`），為第 5.4 節提出之 `Stokes-ELM-IONet` 加速藍圖提供了直接的 CPU 數值實證支持。
 
 ---
 

@@ -116,4 +116,5 @@ matrixAttributes:
   primaryPdes:
     - "2D/3D/6D Elliptic Interface"
     - "High-Contrast Poisson Interface"
-pdeDemoIds: []
+pdeDemoIds:
+  - elliptic_interface_2d
