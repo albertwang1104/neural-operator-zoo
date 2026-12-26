@@ -1,0 +1,119 @@
+id: tseng2023stokesdccpinn
+shortName: Stokes DCC-PINN
+title: "A discontinuity and cusp capturing PINN for Stokes interface problems with discontinuous viscosity and singular forces"
+authors:
+  - Yu-Hau Tseng
+  - Ming-Chih Lai
+year: 2023
+venue: "Annals of Applied Mathematics, Vol. 39, No. 4, pp. 385–405 (2023)"
+track: interface-problems
+tags:
+  - stokes-interface
+  - discontinuous-viscosity
+  - singular-force
+  - cusp-capturing
+  - level-set
+  - traction-balance
+  - interface-precursor
+links:
+  arxiv: "https://arxiv.org/abs/2307.09236"
+  doi: "https://doi.org/10.4208/aam.oa-2023-0028"
+  code: "https://github.com/yuhautseng/"
+  project: null
+bibtex: |
+  @article{tseng2023discontinuity,
+    title={A discontinuity and cusp capturing PINN for Stokes interface problems with discontinuous viscosity and singular forces},
+    author={Tseng, Yu-Hau and Lai, Ming-Chih},
+    journal={Annals of Applied Mathematics},
+    volume={39},
+    number={4},
+    pages={385--405},
+    year={2023},
+    doi={10.4208/aam.oa-2023-0028},
+    eprint={2307.09236},
+    archivePrefix={arXiv}
+  }
+summary: |
+  Stokes 不連續與尖點捕捉物理資訊神經網路（Stokes DCC-PINN）針對含分段常數黏滯係數 $\mu^\pm$ 與介面奇異力（如表面張力）之 2D/3D 不可壓縮 Stokes 介面問題，設計了具不同擴增輸入的雙子網路架構：壓力子網路 $P_N(\mathbf{x}, I(\mathbf{x}))$ 採子域指示函數 $I(\mathbf{x}) \in \{-1, +1\}$ 捕捉壓力強跳躍，速度子網路 $\mathbf{U}_N(\mathbf{x}, |\varphi(\mathbf{x})|)$ 則採尖點強化水平集函數 $\varphi_a(\mathbf{x}) = |\varphi(\mathbf{x})|$，自動保證速度跨介面連續同時銳利重現黏性應力不連續所致的速度導數尖點。相較傳統增廣浸入介面法（Augmented IIM）於 2D/3D 分別需要 6 條與 9 條複雜局部跳躍推導，DCC-PINN 僅需 $d$ 條應力平衡方程即可於高黏度對比（達 $10^3$ 倍）與不規則花瓣介面達到 $10^{-5}$–$10^{-8}$ 級 $L_\infty$ 精度，為未來設計 Stokes 介面神經算子的「雙擴增 Trunk」提供了核心藍本。
+problemBackground: |
+  兩相不可壓縮黏性流體（如液滴、氣泡與囊泡動力學）常以含不連續黏滯係數 $\mu^\pm$ 與浸入介面奇異力 $\mathbf{F}\delta_\Gamma$ 之 Stokes 方程建模。該系統的核心困難在於「混合正則性耦合」：速度場 $\mathbf{u}$ 跨介面連續但一階導數存在尖點（弱不連續），壓力場 $p$ 卻存在強跳躍不連續，兩者更透過介面上的應力張量平衡方程緊密耦合，且全域須滿足不可壓縮約束 $\nabla \cdot \mathbf{u} = 0$。傳統浸入邊界法（IB）因平滑離散 $\delta$ 函數僅能達一階精度；增廣浸入介面法（Augmented IIM）雖能達二階精度，卻必須手動推導大量法向／切向跳躍關係並求解病態非對稱 Schur 補線性系統。如何在無網格神經網路中同時表徵壓力強跳躍與速度導數尖點，成為 Stokes 介面學習的關鍵挑戰。
+mathFormulation:
+  equation: |
+    p(\mathbf{x}) \approx P_N\big(\mathbf{x}, I(\mathbf{x}); \theta_p\big), \quad
+    \mathbf{u}(\mathbf{x}) \approx \mathbf{U}_N\big(\mathbf{x}, \varphi_a(\mathbf{x}); \theta_u\big), \quad
+    \varphi_a(\mathbf{x}) = |\varphi(\mathbf{x})|, \quad
+    \big[\!\big[-p\mathbf{I} + \mu(\nabla\mathbf{u} + \nabla\mathbf{u}^\top)\big]\!\big]_\Gamma \cdot \mathbf{n} + \mathbf{F} = \mathbf{0}
+  explanation: |
+    設平滑水平集函數 $\varphi(\mathbf{x})$ 的零等值面定義介面 $\Gamma = \{\mathbf{x} \in \Omega \mid \varphi(\mathbf{x}) = 0\}$，內外域分別為 $\Omega^- = \{\varphi < 0\}$ 與 $\Omega^+ = \{\varphi > 0\}$。針對壓力跳躍，壓力子網路 $P_N$ 以指示函數 $I(\mathbf{x}) = \pm 1$ 作為第 $(d+1)$ 維輸入，令壓力跳躍直接為 $[p]_\Gamma(\mathbf{x}_\Gamma) = P_N(\mathbf{x}_\Gamma, 1) - P_N(\mathbf{x}_\Gamma, -1)$；針對速度尖點，速度子網路 $\mathbf{U}_N$ 以 $\varphi_a(\mathbf{x}) = |\varphi(\mathbf{x})|$ 作為擴增輸入，因其本身連續而梯度滿足 $[\nabla\varphi_a]_\Gamma = 2\nabla\varphi$，透過連鎖律 $\nabla u_k = \nabla_{\mathbf{x}} U_k + \partial_z U_k \nabla\varphi_a$ 即可自動保證速度連續 $[\mathbf{u}]_\Gamma = \mathbf{0}$，並將黏性導數跳躍解析表達為 $[\mu\nabla u_k]_\Gamma = [\mu]\nabla_{\mathbf{x}} U_k + (\mu^+ + \mu^-)\partial_z U_k \nabla\varphi$。兩子網路共享同一物理資訊均方誤差損失（涵蓋動量方程殘差、不可壓縮散度殘差、$d$ 條應力平衡條件與邊界條件），並以 Levenberg–Marquardt 演算法聯合最佳化參數 $\theta = (\theta_p, \theta_u)$。
+architectureDiff:
+  family: interface_solver
+  baseDiagram: interface_solver
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \mathcal{L}(\theta_p, \theta_u) = \mathcal{L}_{\text{mom}}(P_N, \mathbf{U}_N) + \mathcal{L}_{\text{div}}(\mathbf{U}_N) + c_\Gamma \mathcal{L}_{\text{trac}}\!\big([P_N]_\Gamma, \mathcal{D}\mathbf{U}_N, \mathbf{F}\big) + c_B \mathcal{L}_{\text{BC}}(\mathbf{U}_N)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      Stokes DCC-PINN 屬於「單實例雙擴增介面神經求解器（Dual-Augmented Stokes Interface Solver）」前驅，針對單一固定幾何與黏度配置以雙子網路耦合求解 $(p, \mathbf{u})$；DeepONet 則以 Branch–Trunk 雙分支架構學習整個 PDE 參數家族的解算子。
+    inputHandling: |
+      DCC-PINN 的雙子網路共用空間座標 $\mathbf{x}$，卻刻意區分擴增特徵——壓力端輸入不連續指示函數 $I(\mathbf{x})$、速度端輸入尖點水平集 $|\varphi(\mathbf{x})|$；該「壓力強跳躍＋速度弱尖點」的雙軌擴增機制，正是指引未來將單實例 Stokes 求解器升級為「雙擴增 Trunk 之 Stokes 介面神經算子」（例如以 Branch 編碼介面形狀 $\varphi$、曲率 $\kappa$ 與黏度比 $\mu^+/\mu^-$）的最直接架構橋樑。
+    discretization: |
+      完全無網格（Query-only），只需在域內、邊界與介面上進行拉丁超立方（LHS）或 DistMesh 取點即可支援 2D/3D 規則與不規則域；相較於 DeepONet 一次訓練後可對任意新介面幾何或表面張力快速推論，DCC-PINN 每次介面移動或黏度改變皆須重新執行 LM 訓練。
+    strengthsVsDeepONet:
+      - 單一統一框架同時精準解析 Stokes 系統的「壓力強跳躍」與「速度梯度尖點」，且自動滿足速度跨介面連續性 $[\mathbf{u}]_\Gamma = \mathbf{0}$，避免了 Vanilla DeepONet 在液滴介面產生嚴重的寄生流（spurious currents）與壓力塗抹。
+      - 在 2D/3D 僅需直接施加 $d$ 條應力平衡方程，免除傳統增廣 IIM 的 6 至 9 條手工跳躍條件推導；對高達 $10^3$ 倍黏度對比仍維持 $10^{-6}$–$10^{-7}$ 級 $L_\infty$ 誤差。
+      - 零內部監督資料需求，單隱層僅需數百至一千餘個參數即可在數分鐘內超越高解析度 IIM 網格精度。
+    tradeoffsVsDeepONet:
+      - 缺乏跨幾何、跨黏度比與跨外力場的算子泛化能力，用於動態移動液滴模擬時須在每個時間步重新訓練網路。
+      - 不可壓縮條件 $\nabla \cdot \mathbf{u} = 0$ 僅透過軟懲罰殘差 $\mathcal{L}_{\text{div}}$ 施加，缺乏如 MAC 網格或無散度流函數構造之嚴格質量守恆保證，且複雜幾何（如三瓣花介面）需切換至深層網路（4 隱層）方能有效收斂。
+theoryGuarantees: |
+  本文（Section 3）以解析連鎖律嚴格推導出 $\varphi_a(\mathbf{x}) = |\varphi(\mathbf{x})|$ 在介面處之梯度跳躍 $[\nabla\varphi_a]_\Gamma = 2\nabla\varphi$，以及由平滑神經網路 $\mathbf{U}(\mathbf{x}, z)$ 所誘發的黏性導數跳躍公式（Eqs. 3.4–3.7）與擴增拉普拉斯算子表達式（Eq. 3.8），證明速度連續性 $[\mathbf{u}]_\Gamma = \mathbf{0}$ 結構性成立且僅需 $d$ 條應力平衡殘差即可完整耦合 Stokes 系統。數值收斂性係以遞增神經元數與取點數的實驗表（Tables 1–4）提供經驗驗證，尚未建立誤差上界或 LM 最佳化收斂證明。
+benchmarks:
+  - pde: "2D Stokes Interface (Unit Circle, μ⁻=1, μ⁺=0.5, Constant Pressure Jump)"
+    metric: "L∞ error (pressure E∞_p / velocity E∞_u)"
+    result: "E∞_p = 4.05e-7, E∞_u = 6.87e-8 ((Np, M0)=(30, 40), Nθ=510, M=1880)"
+    source: "Table 1, arXiv:2307.09236v2"
+    notes: "比 512×512 網格 2D 增廣 IIM（E∞_p=1.41e-5, E∞_u=1.41e-5）精確逾兩個數量級；於 RTX 4090 上 (Np, M0)=(20, 30) 訓練 3000 步僅約 59 秒。"
+  - pde: "2D Stokes Interface with High Viscosity Contrast (Variable Pressure Jump)"
+    metric: "L∞ error (E∞_p / E∞_u) at (Np, M0)=(30, 40)"
+    result: "μ=(1,0.1): 1.08e-6 / 1.21e-7; μ=(1e-3,1): 2.65e-6 / 2.23e-7; μ=(1,1e-3): 1.10e-6 / 1.44e-7"
+    source: "Table 2, arXiv:2307.09236v2"
+    notes: "在高黏度對比（1000:1 與 1:1000）下均大幅領先 512×512 增廣 IIM（IIM 速度誤差高達 2.82e-3 與 1.17e-3）。"
+  - pde: "3D Stokes Interface (Unit Sphere, μ⁻=1, μ⁺=0.1, Constant Pressure Jump)"
+    metric: "L∞ error (E∞_p / E∞_u)"
+    result: "E∞_p = 5.06e-5, E∞_u = 3.92e-5 ((Np, Nu)=(40, 100), Nθ=1040, M=6216)"
+    source: "Table 3, arXiv:2307.09236v2"
+    notes: "以 1,040 個參數與約 253 秒訓練（RTX 4090）超越 256³ 網格 3D 增廣 IIM（E∞_p=1.68e-4, E∞_u=1.22e-4）。"
+  - pde: "3D Stokes Interface (Unit Sphere, Variable Pressure Jump, μ⁻=1, μ⁺=0.1)"
+    metric: "L∞ error (E∞_p / E∞_u)"
+    result: "E∞_p = 4.14e-5, E∞_u = 1.56e-5 ((Np, Nu)=(40, 120), Nθ=1200, M=6216)"
+    source: "Table 4, arXiv:2307.09236v2"
+    notes: "以遠少於網格自由度的 1,200 個參數達到與 256³ 3D 增廣 IIM（E∞_p=3.72e-5, E∞_u=2.06e-5）相當甚至更優之速度精度。"
+  - pde: "2D Irregular Circular Domain with 3-Petal Flower Interface & Surface Tension (μ⁻=10, μ⁺=1)"
+    metric: "Training Loss (1000 epochs, Nθ=2175, M=7816)"
+    result: "4-hidden-layer DCC-PINN reaches O(10⁻⁸) vs. equal-parameter shallow network O(10⁻⁵)"
+    source: "Example 5 & Figs. 2–3, arXiv:2307.09236v2"
+    notes: "無解析解之真實表面張力 F=-γκn 測試，準確捕捉花瓣尖端／頸部之正負曲率壓力跳躍與六個反向旋轉渦流（三個渦偶極）。"
+limitations:
+  - 屬於單實例 PINN 求解器，尚未整合 Branch 編碼器以跨不同液滴形狀、曲率分佈或黏度對比進行算子級即時推論。
+  - 不可壓縮條件 $\nabla \cdot \mathbf{u} = 0$ 以軟損失懲罰施加，未提供離散或結構性嚴格無散度保證；複雜曲率介面亦須加深網路並增加配點與訓練成本。
+  - 依賴預先給定平滑水平集函數 $\varphi(\mathbf{x})$ 及其一、二階空間導數，面對拓撲劇烈變化或無解析水平集的介面需額外距離場重建。
+extensions:
+  - Hybrid NN-MAC for Stokes Interface (Chang et al., EAJAM 2024)：保留神經網路學習介面奇異跳躍並交由 MAC 網格求解正則流場，獲得嚴格二階收斂與 $10^{-7}$ 級散度誤差。
+  - 雙擴增 Trunk 之 Stokes 介面神經算子（開放研究前沿）：結合 XI-DeepONet 之水平集 Branch 編碼與 DCC-PINN 的 $(I(\mathbf{x}), |\varphi(\mathbf{x})|)$ 雙軌 Trunk 擴增，邁向可變幾何與動態兩相流之即時算子學習。
+matrixAttributes:
+  inputRepresentation: "空間座標搭配雙擴增特徵：壓力 (x, I(x))、速度 (x, |φ(x)|)（單實例）"
+  discretizationInvariant: "Query-only"
+  complexGeometry: "Native"
+  physicsInformed: true
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "Low / Zero interior"
+  complexity: "O(M · Nθ^2)（LM 雙子網路聯合更新）"
+  primaryPdes:
+    - "2D/3D Stokes Interface"
+    - "Two-Phase Surface Tension Flow"
+pdeDemoIds: []

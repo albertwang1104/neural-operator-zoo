@@ -110,6 +110,11 @@ const PDE_DEMO_META: Record<
     subtitle: '−∇·(a∇u) = 1 · 2D 空間場重建與 POD / Trunk 模態視覺化',
     badge: '2D 橢圓 PDE',
   },
+  elliptic_interface_2d: {
+    title: '2D Elliptic Interface',
+    subtitle: '−∇·(α∇u) = f · 可變半徑跨介面強跳躍與 φ=0 誤差診斷',
+    badge: '2D 介面 PDE',
+  },
 };
 
 async function copyTextWithFallback(text: string): Promise<boolean> {
@@ -450,6 +455,15 @@ export function PaperDetailPage({
               ·
             </span>
             <span className="font-medium text-ink">{paper.shortName}</span>
+            {paper.architectureDiff.family === 'interface_solver' && (
+              <span
+                data-testid="precursor-callout-chip"
+                title="單實例介面求解器前驅（非參數化算子）"
+                className="inline-flex items-center rounded-full border border-rose-600/35 bg-rose-500/10 px-2.5 py-0.5 text-[12px] font-medium text-rose-700 dark:border-rose-400/35 dark:bg-rose-400/15 dark:text-rose-300"
+              >
+                單實例介面求解器前驅
+              </span>
+            )}
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-ink-muted tabular-nums">

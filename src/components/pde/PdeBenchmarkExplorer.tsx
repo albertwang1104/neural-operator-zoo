@@ -663,6 +663,13 @@ function PdeView2D({
     };
   }, [crosshair, activePred, dataset.grid, sample]);
 
+  const inputReadoutLabel =
+    dataset.id === 'elliptic_interface_2d' ? 'Input α:' : 'Input a:';
+  const inputUnitLabel =
+    dataset.id === 'darcy_2d'
+      ? 'Permeability Field'
+      : 'Discontinuous Coefficient Field';
+
   return (
     <div data-testid="pde-view-2d" className="space-y-4">
       {/* Model selector */}
@@ -730,7 +737,8 @@ function PdeView2D({
             </span>
             <div className="flex flex-wrap items-center gap-4 text-[13px] text-ink">
               <span>
-                <span className="text-ink-muted">Input a:</span> {syncReadout.a}
+                <span className="text-ink-muted">{inputReadoutLabel}</span>{' '}
+                {syncReadout.a}
               </span>
               <span>
                 <span className="text-ink-muted">GT u:</span> {syncReadout.gt}
@@ -768,7 +776,8 @@ function PdeView2D({
             title={`Input ${sample.inputLabel}`}
             xLabel={dataset.grid.xLabel}
             yLabel={dataset.grid.yLabel}
-            unitLabel="Permeability Field"
+            unitLabel={inputUnitLabel}
+            contourField={sample.interfaceLevelSet}
             crosshair={crosshair}
             onHover={setCrosshair}
             showExport={!compact}
@@ -785,6 +794,7 @@ function PdeView2D({
             xLabel={dataset.grid.xLabel}
             yLabel={dataset.grid.yLabel}
             unitLabel="Shared Viridis Scale"
+            contourField={sample.interfaceLevelSet}
             crosshair={crosshair}
             onHover={setCrosshair}
             showExport={!compact}
@@ -801,6 +811,7 @@ function PdeView2D({
             xLabel={dataset.grid.xLabel}
             yLabel={dataset.grid.yLabel}
             unitLabel={`Rel L² = ${(activePred.relL2 * 100).toFixed(2)}%`}
+            contourField={sample.interfaceLevelSet}
             crosshair={crosshair}
             onHover={setCrosshair}
             showExport={!compact}
@@ -817,6 +828,7 @@ function PdeView2D({
             xLabel={dataset.grid.xLabel}
             yLabel={dataset.grid.yLabel}
             unitLabel="Inferno Error Scale"
+            contourField={sample.interfaceLevelSet}
             crosshair={crosshair}
             onHover={setCrosshair}
             showExport={!compact}
@@ -1354,6 +1366,7 @@ export function PdeBenchmarkExplorer({
     advection_1d: '1D Linear Advection',
     burgers_1d: '1D Viscous Burgers',
     darcy_2d: '2D Darcy Flow',
+    elliptic_interface_2d: '2D Elliptic Interface',
   };
 
   const PARETO_SHORT_TAG: Record<string, string> = {
@@ -1361,6 +1374,7 @@ export function PdeBenchmarkExplorer({
     advection_1d: 'Advection',
     burgers_1d: 'Burgers',
     darcy_2d: 'Darcy',
+    elliptic_interface_2d: 'Interface 2D',
   };
 
   const summaryGroups = useMemo(() => {
@@ -1508,10 +1522,10 @@ export function PdeBenchmarkExplorer({
       {!compact && (
         <div className="border-t border-hairline pt-6">
           <h2 className="font-editorial text-xl font-semibold text-ink sm:text-2xl">
-            4 大偏微分方程基準與本地 JSON 實證探索器
+            {manifestEntries.length || 5} 大偏微分方程基準與本地 JSON 實證探索器
           </h2>
           <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-secondary">
-            依序探索 1D Antiderivative、1D Advection、1D Viscous Burgers（時空熱圖與時間切片）與 2D Darcy Flow（同步四聯熱圖、2D 基底截斷重建與 Top-8 空間基底模態），亦可拖曳上傳本地求解器 JSON 進行即時對照。
+            依序探索 1D Antiderivative、1D Advection、1D Viscous Burgers（時空熱圖與時間切片）、2D Darcy Flow（同步四聯熱圖、2D 基底截斷重建與 Top-8 空間基底模態）與 2D Elliptic Interface（可變半徑跳躍解與 φ=0 零水平集輪廓），亦可拖曳上傳本地求解器 JSON 進行即時對照。
           </p>
         </div>
       )}

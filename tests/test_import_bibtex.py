@@ -16,6 +16,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.import_bibtex import (  # noqa: E402
+    KNOWN_TRACKS,
     clean_latex_text,
     derive_paper_id,
     enrich_metadata,
@@ -375,4 +376,25 @@ def test_cli_enrich_offline_degrades_gracefully(
 
     assert exit_code == 0
     assert len(list(out_dir.glob("*.yaml"))) == 2
+
+
+def test_interface_problems_track_scaffold(tmp_path: Path) -> None:
+    assert "interface-problems" in KNOWN_TRACKS
+
+    bib_path = tmp_path / "interface.bib"
+    bib_path.write_text(SAMPLE_BIB, encoding="utf-8")
+    entries = parse_bibtex_file(bib_path)
+
+    paper = scaffold_paper_yaml(entries[1], track="interface-problems")
+    assert paper["track"] == "interface-problems"
+    assert paper["architectureDiff"]["modifiedBlocks"] == ["geometry"]
+    assert "geometry" in paper["architectureDiff"]["blockAnnotations"]
+
+    out_dir = tmp_path / "out_interface"
+    exit_code = main(
+        [str(bib_path), "--track", "interface-problems", "--out", str(out_dir)]
+    )
+    assert exit_code == 0
+    assert len(list(out_dir.glob("*.yaml"))) == 2
+
 

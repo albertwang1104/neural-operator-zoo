@@ -19,7 +19,11 @@ import {
   serializeStandaloneSvg,
   type PlotSeries1D,
 } from '../src/components/pde/ScientificPlot1D';
-import { ScientificCanvas2D } from '../src/components/pde/ScientificCanvas2D';
+import {
+  ScientificCanvas2D,
+  extractZeroContourPath,
+} from '../src/components/pde/ScientificCanvas2D';
+import { PdeDatasetSchema } from '../src/types/pde';
 
 afterEach(() => {
   cleanup();
@@ -864,5 +868,245 @@ describe('formatScientificValue, buildNiceTicks, buildLogTicks & ScientificPlot1
       URL.createObjectURL = origCreate;
       URL.revokeObjectURL = origRevoke;
     }
+  });
+});
+
+describe('PdeDatasetSchema 2D interfaceLevelSet validation', () => {
+  const make2DDataset = (interfaceLevelSet?: number[][]) => {
+    const zeroGrid = [
+      [0.1, 0.2, 0.3, 0.4],
+      [0.5, 0.6, 0.7, 0.8],
+      [0.9, 1.0, 1.1, 1.2],
+    ];
+    return {
+      id: 'elliptic_interface_2d',
+      dimension: '2d' as const,
+      title: '2D Elliptic Interface',
+      titleZh: '2D 橢圓介面問題',
+      equation: '-\\nabla\\cdot(\\beta\\nabla u) = f',
+      description: '2D elliptic interface problem with discontinuous coefficient.',
+      relatedPaperIds: ['fno_2020'],
+      grid: {
+        x: [0, 0.33, 0.66, 1],
+        y: [0, 0.5, 1],
+        xLabel: 'x',
+        yLabel: 'y',
+      },
+      models: [
+        {
+          id: 'fno2d',
+          name: 'FNO-2D',
+          paperId: 'fno_2020',
+          meanRelL2: 0.04,
+          params: 12000,
+          color: '#2B5B84',
+        },
+      ],
+      samples: [
+        {
+          id: 's0',
+          label: 'Circle Interface',
+          inputLabel: 'β(x, y)',
+          outputLabel: 'u(x, y)',
+          input: zeroGrid,
+          groundTruth: zeroGrid,
+          ...(interfaceLevelSet !== undefined ? { interfaceLevelSet } : {}),
+          predictions: {
+            fno2d: {
+              pred: zeroGrid,
+              absError: [
+                [0, 0, 0, 0],
+                [0, 0, 0, 0],
+                [0, 0, 0, 0],
+              ],
+              relL2: 0.04,
+            },
+          },
+        },
+      ],
+    };
+  };
+
+  it('accepts a 2D dataset with a valid ny x nx interfaceLevelSet', () => {
+    const phi = [
+      [0.5, 0.2, 0.2, 0.5],
+      [0.2, -0.3, -0.3, 0.2],
+      [0.5, 0.2, 0.2, 0.5],
+    ];
+    const parsed = PdeDatasetSchema.parse(make2DDataset(phi));
+    expect(parsed.dimension).toBe('2d');
+    if (parsed.dimension === '2d') {
+      expect(parsed.samples[0].interfaceLevelSet).toEqual(phi);
+    }
+  });
+
+  it('accepts a 2D dataset without interfaceLevelSet for backward compatibility', () => {
+    const parsed = PdeDatasetSchema.parse(make2DDataset(undefined));
+    expect(parsed.dimension).toBe('2d');
+    if (parsed.dimension === '2d') {
+      expect(parsed.samples[0].interfaceLevelSet).toBeUndefined();
+    }
+  });
+
+  it('rejects a 2D dataset whose interfaceLevelSet has mismatched dimensions or non-finite entries', () => {
+    // Wrong row count (2x4 instead of 3x4)
+    expect(() =>
+      PdeDatasetSchema.parse(
+        make2DDataset([
+          [1, 1, 1, 1],
+          [-1, -1, -1, -1],
+        ]),
+      ),
+    ).toThrow();
+
+    // Wrong column count (3x3 instead of 3x4)
+    expect(() =>
+      PdeDatasetSchema.parse(
+        make2DDataset([
+          [1, 1, 1],
+          [0, -1, 0],
+          [1, 1, 1],
+        ]),
+      ),
+    ).toThrow();
+
+    // Non-finite value inside interfaceLevelSet
+    expect(() =>
+      PdeDatasetSchema.parse(
+        make2DDataset([
+          [1, Number.NaN, 1, 1],
+          [0, -1, -1, 0],
+          [1, 1, 1, 1],
+        ]),
+      ),
+    ).toThrow();
+  });
+});
+
+describe('ScientificCanvas2D zero-level-set contour overlay', () => {
+  const buildCirclePhi = (n: number): number[][] => {
+    const coords = Array.from({ length: n }, (_, i) => i / (n - 1));
+    return coords.map((y) =>
+      coords.map((x) => Math.hypot(x - 0.5, y - 0.5) - 0.28),
+    );
+  };
+
+  it('renders data-testid="interface-contour-overlay" with non-empty SVG path when contourField crosses zero', () => {
+    const n = 9;
+    const axis = Array.from({ length: n }, (_, i) => i / (n - 1));
+    const circlePhi = buildCirclePhi(n);
+
+    render(
+      <StrictMode>
+        <ScientificCanvas2D
+          data={circlePhi}
+          xAxis={axis}
+          yAxis={axis}
+          colormap="viridis"
+          title="Elliptic Interface Field"
+          contourField={circlePhi}
+        />
+      </StrictMode>,
+    );
+
+    const overlay = screen.getByTestId('interface-contour-overlay');
+    expect(overlay.tagName.toLowerCase()).toBe('svg');
+    expect(overlay.getAttribute('viewBox')).toBe(`0 0 ${n} ${n}`);
+    expect(overlay.getAttribute('class')).toContain('pointer-events-none');
+
+    const paths = overlay.querySelectorAll('path');
+    expect(paths.length).toBeGreaterThanOrEqual(2);
+    for (const path of paths) {
+      const d = path.getAttribute('d') ?? '';
+      expect(d).toMatch(/^M\s*-?[\d.]+\s+-?[\d.]+\s+L\s*-?[\d.]+\s+-?[\d.]+/);
+      expect(d).not.toContain('NaN');
+      expect(d).not.toContain('Infinity');
+    }
+  });
+
+  it('omits interface-contour-overlay when contourField is absent or has no zero-crossings', () => {
+    const axis = [0, 0.5, 1];
+    const positiveField = [
+      [1, 2, 3],
+      [2, 3, 4],
+      [3, 4, 5],
+    ];
+
+    const { rerender } = render(
+      <StrictMode>
+        <ScientificCanvas2D
+          data={positiveField}
+          xAxis={axis}
+          yAxis={axis}
+          colormap="viridis"
+          title="No Contour Prop"
+        />
+      </StrictMode>,
+    );
+    expect(screen.queryByTestId('interface-contour-overlay')).toBeNull();
+
+    rerender(
+      <StrictMode>
+        <ScientificCanvas2D
+          data={positiveField}
+          xAxis={axis}
+          yAxis={axis}
+          colormap="viridis"
+          title="All Positive Contour Field"
+          contourField={positiveField}
+        />
+      </StrictMode>,
+    );
+    expect(screen.queryByTestId('interface-contour-overlay')).toBeNull();
+  });
+
+  it('aligns extractZeroContourPath with bottom-up math coordinates and guards exact zeros, saddles, and degenerate inputs', () => {
+    // Horizontal zero-crossing between iy = 0 (phi = -1) and iy = 1 (phi = +1) on 3x3 grid.
+    // Bottom-up cell centers: iy=0 -> svgY = 2.5, iy=1 -> svgY = 1.5, midpoint -> svgY = 2.
+    const horizontalPhi = [
+      [-1, -1, -1],
+      [1, 1, 1],
+      [2, 2, 2],
+    ];
+    const hPath = extractZeroContourPath(horizontalPhi);
+    expect(hPath).toContain('M 0.5 2 L 1.5 2');
+    expect(hPath).toContain('M 1.5 2 L 2.5 2');
+    expect(hPath).not.toContain('NaN');
+    expect(hPath).not.toContain('Infinity');
+
+    // Exact zeros along vertical center column (ix = 1 -> svgX = 1.5)
+    const exactZeroPhi = [
+      [-1, 0, 1],
+      [-1, 0, 1],
+      [-1, 0, 1],
+    ];
+    const vPath = extractZeroContourPath(exactZeroPhi);
+    expect(vPath).toContain('1.5');
+    expect(vPath).not.toContain('NaN');
+    expect(vPath).not.toContain('Infinity');
+
+    // Saddle cell + tiny/empty/non-finite fields never throw or emit NaN
+    const saddlePhi = [
+      [1, -1],
+      [-1, 1],
+    ];
+    const sPath = extractZeroContourPath(saddlePhi);
+    expect(sPath).toMatch(/^M /);
+    expect(sPath).not.toContain('NaN');
+
+    expect(extractZeroContourPath([])).toBe('');
+    expect(extractZeroContourPath([[0]])).toBe('');
+    expect(
+      extractZeroContourPath([
+        [0, 0],
+        [0, 0],
+      ]),
+    ).toBe('');
+    expect(
+      extractZeroContourPath([
+        [Number.NaN, 1],
+        [-1, 1],
+      ]),
+    ).toBe('');
   });
 });

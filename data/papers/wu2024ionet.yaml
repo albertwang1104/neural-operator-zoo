@@ -1,0 +1,116 @@
+id: wu2024ionet
+shortName: IONet
+title: "Solving parametric elliptic interface problems via interfaced operator network"
+authors:
+  - Sidi Wu
+  - Aiqing Zhu
+  - Yifa Tang
+  - Benzhuo Lu
+year: 2024
+venue: "Journal of Computational Physics, 514:113217 (2024)"
+track: interface-problems
+tags:
+  - elliptic-interface
+  - domain-decomposition
+  - multi-branch
+  - multi-trunk
+  - physics-informed
+  - discontinuous-operator
+  - mesh-free
+links:
+  arxiv: "https://arxiv.org/abs/2308.14537"
+  doi: "https://doi.org/10.1016/j.jcp.2024.113217"
+  code: null
+  project: null
+bibtex: |
+  @article{wu2024ionet,
+    title = {Solving parametric elliptic interface problems via interfaced operator network},
+    author = {Wu, Sidi and Zhu, Aiqing and Tang, Yifa and Lu, Benzhuo},
+    journal = {Journal of Computational Physics},
+    volume = {514},
+    pages = {113217},
+    year = {2024},
+    doi = {10.1016/j.jcp.2024.113217},
+    eprint = {2308.14537},
+    archivePrefix = {arXiv}
+  }
+summary: |
+  介面算子網路（Interfaced Operator Network, IONet）是首個專為參數化橢圓介面偏微分方程設計的 DeepONet 擴展架構，旨在同時處理跨內部介面 $\Gamma$ 之不連續輸入函數（如係數 $a(x)$、源項 $f(x)$、反應係數 $b(x)$ 與邊界條件 $h(x)$）與不連續或低正則性輸出解 $u(x)$。IONet 依介面將計算域劃分為多個子域 $\Omega_i$，於各子域分別配置專屬感測點與 Branch 網路以保留輸入不連續性，並透過 MIONet 風格的 Hadamard 積融合全局潛在表徵後，送入各自獨立的子域 Trunk 網路輸出分段光滑解。搭配涵蓋子域 PDE 殘差、外邊界條件與介面跳躍條件 $[u]_\Gamma = g_D$、$[a\nabla u\cdot\mathbf{n}]_\Gamma = g_N$ 的物理資訊損失，PI-IONet 可於零內部標註資料下訓練，於多項 1D 與多子域基準上大幅領先 DD-DeepONet 與 PI-DeepONet。
+problemBackground: |
+  參數化橢圓介面問題 $-\nabla\cdot(a\nabla u) + bu = f$（附介面跳躍 $[u]_\Gamma = g_D$ 與通量跳躍 $[a\nabla u\cdot\mathbf{n}]_\Gamma = g_N$）廣泛存在於多相流、複合材料與分子靜電（Poisson–Boltzmann）模擬。既有單實例介面求解器（如分段 DNN、DCSNN、浸入介面法）每次係數或源項改變皆須重新求解；然而標準 DeepONet 與 FNO 的理論假設要求輸入與輸出函數空間皆為連續，實作上以全域單一感測點向量輸入 Branch 容易抹平輸入係數在介面處的跳躍，而單一光滑 Trunk 網路之線性組合更受限於連續函數子空間，導致 PI-DeepONet 甚至必須以有限差分逼近介面跳躍並於高對比或強跳躍問題中失效。IONet 透過顯式子域分解打破全域連續性限制，使算子網路得以原生表達分段 $H^2(\Omega_i)$ 解空間。
+mathFormulation:
+  equation: |
+    \mathcal{G}_\theta(a)(x) = \mathcal{G}_\theta^i(a)(x) = \sum_{k=1}^{K} t_k^i(x)\, b_k^1\!\big(a|_{\Omega_1}\big)\, b_k^2\!\big(a|_{\Omega_2}\big) + b_0^i, \quad x \in \Omega_i \; (i=1,2)
+  explanation: |
+    對於由固定介面 $\Gamma$ 分割為 $\Omega_1, \Omega_2$（一般情形為 $I$ 個互斥子域 $\Omega_1,\dots,\Omega_I$）的有界區域 $\Omega \subset \mathbb{R}^d$，IONet 先將輸入函數 $a(x)$ 的感測點依介面劃分為各子域點集 $\{y_j^i\}_{j=1}^{m_i} \subset \Omega_i$，分別由子域 Branch 網路 $N_{b_i}$ 提取長度為 $K$ 的特徵向量 $b^i \in \mathbb{R}^K$。各子域輸出則由專屬子算子 $\mathcal{G}_\theta^i$ 計算：將全部子域 Branch 特徵以 MIONet 式逐元素 Hadamard 積耦合，再與第 $i$ 個子域 Trunk 網路 $N_t^i(x)$ 內積並加偏置 $b_0^i$。此設計在各子域 $\Omega_i$ 內維持連續可微性以支援自動微分，同時允許跨介面 $\Gamma$ 產生精確的解值跳躍與導數折點。無需內部標註資料時，PI-IONet 極小化複合損失 $\mathcal{L}_{\text{physics}}(\theta) = \lambda_1 \mathcal{L}_{r1} + \lambda_2 \mathcal{L}_{r2} + \lambda_3(\mathcal{L}_{\Gamma_D} + \mathcal{L}_{\Gamma_N}) + \lambda_4 \mathcal{L}_b$，其中 $\mathcal{L}_{\Gamma_D}$ 與 $\mathcal{L}_{\Gamma_N}$ 直接透過 $\mathcal{G}_\theta^2 - \mathcal{G}_\theta^1$ 與 $a_2\nabla\mathcal{G}_\theta^2\cdot\mathbf{n} - a_1\nabla\mathcal{G}_\theta^1\cdot\mathbf{n}$ 於介面配點精確評估，亦可與資料驅動損失 $\mathcal{L}_{\text{operator}}$ 線性組合為混合訓練目標。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+    - trunk
+    - loss
+  vanillaFormula: |
+    \mathcal{G}_\theta(a)(x) = \sum_{k=1}^{K} b_k\!\big(a(y_1),\dots,a(y_m)\big)\, t_k(x) + b_0
+  variantFormula: |
+    \mathcal{G}_\theta^i(a)(x) = \mathcal{S}\!\Big(N_{b_1}(a|_{\Omega_1}) \odot \cdots \odot N_{b_I}(a|_{\Omega_I}) \odot N_t^i(x)\Big) + b_0^i, \quad x \in \Omega_i
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: "依介面分區之子域感測點採樣"
+      delta: '將全域感測點集合依固定介面 $\Gamma$ 拆分至各子域 $\Omega_i$（$\{y_j^i\}_{j=1}^{m_i} \subset \Omega_i$），避免單一感測向量跨越介面混合不同相之不連續係數與源項。'
+    branch:
+      changeType: replaced
+      title: "多子域 Branch 網路與 Hadamard 積耦合"
+      delta: '針對每個子域（及多輸入函數組合）配置獨立 Branch 網路 $N_{b_i}$，並沿用 MIONet 逐元素 Hadamard 積融合全部子域特徵，使各子域解均能感知全域不連續輸入條件。'
+    trunk:
+      changeType: replaced
+      title: "子域專屬多 Trunk 分段基底網路"
+      delta: '以 $I$ 個獨立 Trunk 網路 $N_t^1(x),\dots,N_t^I(x)$ 取代單一全域 Trunk，依查詢點所屬子域 $x \in \Omega_i$ 切換對應基底函數，從結構上原生允許跨介面解值與梯度跳躍。'
+    loss:
+      changeType: added
+      title: "子域殘差與顯式雙邊介面跳躍物理損失"
+      delta: '提出複合損失 $\mathcal{L}_{\text{physics}} = \sum_i \lambda_i \mathcal{L}_{r_i} + \lambda_3(\mathcal{L}_{\Gamma_D}+\mathcal{L}_{\Gamma_N}) + \lambda_4 \mathcal{L}_b$，直接利用兩側子算子之差與法向通量差施加介面條件，免去數值差分近似並支援零內部標籤訓練。'
+  deeponetContrast: null
+theoryGuarantees: |
+  論文 Section 3.1 與 Appendix A 建立 Theorem 1（IONet 算子通用逼近定理）：定義分段 Sobolev 空間 $X(\Omega) = \bigcap_{i=1}^I H^2(\Omega_i) \cap H^0(\Omega)$ 並賦予範數 $\|u\|_{X(\Omega)} = \sum_{i=1}^I \|u\|_{H^2(\Omega_i)}$。針對任意緊集 $T \subset \bigcap_{i=1}^I C(\overline{\Omega_i}) \cap L^\infty(\Omega)$ 上之連續算子 $\mathcal{G}: \bigcap_{i=1}^I C(\overline{\Omega_i}) \cap L^\infty(\Omega) \to X(\Omega)$，對任意精度 $\varepsilon > 0$，皆存在適當感測點數 $m_i$、潛在維度 $K$ 與 $\tanh$ 前饋網路 $N_{b_i}, N_t^i$，使 IONet 在每一子域 $\Omega_i$ 上皆滿足 $\sup_{a \in T} \|\mathcal{G}(a) - \mathcal{G}_\theta^i(a)\|_{H^2(\Omega_i)} \le \varepsilon$。Remark 1 進一步結合橢圓介面先驗估計 $\|u\|_X \le C\|f\|_{L^2(\Omega)}$ 確認源項至解算子滿足該連續性前提。
+benchmarks:
+  - pde: "1D Elliptic Interface with Discontinuous Coefficient a(x) & Jump [u]=1 (x_γ=0.5, 172K params)"
+    metric: "Mean ± Std Relative L2 Error / Training Time (V100 GPU)"
+    result: "DD-IONet: 3.95e-3 ± 1.43e-3 (0.17 h); PI-IONet: 8.30e-3 ± 7.92e-3 (0.44 h)"
+    source: "Table 1, Example 1, arXiv:2308.14537v2"
+    notes: "同參數量（172K）下，DD-DeepONet 誤差為 9.82e-2 ± 1.71e-2（0.10 h），PI-DeepONet 高達 4.70e-1 ± 1.02e-1（0.36 h，約比 PI-IONet 差 50 倍）；參考解由 1000 網格點 MIB 方法生成。"
+  - pde: "1D Three-Subdomain Elliptic Interface (x_γ1=0.3, x_γ2=0.7; gD=1, -0.5)"
+    metric: "Mean Relative L2 Error (5 test functions)"
+    result: "PI-IONet: 3.83e-3 (3 branch nets + 3 trunk nets)"
+    source: "Example 1 Extension & Fig. 5, arXiv:2308.14537v2"
+    notes: "驗證 IONet 可直接擴展至超過兩個子域之多介面問題並於零內部標註資料下精準捕捉多重解值跳躍。"
+  - pde: "1D Multi-Input Elliptic Interface G:(f, h, a, b) → u (8 branch nets, 2 trunk nets, 213K params)"
+    metric: "Relative L2 Error of Solution u & Derivative ∇u"
+    result: "PI-IONet: u = 3.48e-3 ± 3.05e-3, ∇u = 8.84e-3 ± 4.51e-3 (0.76 h)"
+    source: "Table 2, Example 2, arXiv:2308.14537v2"
+    notes: "對照組 PI-DeepONet（214K 參數、0.30 h）誤差達 u = 2.96e-1 ± 1.99e-1、∇u = 3.06e-1 ± 1.97e-1；PI-IONet 亦展現對非 GRF（exp(x), sin(x)）分佈外輸入之穩健泛化。"
+limitations:
+  - 計算域感測點與子網路結構綁定於固定介面幾何 $\Gamma$：當介面位置或形狀隨樣本改變時無法直接跨幾何泛化，須為每個介面構型重新訓練。
+  - 當子域數量 $I$ 或多輸入函數數量增加時，所需 Branch 與 Trunk 子網路數線性膨脹，導致訓練時間、記憶體與梯度同步負擔顯著上升。
+  - 物理資訊損失 $\mathcal{L}_{\text{physics}}$ 的收斂精度對權重超參數 $(\lambda_1,\lambda_2,\lambda_3,\lambda_4)$ 敏感（如介面與邊界權重遠高於 PDE 殘差權重），在奇異攝動或極高對比問題中易遭遇訓練瓶頸。
+extensions:
+  - XI-DeepONet (Bi et al., 2024/2025)：將水平集函數作為 Branch 輸入並擴增單一 Trunk 座標，突破 IONet 固定介面限制以泛化至可變幾何。
+  - PI-TFPONet (Du et al., 2024)：以局部解析 Tailored Finite Point 基底取代神經 Trunk 並移除 PDE 殘差損失，解決奇異攝動與高對比下 PI-IONet 訓練失效問題。
+  - ELM-IONet (Li et al., 2026) 與 φ-DeepONet (Roy et al., 2026)：分別透過延拓投影加 QR 正交極限學習加速求解，以及透過單一 Trunk 潛在類別嵌入消除多介面多 Trunk 參數膨脹。
+matrixAttributes:
+  inputRepresentation: "依固定介面劃分之多子域感測點向量（Multi-Subdomain Sensors）"
+  discretizationInvariant: "Query-only"
+  complexGeometry: "Moderate"
+  physicsInformed: true
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "Low / Zero interior"
+  complexity: "O(I · (Branch + Trunk))；172K–213K 參數（依子域與輸入數線性增長）"
+  primaryPdes:
+    - "1D/2D Parametric Elliptic Interface"
+    - "Multi-Subdomain Discontinuous Coefficient Poisson"
+pdeDemoIds:
+  - elliptic_interface_2d

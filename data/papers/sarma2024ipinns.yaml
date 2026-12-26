@@ -1,0 +1,114 @@
+id: sarma2024ipinns
+shortName: I-PINNs
+title: "Interface PINNs (I-PINNs): A physics-informed neural networks framework for interface problems"
+authors:
+  - Antareep Kumar Sarma
+  - Sumanta Roy
+  - Chandrasekhar Annavarapu
+  - Pratanu Roy
+  - S. Jagannathan
+year: 2024
+venue: "Computer Methods in Applied Mechanics and Engineering (CMAME), Vol. 429, 117135 (2024)"
+track: interface-problems
+tags:
+  - elliptic-interface
+  - domain-decomposition
+  - subdomain-activation
+  - parameter-sharing
+  - physics-informed
+  - interface-precursor
+links:
+  arxiv: null
+  doi: "https://doi.org/10.1016/j.cma.2024.117135"
+  code: null
+  project: null
+bibtex: |
+  @article{sarma2024interface,
+    title={Interface PINNs (I-PINNs): A physics-informed neural networks framework for interface problems},
+    author={Sarma, Antareep Kumar and Roy, Sumanta and Annavarapu, Chandrasekhar and Roy, Pratanu and Jagannathan, S.},
+    journal={Computer Methods in Applied Mechanics and Engineering},
+    volume={429},
+    pages={117135},
+    year={2024},
+    doi={10.1016/j.cma.2024.117135}
+  }
+summary: |
+  介面物理資訊神經網路（Interface PINNs, I-PINNs）提出一種極簡而高效率的域分解介面求解範式：對由銳利介面 $\Gamma_{\text{int}}$ 分隔的各個均質子域 $\Omega_m$，採用「完全共享權重與偏置參數 $\boldsymbol{\theta}$、但賦予不同非線性激活函數 $\sigma_m$」的神經網路表徵，並於損失函數中疊加子域 PDE 殘差與介面解值／通量跳躍條件。相較為每個子域配置獨立網路的 XPINNs 與 M-PINN，I-PINNs 在不增加權重參數量的前提下即能銳利捕捉強／弱介面不連續性，於 1D、2D 與 3D 橢圓介面基準上達成較傳統 PINNs 與 XPINNs 低至少兩個數量級之 RMSE，同時大幅節省計算成本，並直接孕育後續以單一 Trunk 潛在介面嵌入克服多 Trunk 參數膨脹的 $\phi$-DeepONet。
+problemBackground: |
+  異質介質中的熱傳導、多孔介質滲流與彈性力學常衍生具分段不連續係數 $\kappa_m$ 與介面跳躍的橢圓介面問題。單一全域 PINN 因共用相同平滑激活函數，難以在不連續介面處表現出銳利的導數折點（kink）或解值跳躍；而既有的域分解物理資訊方法（如 XPINNs、cPINNs、M-PINN）雖在各子域分別建立獨立神經網路以容許不連續解，卻使可訓練參數量隨子域數量線性倍增，不僅提高記憶體與訓練開銷，各獨立子網路間也僅靠介面殘差弱耦合、容易出現收斂緩慢或局部極小值陷阱。I-PINNs 透過「共享權重＋子域專屬激活函數」的輕量解耦設計，在表達不連續性與控制模型規模之間取得巧妙平衡。
+mathFormulation:
+  equation: |
+    u_m^\theta(\mathbf{x}_m, \boldsymbol{\theta}) = (f_D^{(m)} \circ f_{D-1}^{(m)} \circ \cdots \circ f_1^{(m)})(\mathbf{x}_m, \boldsymbol{\theta}), \quad
+    f_s^{(m)}(\mathbf{x}_{m,s}, \boldsymbol{\theta}_s) = \sigma_m(\mathbf{w}_s^\top \mathbf{x}_{m,s} + \mathbf{b}_s)
+  explanation: |
+    考慮由銳利介面 $\Gamma_{\text{int}}$ 劃分為多個不重疊子域 $\Omega_m$ 之橢圓介面問題 $\nabla \cdot (\kappa_m \nabla u_m) = -f_m$，搭配介面條件 $[u]_{\Gamma_{\text{int}}} = p$ 與 $[\kappa \nabla u]_{\Gamma_{\text{int}}} \cdot \mathbf{n}_2 = q$。I-PINNs 在深度 $D$ 的每一隱層 $s$ 對所有子域共用同一組權重與偏置 $\boldsymbol{\theta}_s = (\mathbf{w}_s, \mathbf{b}_s)$，僅針對不同子域 $m$ 套用各異的預設光滑激活函數 $\sigma_m$（例如於相鄰子域交替採用 $\tanh$ 與 $\text{swish}$）。由於跨介面兩側之網路共用全域參數 $\boldsymbol{\theta}$ 又經由不同的非線性映射分化出獨立函數分支，網路既能透過共享參數加速跨子域資訊傳遞，又能精準呈現介面上的強／弱不連續性。訓練目標 $\zeta(\boldsymbol{\theta}) = \text{MSE}_{\text{eq}} + \alpha_{\text{bc}}^d \text{MSE}_{\text{bc}}^d + \alpha_{\text{bc}}^n \text{MSE}_{\text{bc}}^n + \alpha_{\text{int}} \text{MSE}_{\text{ic}}^d + \alpha_{\text{int}} \text{MSE}_{\text{ic}}^n$ 整合各子域 PDE 殘差、Dirichlet/Neumann 邊界條件與介面跳躍懲罰項。
+architectureDiff:
+  family: interface_solver
+  baseDiagram: interface_solver
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    u_m^\theta(\mathbf{x}_m, \boldsymbol{\theta}) = \Big(\bigcirc_{s=1}^{D} \sigma_m(\mathbf{w}_s^\top (\cdot) + \mathbf{b}_s)\Big)(\mathbf{x}_m), \quad
+    \zeta(\boldsymbol{\theta}) = \text{MSE}_{\text{eq}} + \alpha_{\text{bc}} \text{MSE}_{\text{bc}} + \alpha_{\text{int}}\big(\text{MSE}_{\text{ic}}^d + \text{MSE}_{\text{ic}}^n\big)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      I-PINNs 屬於「單實例參數共享式介面域分解求解器（Shared-Weight Subdomain-Activation Interface Solver）」前驅，針對單一固定幾何與介質配置求解 $u_m^\theta(\mathbf{x}_m)$；DeepONet 則以 Branch–Trunk 雙分支學習輸入函數到解函數的跨實例算子。
+    inputHandling: |
+      I-PINNs 根據查詢點 $\mathbf{x}_m$ 所屬子域索引 $m$ 切換隱藏層激活函數 $\sigma_m$，而不接收外部參數場向量；相較於直接複製多組獨立 Trunk（如 IONet）或 XPINNs 獨立子網，其「共享核心網路權重、以子域特化非線性表徵分化各相」的哲學，直接啟發同團隊後續開發 $\phi$-DeepONet（以單一共享 Trunk 搭配可學習潛在介面嵌入 $\phi$ 處理多介面算子學習）。
+    discretization: |
+      完全無網格（Query-only），可自然處理複雜多夾雜幾何（如 2D 不規則字母夾雜與 3D 多球體夾雜）而無需介面貼合網格；但與所有標準 PINN 相同，係針對單一實例進行迭代最佳化，無法如 DeepONet 般對未見過的係數場或源項執行單次前向推論。
+    strengthsVsDeepONet:
+      - 所有子域嚴格共享權重與偏置 $\boldsymbol{\theta}$，可訓練參數量不隨子域數 $M$ 成長，在多夾雜／多介面場景中遠較 XPINNs 與多 Trunk 網路精簡。
+      - 在 1D/2D/3D 橢圓介面基準上無需任何內部監督解資料，RMSE 較傳統 PINNs 與 XPINNs 降低至少兩個數量級，計算成本分別降至傳統 PINNs 的約 $1/10$ 與 XPINNs 的約 $1/2$。
+      - 網路改動極小，可直接套用於現有 PINN 或耦合多物理場（如異質孔隙彈性）架構，易於實作。
+    tradeoffsVsDeepONet:
+      - 屬單實例求解器，介質係數 $\kappa_m$、源項 $f_m$ 或介面位置變動時須從頭重新訓練，缺乏跨實例算子泛化能力。
+      - 需人工預先為相鄰子域挑選合適的激活函數組合 $\sigma_m$，當子域數量增多時交替重複激活函數會減緩收斂且表現對激活函數選擇具敏感性（後續由 AdaI-PINNs 引入可訓練斜率參數改善）。
+theoryGuarantees: |
+  本文透過多域函數複合表徵（Eq. 3）說明不同激活函數家族 $\sigma_m$ 能在共享仿射變換 $\mathbf{w}_s^\top \mathbf{x}_{m,s} + \mathbf{b}_s$ 下誘發具不同局部曲率與函數空間張成之子域解分支，從而避免全域單一光滑網路對介面導數折點與跳躍的過度平滑。研究以 1D、2D 與 3D 基準系統對照 PINNs、XPINNs 與 M-PINN 的 RMSE 與相對計算成本驗證其有效性，未提供嚴格的先驗收斂率或近似誤差界定理。
+benchmarks:
+  - pde: "1D/2D/3D Benchmark Elliptic Interface Suite (vs. PINNs, XPINNs, M-PINN)"
+    metric: "RMSE & Relative Computational Cost"
+    result: ">= 2 orders of magnitude lower RMSE than PINNs & XPINNs; ~0.1x cost of PINNs, ~0.5x cost of XPINNs; comparable RMSE to M-PINN at ~33% lower cost"
+    source: "Abstract, CMAME 429:117135 (2024), doi:10.1016/j.cma.2024.117135"
+    notes: "原文摘要核心結論：與 M-PINN 精度相近但 M-PINN 計算開銷高出約 50%，相較 XPINNs 成本減半且精度提升至少兩個數量級。"
+  - pde: "1D 5-Subdomain Poisson Interface (4 interfaces, κ = (1, 0.25, 0.9, 0.1, 0.8))"
+    metric: "RMSE (3×10 MLP, alternating tanh–swish, Adam)"
+    result: "5.07e-2 (60k iters) -> 2.42e-4 (200k iters)"
+    source: "Table 1, same-author AdaI-PINNs baseline (arXiv:2406.04626v2)"
+    notes: "交叉驗證自同團隊後續研究之 I-PINNs 基線複現：在 5 子域下以交替預設激活函數訓練 200,000 步可收斂至 2.42e-4，亦凸顯多子域交替激活函數較耗迭代步數之特性。"
+  - pde: "2D 5-Subdomain Multi-Inclusion Poisson ('IITM' Inclusions in [0,1.7]×[0,1])"
+    metric: "RMSE (tanh matrix / swish inclusions)"
+    result: "O(10⁻³) at 60k iters -> O(10⁻⁶) at 200k iters"
+    source: "Section 4.2, same-author AdaI-PINNs baseline (arXiv:2406.04626v2)"
+    notes: "面對五子域不規則幾何夾雜與跳躍條件，I-PINNs 可達 10⁻⁶ 級 RMSE，展現對複雜 2D 多夾雜介面之表徵力。"
+  - pde: "1D Coupled Heterogeneous Poroelasticity with Interface (Follow-up Evaluation)"
+    metric: "RMSE (displacement / pressure, 70k iters)"
+    result: "I-PINNs: 2.6e-4 (disp), 4.2e-4 (press) vs. PINNs: 5.4e-2 (disp), 4.0e-2 (press)"
+    source: "Table 4.2, same-author heterogeneous poroelasticity study (arXiv:2407.03372v3)"
+    notes: "於多物理耦合介面問題驗證 I-PINNs 較傳統 PINNs 提升約兩個數量級精度。"
+limitations:
+  - 需手動為相鄰子域預先指定不同的激活函數組合；當子域數目龐大或拓撲鄰接複雜時，選擇與配色（activation assignment）變得繁瑣，且精度對激活函數搭配敏感。
+  - 在多介面場景中交替重複使用相同激活函數（如 tanh–swish–tanh）會使 Adam 最佳化容易暫留於局部極小值，需較多迭代步數（如 200k–250k 步）方能達到高精度。
+  - 屬單實例求解框架，尚未具備跨幾何與跨參數空間的零樣本算子推論能力。
+extensions:
+  - Adaptive Interface-PINNs (AdaI-PINNs, Roy et al., arXiv:2406.04626, 2024)：將固定預設激活函數改為各子域可訓練斜率之自適應激活函數 $\sigma(n a_m (\mathbf{w}_s^\top \mathbf{x} + \mathbf{b}_s))$，免去人工挑選並將訓練成本再降 2–6 倍。
+  - I-PINNs for Inverse Interface Identification & Heterogeneous Poroelasticity (Roy et al., 2024–2025)：拓展至未知介面形狀反演與位移–壓力耦合孔隙彈性系統。
+  - $\phi$-DeepONet (Roy et al., arXiv:2604.08076, 2026)：由同研究群將 I-PINNs 的共享參數介面表徵昇華為神經算子，以多 Branch 搭配單一共享 Trunk 潛在介面嵌入 $\phi$ 求解參數化多介面 PDE。
+matrixAttributes:
+  inputRepresentation: "子域分區空間座標與子域專屬激活函數索引 (x_m, σ_m)（單實例）"
+  discretizationInvariant: "Query-only"
+  complexGeometry: "Native"
+  physicsInformed: true
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "Low / Zero interior"
+  complexity: "O(N_iter · N_colloc · |θ|)（跨子域共享單一網路權重）"
+  primaryPdes:
+    - "1D/2D/3D Elliptic Interface"
+    - "Multi-Inclusion Poisson"
+    - "Heterogeneous Poroelasticity"
+pdeDemoIds: []

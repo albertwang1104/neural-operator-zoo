@@ -1,0 +1,120 @@
+id: roy2026phideeponet
+shortName: "φ-DeepONet"
+title: "φ-DeepONet: A Discontinuity Capturing Neural Operator"
+authors:
+  - Sumanta Roy
+  - Stephen T. Castonguay
+  - Pratanu Roy
+  - Michael D. Shields
+year: 2026
+venue: "arXiv preprint (arXiv:2604.08076)"
+track: interface-problems
+tags:
+  - elliptic-interface
+  - latent-interface-embedding
+  - categorical-embedding
+  - multi-interface
+  - multi-branch
+  - physics-informed
+  - soap-optimizer
+links:
+  arxiv: "https://arxiv.org/abs/2604.08076"
+  doi: null
+  code: null
+  project: null
+bibtex: |
+  @misc{roy2026phideeponet,
+    title = {$\phi$-DeepONet: A Discontinuity Capturing Neural Operator},
+    author = {Roy, Sumanta and Castonguay, Stephen T. and Roy, Pratanu and Shields, Michael D.},
+    year = {2026},
+    eprint = {2604.08076},
+    archivePrefix = {arXiv},
+    primaryClass = {cs.CE}
+  }
+summary: |
+  φ-DeepONet 提出一套結合「多子域 Branch 乘積」與「單一 Trunk 非線性潛在介面嵌入 $\boldsymbol{\phi}$」的物理資訊神經算子，以同時處理輸入場與輸出場皆具強／弱不連續之多介面偏微分方程。相較 IONet 為每個子域配置獨立 Trunk 網路導致子域數增加時參數量與訓練成本急遽膨脹，φ-DeepONet 將各子域之獨熱編碼（one-hot encoding）透過可學習嵌入矩陣 $\mathbf{E} \in \mathbb{R}^{D\times P}$ 與非線性激活 $\sigma$ 映射至低維潛在空間 $\boldsymbol{\phi}(\mathbf{y}) = \sigma(\mathbf{E}\,\mathbf{1}(\mathbf{y}))$，並與空間座標 $\mathbf{y}$ 併入單一 Trunk 網路學習不連續基底函數。搭配硬性外部 Dirichlet 邊界參數化、物理與介面跳躍複合損失，以及二階預條件 SOAP 最佳化器，φ-DeepONet 在多介面 1D／2D 基準（含 4 介面 5 子域與花瓣狀介面）上達到與 IONet 相當之高精度，同時在 5 子域問題上將訓練計算成本壓低至 IONet 的半數以下。
+problemBackground: |
+  在層狀複合材料熱傳導、裂隙多孔介質滲流與多層介電靜電場等問題中，計算域往往被多個內部介面分割為 $P$ 個異質子域，且外加源項輸入 $u_q$ 與輸出解場 $s_q$（或其通量與梯度）皆在介面處產生強／弱不連續。前期介面算子 IONet 採用顯式區域分解，需要 $P$ 個獨立 Trunk 網路與相應介面銜接計算，當介面數量增加時計算與參數開銷急遽攀升（在 5 子域測試中訓練時間達基準的 2.71 倍）；而 XI-DeepONet 則依賴人工定義之連續水平集函數，不易直接推廣至多子域任意拓撲與非齊次跳躍。承襲 I-PINNs 與可學習類別嵌入之精神，φ-DeepONet 讓單一 Trunk 網路自動學習與多介面拓撲相容的低維潛在表徵，兼顧多介面擴展性與精度。
+mathFormulation:
+  equation: |
+    \tilde{s}_\theta(\mathbf{y}) = \sum_{i=1}^{K} \left(\prod_{q=1}^{P} br_i^q(\mathbf{u}_q; \theta)\right) tr_i\!\big(\mathbf{y}, \boldsymbol{\phi}(\mathbf{y}); \theta\big), \quad
+    \boldsymbol{\phi}(\mathbf{y}) = \sigma\!\big(\mathbf{E}\,\mathbf{1}(\mathbf{y})\big)
+  explanation: |
+    考慮由介面集 $\Gamma = \bigcup_{p<q}\Gamma_{pq}$ 劃分為 $P$ 個互斥子域 $\{\Omega_q\}_{q=1}^P$ 之二階橢圓介面問題（Eqs. 1–4）。為捕捉不連續輸入場 $\tilde{u} = \{u_1,\dots,u_P\}$，φ-DeepONet 仿照 MIONet 配置 $P$ 個子域專屬 Branch 網路 $br^1,\dots,br^P$（各子域感測點數可不同）並將其輸出逐元素相乘。在輸出側，φ-DeepONet 僅使用單一擴增 Trunk 網路 $tr(\mathbf{y}, \boldsymbol{\phi}(\mathbf{y}); \theta)$，並比較三種介面潛在嵌入策略（Section 3.2）：(1) 標量嵌入（SE, $D=1$）：人工指定常數 $\phi(\mathbf{y}) = \gamma_q = q$；(2) 線性類別嵌入（CE）：以獨熱指示向量 $\mathbf{1}(\mathbf{y}) \in \mathbb{R}^P$（$\mathbf{y}\in\Omega_q$ 時第 $q$ 分量為 1）乘上可學習矩陣 $\mathbf{E} \in \mathbb{R}^{D\times P}$ 得 $\boldsymbol{\phi}(\mathbf{y}) = \mathbf{E}\,\mathbf{1}(\mathbf{y})$，避免引入人為子域順序偏差；(3) 非線性類別嵌入（Non-linear CE, Eq. 12）：額外套用逐元素非線性激活函數（如 $\tanh$）得 $\boldsymbol{\phi}(\mathbf{y}) = \sigma(\mathbf{E}\,\mathbf{1}(\mathbf{y}))$ 以增強多介面表達力。外邊界 Dirichlet 條件採硬約束重參數化 $\tilde{s}_\theta(\mathbf{y}) = \lambda_s(\mathbf{y})\tilde{s}^\theta + H(\mathbf{y})$（Eq. 14），並以物理與介面損失 $\mathcal{L}(\theta) = \mathcal{L}_{\text{PDE}} + \mathcal{L}_{\text{BC}} + \mathcal{L}_{\text{I}}$（Eq. 13）搭配 SOAP 最佳化器進行無內部配對資料訓練。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+    - geometry
+    - trunk
+    - loss
+  vanillaFormula: |
+    \tilde{s}(\mathbf{y}) \approx \sum_{i=1}^{K} br_i(\tilde{\mathbf{u}}; \theta)\, tr_i(\mathbf{y}; \theta)
+  variantFormula: |
+    \tilde{s}_\theta(\mathbf{y}) = \lambda_s(\mathbf{y}) \sum_{i=1}^{K} \left(\prod_{q=1}^{P} br_i^q(\mathbf{u}_q; \theta)\right) tr_i\!\big(\mathbf{y}, \sigma(\mathbf{E}\,\mathbf{1}(\mathbf{y})); \theta\big) + H(\mathbf{y})
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: "多子域分段感測與獨熱子域指示編碼"
+      delta: '輸入函數依 $P$ 個子域切分為獨立感測點集合 $\mathbf{u}_q$（各子域點數可異）；查詢座標側則生成無序獨熱向量 $\mathbf{1}(\mathbf{y}) \in \mathbb{R}^P$ 標記所屬子域。'
+    branch:
+      changeType: replaced
+      title: "多分支子域編碼與乘積融合"
+      delta: '承襲 MIONet 設計為每個子域配置專屬 Branch 網路 $br^q(\mathbf{u}_q)$ 並將 $P$ 路輸出逐元素相乘，精確保留跨越介面之輸入場不連續性。'
+    geometry:
+      changeType: added
+      title: "可學習非線性潛在介面嵌入層 φ(y)"
+      delta: '將獨熱子域編碼經可學習嵌入矩陣 $\mathbf{E} \in \mathbb{R}^{D\times P}$ 與非線性激活 $\sigma$ 投影至 $D$ 維潛在空間 $\boldsymbol{\phi}(\mathbf{y}) = \sigma(\mathbf{E}\,\mathbf{1}(\mathbf{y}))$，取代人工指定標號或解析水平集，並以距離函數 $\lambda_s(\mathbf{y})$ 硬性強制外邊界條件。'
+    trunk:
+      changeType: modified
+      title: "單一潛在擴增 Trunk 網路（免多 Trunk 膨脹）"
+      delta: '不同於 IONet 隨子域數複製 $P$ 個 Trunk，僅以單一 Trunk 接收 $(\mathbf{y}, \boldsymbol{\phi}(\mathbf{y}))$ 即可在共享骨幹中學習分段不連續基底，於多介面問題大幅節省訓練時間與參數。'
+    loss:
+      changeType: added
+      title: "物理–介面複合損失與 SOAP 二階預條件訓練"
+      delta: '以 $\mathcal{L} = \mathcal{L}_{\text{PDE}} + \mathcal{L}_{\text{BC}} + \mathcal{L}_{\text{I}}$ 聯合實施零內部標註資料訓練，並實證採用近似 Hessian 對角曲率之 SOAP 最佳化器較 Adam 具備顯著更穩定的收斂表現。'
+  deeponetContrast: null
+theoryGuarantees: |
+  本文屬以表徵幾何與多介面擴展性為核心的架構創新研究，尚未提出新的泛函誤差收斂率定理；其理論動機植基於兩條脈絡：(1) 承襲 DCSNN（Hu et al., 2022）之升維定理思想，任何 $d$ 維分段光滑／不連續函數皆可視為 $(d+D)$ 維光滑函數在輔助潛在嵌入流形 $\mathbf{y} \mapsto (\mathbf{y}, \boldsymbol{\phi}(\mathbf{y}))$ 上之限制；(2) 承襲 MIONet（Jin et al., 2022）多輸入算子通用逼近架構與實體嵌入（entity embedding）理論，以無人工順序偏置的獨熱投影 $\mathbf{E}\,\mathbf{1}(\mathbf{y})$ 聯合學習多子域拓撲表徵與算子基底。
+benchmarks:
+  - pde: "1D Single-Interface Poisson (ζ_int=0.5, κ1=5, κ2=0.1, continuous GRF input, 1000 train / 250 test)"
+    metric: "Mean Relative L2 Error / Relative Training Cost (JAX, SOAP optimizer)"
+    result: "Non-linear CE (D=5): 3.45e-3 (Cost 1.02); D=4: 3.73e-3 (Cost 1.01); CE: 2.27e-2 (1.01); SE: 5.69e-2 (1.00)"
+    source: "Table 1, Section 4.1, arXiv:2604.08076v1"
+    notes: "對照組 PI-DeepONet 誤差高達 7.22e-1（Cost 1.13），PI-IONet 為 1.31e-3（Cost 1.26）；非線性類別嵌入顯著優於標量嵌入與線性 CE，且 D ≥ 3 後對維度趨於穩健。"
+  - pde: "1D Multi-Interface Poisson (4 interfaces at 0.2, 0.4, 0.6, 0.8; 5 subdomains κ={2, 0.1, 0.5, 2, 0.7})"
+    metric: "Mean Relative L2 Error / Relative Training Cost (5000 train / 500 test)"
+    result: "Non-linear CE (D=5): 1.18e-2 (Cost 1.14); SE: 7.41e-2 (Cost 0.98); CE: 3.14e-1 (Cost 1.00)"
+    source: "Table 2, Section 4.2, arXiv:2604.08076v1"
+    notes: "對照組 PI-IONet 誤差 9.81e-3 但因 5 個獨立 Trunk 導致 Cost 飆升至 2.71（約 2.38 倍慢於 φ-DeepONet），PI-DeepONet 則完全發散至 2.29e+0（Cost 1.39）。"
+  - pde: "Out-of-Distribution GRF Generalization & 2D Continuous/Discontinuous Interfaces (incl. Petal Interface)"
+    metric: "OOD Stability & Relative L2 Evaluation (Secs. 4.1–4.3 & 5.1–5.3)"
+    result: "Stable across varying GRF means μ; accurate on 0.2 ≥ l_s ≥ 0.15; validated on 2D single/petal interfaces & strong jump outputs"
+    source: "Sections 4.1–4.3, 5.1–5.3 & Fig. 6, arXiv:2604.08076v1"
+    notes: "涵蓋連續與不連續輸入、強解值跳躍與 2D 花瓣介面共 6 組算例（Tables 1–6），並證實 SOAP 二階預條件最佳化器在所有嵌入維度上均優於 Adam。"
+limitations:
+  - 獨熱編碼 $\mathbf{1}(\mathbf{y}) \in \mathbb{R}^P$ 與多子域感測點劃分假設介面拓撲與位置固定，尚未如 XI-DeepONet 般直接將可變或演化介面幾何編碼為 Branch 輸入以實現跨幾何零樣本泛化。
+  - 論文 Section 4.2 指出，在多介面問題中類別嵌入（CE）有時呈現雙峰收斂行為（視學習到的潛在劃分是否對齊介面結構而定），需適當潛在維度（如 $D=5$）與非線性激活才可穩定收斂。
+  - 分佈外輸入相關長度 $l_s$ 顯著縮短（$l_s < 0.15$，更高頻輸入）時預測精度明顯衰退，且目前僅對外邊界實施硬約束、尚未對內部介面跳躍實施硬強制。
+extensions:
+  - 結合傅立葉特徵編碼（Fourier feature encodings）於輸入層，以緩解高頻短相關長度輸入下之分佈外泛化退化（作者於 Sec. 4.1 明確建議）。
+  - 以非線性自編碼器或水平集條件嵌入取代靜態獨熱矩陣，將單一 Trunk 潛在嵌入優勢延伸至可變／移動多介面幾何與多相流體問題。
+  - 引入 R-function 或廣義距離函數對內部介面跳躍條件進行硬約束重參數化（參照 Sukumar et al.），並搭配自適應損失加權處理高對比與 Stokes 介面耦合系統。
+matrixAttributes:
+  inputRepresentation: "多子域分段感測點向量（Multi-Branch）+ 空間座標與可學習獨熱潛在介面嵌入 (y, φ(y))（單一 Trunk）"
+  discretizationInvariant: "Query-only"
+  complexGeometry: "Native"
+  physicsInformed: true
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "Low / Zero interior"
+  complexity: "單一 Trunk + P 個輕量 Branch；5 子域訓練耗時僅為 IONet 之約 42%（Cost 1.14 vs 2.71）"
+  primaryPdes:
+    - "1D/2D Multi-Interface Elliptic PDE"
+    - "Discontinuous Input & Strong Jump Interface"
+    - "2D Petal-Shaped Interface"
+pdeDemoIds:
+  - elliptic_interface_2d

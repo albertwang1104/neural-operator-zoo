@@ -1,0 +1,124 @@
+id: li2026elmionet
+shortName: ELM-IONet
+title: "An efficient and accurate operator learning for elliptic interface problems"
+authors:
+  - Jiao Li
+  - Tangchuan Deng
+  - Kuiyu Liu
+  - Jinyong Ying
+year: 2026
+venue: "International Journal of Computer Mathematics (2026)"
+track: interface-problems
+tags:
+  - elliptic-interface
+  - extreme-learning-machine
+  - extension-and-projection
+  - qr-orthogonalization
+  - gram-schmidt
+  - closed-form-solve
+  - physics-informed
+links:
+  arxiv: null
+  doi: "https://doi.org/10.1080/00207160.2026.2723794"
+  code: null
+  project: null
+bibtex: |
+  @article{li2026elmionet,
+    title = {An efficient and accurate operator learning for elliptic interface problems},
+    author = {Li, Jiao and Deng, Tangchuan and Liu, Kuiyu and Ying, Jinyong},
+    journal = {International Journal of Computer Mathematics},
+    year = {2026},
+    doi = {10.1080/00207160.2026.2723794}
+  }
+summary: |
+  極限學習機介面算子網路（ELM-IONet）針對梯度下降訓練 DeepONet 與 IONet 耗時冗長、精度受限於 $10^{-2}$–$10^{-3}$ 且病態條件數嚴重等問題，將極限學習機（Extreme Learning Machine, ELM）、$(d+1)$ 維延拓投影（Extension-and-Projection）與 Gram–Schmidt／QR 正交化預條件技術深度整合至介面算子學習框架，提出資料驅動（DDELM-IONet）與物理資訊（PIELM-IONet）兩套高效演算法。透過隨機固定 Branch 與 Trunk 隱層權重並對其特徵矩陣執行 QR 正交預處理，DDELM-IONet 將雙線性算子訓練轉化為一步解析閉式解 $\tilde{\beta} = Q_t^\top U Q_b$；PIELM-IONet 則將每個參數實例之橢圓 PDE、介面跳躍與邊界條件組裝為線性最小二乘系統，再由 QR 預條件 Branch ELM 擬合參數至係數映射。在 1D、2D 圓形／可變半徑／五瓣花形與 3D 球面介面基準上，ELM-IONet 較標準 DeepONet 誤差降低 1 至 4 個數量級，且 DDELM-IONet 訓練僅需 0.16–1.21 秒（加速逾百至千倍）。
+problemBackground: |
+  既有橢圓介面算子（如 IONet 與 XI-DeepONet）雖透過多子域網路或水平集擴增捕捉介面不連續性，仍仰賴數萬步 Adam／L-BFGS 非凸梯度最佳化，不僅單次訓練耗時數分鐘至數小時，在花瓣狀複雜介面或強解值跳躍下往往停滯於 $10^{-2}$–$10^{-3}$ 誤差高原。另一方面，直接將 ELM 套用於 DeepONet 雙線性特徵矩陣 $H_t \beta H_b^\top$ 會因隨機隱藏特徵高度線性相關而引發嚴重病態（論文對照組無 QR 之 DDELM-IONet-1 誤差惡化至 $10^{-2}$ 級）。ELM-IONet 受 DCSNN 延拓投影與 Two-Step DeepONet QR 正交化啟發，以單一擴增隨機特徵 Trunk 捕捉強弱不連續，並透過雙側 QR 預條件同時徹底解除最佳化緩慢與矩陣病態兩大瓶頸。
+mathFormulation:
+  equation: |
+    u(x) = \tilde{u}\big(x, z(x)\big), \quad
+    \min_{\beta} \big\|U - H_t \beta H_b^\top\big\|_F \implies \tilde{\beta} = Q_t^\top U Q_b, \quad \beta = R_t^{-1} \tilde{\beta} (R_b^\top)^{-1}
+  explanation: |
+    首先透過延拓投影機制（Eq. 6）將定義於 $\Omega = \Omega_1 \cup \Omega_2 \cup \Gamma \subset \mathbb{R}^d$ 的不連續解嵌入至 $\tilde{\Omega} = \Omega \times \mathbb{R} \subset \mathbb{R}^{d+1}$ 上之光滑函數 $\tilde{u}(x, z)$，其中輔助子域座標 $z(x) = -1$（$x \in \Omega_1$）或 $+1$（$x \in \Omega_2$）。架構上以隨機固定隱層之 ELM 建構 Trunk $T(\eta) = H_t \beta_t$（輸入含擴增座標 $(x, z)$）與 Branch $B(\mu) = H_b \beta_b$，兩者輸出乘積收斂為單一雙線性係數矩陣 $\beta = \beta_t \beta_b^\top$。在資料驅動版 DDELM-IONet（Eqs. 9–12, Alg. 1）中，針對配對解矩陣 $U$ 最小化 $\|U - H_t \beta H_b^\top\|_F$：對 $H_t = Q_t R_t$ 與 $H_b = Q_b R_b$ 執行 Gram–Schmidt／QR 分解並定義預條件子 $T_t = R_t^{-1}$、$T_b = (R_b^\top)^{-1}$，即可一步求得無迭代解析閉式解 $\tilde{\beta} = Q_t^\top U Q_b$ 與 $\beta = T_t \tilde{\beta} T_b$，推論與求解複雜度為 $O(p \cdot m_y \cdot K)$。在無內部標註資料之物理資訊版 PIELM-IONet（Eqs. 13–21, Alg. 2）中，對各輸入參數樣本先解析組裝包含 PDE 殘差、介面跳躍與邊界條件的線性最小二乘系統 $\tilde{H}\beta = \tilde{T}$ 求得對應 Trunk 係數，再以 QR 預條件 Branch ELM 求解 $\tilde{\theta} = Q_b^\top \tilde{T}_b$，最終以 $\tilde{u} = \tilde{H}_b \theta H_t^\top$ 重建任意參數下的解場。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - branch
+    - trunk
+    - fusion
+    - loss
+    - geometry
+  vanillaFormula: |
+    \mathcal{G}_\theta(\mu)(x) = \sum_{k=1}^{p} b_k(\mu)\, t_k(x) + b_0
+  variantFormula: |
+    \tilde{u}(\mu)(x, z(x)) = H_b(\mu)\, \beta^\top H_t\big(x, z(x)\big)^\top, \quad \beta = R_t^{-1}\!\big(Q_t^\top U Q_b\big)(R_b^\top)^{-1}
+  blockAnnotations:
+    geometry:
+      changeType: added
+      title: "$(d+1)$ 維延拓投影子域座標升維"
+      delta: '引入分段常數輔助座標 $z(x) \in \{-1, +1\}$ 將不連續解延拓至 $\Omega \times \mathbb{R}$，單一網路即可同時捕捉強解值跳躍 $[u]_\Gamma$ 與通量跳躍，亦可處理可變介面半徑。'
+    branch:
+      changeType: replaced
+      title: "隨機特徵 ELM Branch 與 QR 預條件正交化"
+      delta: '以隨機初始化並固定隱層權重之 ELM 取代迭代訓練 Branch，並對特徵矩陣執行 $H_b = Q_b R_b$ 正交分解與 $T_b = (R_b^\top)^{-1}$ 預條件以大幅壓低條件數。'
+    trunk:
+      changeType: replaced
+      title: "延拓座標 ELM Trunk 與 Gram–Schmidt 正交基底"
+      delta: '以輸入 $(x, z(x))$ 之固定隨機特徵 ELM 取代可訓練 Trunk，透過 $H_t = Q_t R_t$ 將隨機特徵正交化為良態基底 $Q_t$（與 Two-Step DeepONet QR 思路呼應）。'
+    fusion:
+      changeType: modified
+      title: "雙線性輸出矩陣閉式投影融合"
+      delta: '將 Branch 與 Trunk 輸出權重合併為單一矩陣 $\beta = \beta_t \beta_b^\top$，透過解析閉式矩陣投影 $\tilde{\beta} = Q_t^\top U Q_b$ 一步完成算子擬合，無需反向傳播迭代。'
+    loss:
+      changeType: replaced
+      title: "閉式最小二乘與兩階段 PIELM 線性求解"
+      delta: 'DDELM-IONet 直接解析極小化 Frobenius 範數 $\|U - H_t \beta H_b^\top\|_F$；PIELM-IONet 則逐樣本組裝線性 PDE＋介面＋邊界最小二乘系統 $\tilde{H}\beta = \tilde{T}$ 後以 QR Branch ELM 算子化。'
+  deeponetContrast: null
+theoryGuarantees: |
+  本文以數值線性代數預條件與隨機特徵逼近分析為核心：在單隱層 ELM 萬能逼近性基礎上，證明對雙線性最小二乘問題 $\min_\beta \|U - H_t \beta H_b^\top\|_F$ 施加雙側 QR／Gram–Schmidt 預條件（$H_t = Q_t R_t, H_b = Q_b R_b$）能將原本高度病態的隨機特徵正規方程轉化為完全正交投影 $\tilde{\beta} = Q_t^\top U Q_b$，理論計算複雜度為 $O(p \cdot m_y \cdot K)$，並透過消融對照（DDELM-IONet 對比無 QR 之 DDELM-IONet-1）實證正交預條件帶來 2 至 5 個數量級之精度躍升。
+benchmarks:
+  - pde: "1D Elliptic Interface with Variable Diffusivity α2 ∈ [50, 140] (Ex. 4.1, p=320, Tanh)"
+    metric: "Relative L2 Error / Training Time (RTX 4070 Laptop GPU)"
+    result: "DDELM-IONet: 2.93e-5 (0.16 s); PIELM-IONet: 6.06e-5 (88 s)"
+    source: "Table 3, Li et al. (IJCM 2026)"
+    notes: "對照組 DeepONet 為 4.13e-3（262 s），無 QR 預條件之 DDELM-IONet-1 惡化至 5.96e-3，凸顯 QR 正交化之關鍵作用。"
+  - pde: "1D Elliptic Interface with Non-Zero Jump [u]=1 & Parametric Source f ∈ [0, 50] (Ex. 4.2)"
+    metric: "Relative L2 Error / Training Time"
+    result: "DDELM-IONet: 4.62e-7 (0.17 s); PIELM-IONet: 3.89e-7 (89 s)"
+    source: "Table 4, Li et al. (IJCM 2026)"
+    notes: "達 10^-7 級高精度，遠超 DeepONet（1.04e-2, 261 s）與無 QR 之 DDELM-IONet-1（8.07e-2）達四個以上數量級。"
+  - pde: "2D Circular Interface (r=0.5, α2 ∈ [70, 80], Ex. 4.4) & Variable Radius (r ∈ [0.4, 0.6], Ex. 4.7)"
+    metric: "Relative L2 Error / Training Time"
+    result: "Ex. 4.4: DDELM-IONet 7.94e-4 (0.27 s, 28.8k params), PIELM-IONet 8.47e-4 (32 s); Ex. 4.7 variable radius: PIELM-IONet 3.38e-4 (148 s)"
+    source: "Tables 6 & 9, Li et al. (IJCM 2026)"
+    notes: "Ex. 4.4 對照組 DeepONet 為 6.14e-3（257 s）；Ex. 4.7 驗證 PIELM-IONet 在可變圓形介面半徑下之無標註泛化能力。"
+  - pde: "2D 5-Petal Flower-Shaped Interface (Ex. 4.8) & 3D Spherical Interface with [u]=1, Joint (f, α2) (Ex. 4.11)"
+    metric: "Relative L2 Error / Training Time"
+    result: "2D Flower: DDELM 7.91e-5 (1.21 s), PIELM 1.85e-3 (116 s); 3D Sphere: DDELM 4.28e-4 (0.32 s), PIELM 7.01e-4 (37 s)"
+    source: "Tables 10 & 13, Li et al. (IJCM 2026)"
+    notes: "2D 五瓣花對照組 DeepONet 幾乎失效（9.57e-1, 263 s）；3D 球面強跳躍對照組 DeepONet 為 2.53e-2（263 s），DDELM-IONet 加速逾 800 倍且誤差低約 60 倍。"
+limitations:
+  - DDELM-IONet 雖僅需不足 1 秒即可達 $10^{-5}$–$10^{-7}$ 精度，但仍依賴事先生成的配對訓練解資料集。
+  - PIELM-IONet 雖免除內部標註資料，但須為每個訓練參數實例單獨組裝並求解線性 PDE 與介面最小二乘矩陣，導致整體訓練時間（32–148 秒）顯著高於 DDELM-IONet，且直接套用於非線性 PDE 需額外線性化或 Picard／Newton 迭代。
+  - 論文 Section 5 明確指出，目前實驗主要針對常數或單一／有限維標量參數輸入（如 $\alpha_2, f, r$），尚未系統擴展至任意無限維高斯隨機場（GRF）輸入函數空間。
+extensions:
+  - 將 Branch 隨機特徵擴展至多維感測向量或隨機傅立葉特徵，以支援任意無限維不連續輸入函數與高維多參數介面幾何族。
+  - 結合可變介面水平集特徵（如 XI-DeepONet）與隨機特徵 QR 正交求解，應用於 Stokes 介面線性鞍點系統（速度–壓力聯合線性最小二乘）以大幅加速雙場訓練。
+  - 針對非線性介面方程（如非線性 Poisson–Boltzmann 或 Navier–Stokes 介面），將 PIELM-IONet 與迭代線性化（Newton-ELM）結合。
+matrixAttributes:
+  inputRepresentation: "有限維介面／物理參數向量（Branch ELM）+ 延拓座標 (x, z(x))（Trunk ELM）"
+  discretizationInvariant: "Query-only"
+  complexGeometry: "Native"
+  physicsInformed: true
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "Low / Zero interior"
+  complexity: "O(p · m_y · K)（QR 預條件閉式求解）；28.8K 參數，DDELM 訓練 0.16–1.21 s"
+  primaryPdes:
+    - "1D/2D/3D Parametric Elliptic Interface"
+    - "2D Flower-Shaped & Variable-Radius Interface"
+    - "3D Spherical Interface with Strong Jump"
+pdeDemoIds:
+  - elliptic_interface_2d

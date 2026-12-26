@@ -1,0 +1,125 @@
+id: bi2024xideeponet
+shortName: XI-DeepONet
+title: "XI-DeepONet: An operator learning method for elliptic interface problems"
+authors:
+  - Ran Bi
+  - Jingrun Chen
+  - Weibing Deng
+year: 2024
+venue: "Journal of Computational Physics, 538:114164 (2025); arXiv:2407.15043"
+track: interface-problems
+tags:
+  - elliptic-interface
+  - level-set
+  - variable-interface
+  - coordinate-augmentation
+  - physics-informed
+  - mionet
+  - high-contrast
+links:
+  arxiv: "https://arxiv.org/abs/2407.15043"
+  doi: null
+  code: null
+  project: null
+bibtex: |
+  @article{bi2024xideeponet,
+    title = {XI-DeepONet: An operator learning method for elliptic interface problems},
+    author = {Bi, Ran and Chen, Jingrun and Deng, Weibing},
+    journal = {Journal of Computational Physics},
+    volume = {538},
+    pages = {114164},
+    year = {2025},
+    note = {arXiv preprint arXiv:2407.15043 (2024)},
+    eprint = {2407.15043},
+    archivePrefix = {arXiv}
+  }
+summary: |
+  擴展介面深度算子網路（Extended Interface DeepONet, XI-DeepONet）針對「介面幾何位置與形狀隨樣本變動」的參數化橢圓介面問題，突破了 IONet 僅能處理固定介面的結構瓶頸。其核心設計結合水平集表示（Level-Set Representation）與 $(d+1)$ 維特徵擴增：一方面將連續的水平集特徵函數 $\Phi(x) = |\phi(x)|$（或為避免導數奇點採 $\operatorname{ReLU}(\phi(x))$）作為獨立 Branch 網路的幾何輸入，另一方面將 $\Phi(x)$ 併入單一 Trunk 網路的空間座標輸入 $(x, \Phi(x))$，透過 MIONet 式雙分支 Hadamard 積融合源項與介面幾何。搭配涵蓋鏈式法則修正 PDE 殘差、邊界與介面通量跳躍之物理資訊損失，XI-DeepONet 可於完全無網格、零內部配對資料下一次訓練完成，並直接對全新半徑、位移與不規則花瓣狀介面執行快速推論。
+problemBackground: |
+  先前提出之 IONet 透過將感測點與 Branch／Trunk 網路依子域拆分，成功學習固定介面上的參數化橢圓解算子；然而一旦介面位置移動、半徑縮放或形狀演化（如兩相流體界面移動、材料微結構最佳化設計），IONet 的分段點分類架構無法共享權重，必須為每個介面構型從頭重新訓練。相對地，單實例水平集擴增 PINN（如 DCSNN 與 Cusp-Capturing PINN）雖能在單一網路中捕捉導數尖點，卻無算子化跨實例泛化能力。XI-DeepONet 將兩者統一：利用水平集函數 $\phi(x)$ 在整個計算域上的連續性，使從 $(f, \Phi)$ 到高維光滑延拓解 $U(x, \Phi(x))$ 的映射本身成為連續算子，進而由單一擴增 DeepONet 一次學得全族可變介面問題之解算子。
+mathFormulation:
+  equation: |
+    \mathcal{G}_\theta(f, \Phi)(x) := G_\theta(f, \Phi)\big(x, \Phi(x)\big) = \sum_{i=1}^{m} b_1^{(i)}(f)\, b_2^{(i)}(\Phi)\, t^{(i)}\!\big(x, \Phi(x)\big) + b_0, \quad \Phi(x) := |\phi(x)|
+  explanation: |
+    對於由水平集函數 $\phi \in C^{1,1}(\Omega)$ 定義之可變介面 $\Gamma = \{x \in \Omega : \phi(x)=0\}$（$\Omega^-$ 滿足 $\phi<0$、$\Omega^+$ 滿足 $\phi>0$），XI-DeepONet 先就齊次解值跳躍 $[u]_\Gamma = 0$（非齊次跳躍 $[u]_\Gamma = g_D$ 可依 Remark 1 透過延拓函數 $v$ 作減法轉化 $w = u - v$）將解表示為高維連續函數 $U(x, z)$ 在曲面 $z = \Phi(x) := |\phi(x)|$ 上之限制：$u(x) = U(x, \Phi(x))$。因 $\nabla\Phi$ 在 $\Omega^+$ 為 $\nabla\phi$、在 $\Omega^-$ 為 $-\nabla\phi$，由鏈式法則 $\nabla u = \nabla_x U + \partial_z U \nabla\Phi$，單一平滑神經網路即可於介面處自然生成精確的法向導數折點（cusp）。架構上沿用 MIONet 雙分支乘積融合：Branch 1 接收源項感測向量 $f(y)$，Branch 2 接收水平集感測向量 $\Phi(y)$，單一 Trunk 網路接收擴增座標 $(x, \Phi(x))$。當水平集在子域內部具導數奇點（如極座標花瓣介面於原點處），Remark 2 改採 $\Phi(x) = \operatorname{ReLU}(\phi(x))$ 使 $\Omega^-$ 內梯度為零以消除奇點。物理資訊訓練（PI-XI-DeepONet）則無需任何配對解資料，直接極小化 $L_{\text{physics}}(\theta) = \beta_\Omega L_\Omega + \beta_{\partial\Omega} L_{\partial\Omega} + \beta_\Gamma L_\Gamma$（基準權重 $\beta_\Omega = \beta_\Gamma = 1, \beta_{\partial\Omega} = 100$）。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - input
+    - branch
+    - geometry
+    - trunk
+    - loss
+  vanillaFormula: |
+    \mathcal{G}_\theta(f)(x) = \sum_{i=1}^{m} b^{(i)}(f)\, t^{(i)}(x) + b_0
+  variantFormula: |
+    \mathcal{G}_\theta(f, \Phi)(x) = \mathcal{S}\!\Big(N_{b_1}(f) \odot N_{b_2}(\Phi) \odot N_t\big(x, \Phi(x)\big)\Big) + b_0, \quad \Phi(x) \in \{|\phi(x)|, \operatorname{ReLU}(\phi(x))\}
+  blockAnnotations:
+    input:
+      changeType: modified
+      title: "源項與水平集雙函數感測輸入"
+      delta: '在全域均勻感測點上同時離散化源項函數 $f(y)$ 與介面水平集特徵函數 $\Phi(y)$，使每一次推論皆可動態指定不同介面幾何而無需依固定子域重新分類感測點。'
+    branch:
+      changeType: replaced
+      title: "雙分支 MIONet 耦合（物理輸入＋幾何水平集）"
+      delta: '將單一 Branch 擴展為並聯雙分支 $N_{b_1}(f)$ 與 $N_{b_2}(\Phi)$，並透過 Hadamard 積融合源項表徵與介面幾何位置資訊，賦予模型跨介面幾何之單次訓練泛化能力。'
+    geometry:
+      changeType: added
+      title: "水平集特徵提升與奇點規避機制"
+      delta: '以 $\Phi(x) = |\phi(x)|$ 將 $d$ 維含折點介面解提升至 $(d+1)$ 維連續流形；面對極座標花瓣介面原點導數奇點時，改採 $\Phi(x) = \operatorname{ReLU}(\phi(x))$ 保持 $\Omega^-$ 內梯度平滑無奇異。'
+    trunk:
+      changeType: modified
+      title: "水平集擴增單一 Trunk 網路"
+      delta: '於單一 Trunk 輸入併入介面特徵 $(x, \Phi(x))$，取代 IONet 的多子域 Trunk 拆分；透過鏈式法則 $\nabla u = \nabla_x U + \partial_z U \nabla\Phi$ 原生表達跨介面通量跳躍與梯度折點。'
+    loss:
+      changeType: added
+      title: "鏈式法則擴增 PDE 殘差與介面通量跳躍損失"
+      delta: '構造無內部標註資料之複合損失 $L_{\text{physics}} = \beta_\Omega L_\Omega + \beta_{\partial\Omega} L_{\partial\Omega} + \beta_\Gamma L_\Gamma$，將擴增座標導數直接代入橢圓算子與法向通量跳躍殘差。'
+  deeponetContrast: null
+theoryGuarantees: |
+  本文以理論闡述與方程重構為主，尚未建立獨立的誤差收斂速率定理；其逼近合理性建立於兩項核心數學結構：(1) 在齊次跳躍 $[u]_\Gamma = 0$（或經 Remark 1 跳躍延拓減法 $w = u - v$ 歸約）下，以水平集絕對值 $\Phi(x) = |\phi(x)|$（或 $\operatorname{ReLU}(\phi(x))$）將分段光滑解映射為 $\Omega \times \mathbb{R}$ 上之連續延拓函數 $U(x, \Phi(x))$，其與 $(f, \Phi)$ 間的解算子保持連續性；(2) 繼承 MIONet（Jin et al., 2022, Theorem 2.5 & Corollary 2.6）多輸入 Banach 空間算子通用逼近理論，確保雙分支 Hadamard 積搭配單一擴增 Trunk 足以一致逼近可變介面族上的連續解算子。
+benchmarks:
+  - pde: "1D Variable-Interface Poisson (x_Γ ∈ [0.4, 0.7], a⁻=0.1, a⁺=0.5, 100 sensors, 141,701 params)"
+    metric: "Mean Relative L2 Error (1000 test functions, RTX 4090)"
+    result: "PI-XI-DeepONet (Tanh, data-free): 1.37e-2; DD-XI-DeepONet (ReLU): 1.72e-2"
+    source: "Table 1, Example 1, arXiv:2407.15043v1"
+    notes: "單一模型一次訓練即同時泛化至區間內任意介面位置，並對不同 GRF 相關長度（l=0.3, 0.15）具穩健分佈外表現。"
+  - pde: "1D Fixed Interface Parity Check (x_Γ=0.5, 40K iters, ~141K params)"
+    metric: "Mean Relative L2 Error (1000 test functions)"
+    result: "XI-DeepONet: 3.3e-3 (141,701 params) vs IONet: 2.7e-3 (140,582) vs DeepONet: 3.5e-1 (149,631)"
+    source: "Table 2, Example 1, arXiv:2407.15043v1"
+    notes: "於固定介面單點比較下，XI-DeepONet 與 IONet 達同數量級高精度，遠勝 Vanilla DeepONet 逾兩個數量級。"
+  - pde: "1D Multi-Interface Generalization (9 interface locations in [0.3, 0.7])"
+    metric: "Mean Relative L2 Error / Total Training Wall-Clock Time (s)"
+    result: "XI-DeepONet: 5.2e-3 in 4856 s (1 training) vs IONet: 3.9e-3 in 1273 × 9 = 11457 s (9 trainings)"
+    source: "Table 3, Example 1, arXiv:2407.15043v1"
+    notes: "IONet 須針對 9 個介面位置重複訓練 9 次；XI-DeepONet 僅訓練一次即節省逾 57% 總訓練時間並支援未見介面位置零樣本推論。"
+  - pde: "2D High-Contrast Variable Circular Interface (R=1, r0 ∈ [0.4, 0.8], a⁺/a⁻ = 1000/1)"
+    metric: "Relative L2 Error (60 sensors, 133,801 params)"
+    result: "r0=0.5: 5.08e-3; r0=0.6: 1.48e-3; r0=0.7: 1.30e-3"
+    source: "Table 4, Example 2, arXiv:2407.15043v1"
+    notes: "驗證於千倍擴散係數對比與變動圓形介面半徑下，完全無配對內部資料訓練仍達 10^-3 級高精度；Example 3 另以 ReLU(φ) 處理可變花瓣介面與非齊次跳躍。"
+limitations:
+  - 原生水平集擴增 $\Phi(x) = |\phi(x)|$ 在跨介面處保持連續，因此僅直接表達弱不連續（導數尖點、$[u]_\Gamma = 0$）；面對強解值跳躍 $[u]_\Gamma = g_D \neq 0$ 須預先人工構造分段延拓函數 $v$ 執行減法前處理（Remark 1）。
+  - 當水平集函數在區域內部存在梯度奇點（如極座標表示之原點），須針對問題改用 $\operatorname{ReLU}(\phi(x))$ 等變體，且二階鏈式法則微分項（Eq. 3.3）顯著增加自動微分計算圖負擔。
+  - 須於整個計算域上預先提供明確解析或數值水平集函數 $\phi(x)$；對多個相交介面、尖角幾何或拓撲分裂／合併情形尚未系統驗證。
+extensions:
+  - 將壓力不連續指示函數 $I_\phi$ 與速度尖點水平集 $|\phi|$ 並行注入雙場擴增 Trunk，可作為邁向可變液滴幾何之 Stokes 介面神經算子的核心藍圖。
+  - φ-DeepONet (Roy et al., 2026) 進一步探索以可學習獨熱潛在類別嵌入取代顯式解析水平集，在多介面場景下減少人工幾何特徵工程。
+  - 結合自適應損失加權或二階最佳化器（如 SOAP、LM）以緩解鏈式法則高階微分引起的梯度病態並縮短物理資訊訓練時間。
+matrixAttributes:
+  inputRepresentation: "全域感測點上之源項 f 與水平集特徵 Φ(x) 雙分支輸入 + Trunk 擴增座標 (x, Φ(x))"
+  discretizationInvariant: "Query-only"
+  complexGeometry: "Native"
+  physicsInformed: true
+  multiInput: true
+  uqSupport: false
+  dataRequirement: "Low / Zero interior"
+  complexity: "O(N_query · m) 推論；~134K–142K 參數（5 層 × 100 單元 FNN）"
+  primaryPdes:
+    - "1D/2D Variable-Interface Elliptic PDE"
+    - "High-Contrast Circular & Petal-Shaped Interface"
+pdeDemoIds:
+  - elliptic_interface_2d

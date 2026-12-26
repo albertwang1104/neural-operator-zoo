@@ -152,6 +152,7 @@ const DEFAULT_TRACK_ORDER: Record<string, number> = {
   'multi-uq': 3,
   'geometry-hybrid': 4,
   'operator-baselines': 5,
+  'interface-problems': 6,
 };
 
 export interface PaperNodeData extends Record<string, unknown> {

@@ -9,6 +9,7 @@ import {
   compileCorpus,
 } from '../scripts/build-corpus';
 import { PdeDatasetSchema, PdeManifestSchema } from '../src/types/pde';
+import { BLUEPRINT_FAMILIES, BlueprintFamilySchema } from '../src/types/corpus';
 
 const tempDirs: string[] = [];
 
@@ -760,3 +761,11 @@ describe('vite.config.ts base path defaults', () => {
     }
   });
 });
+
+describe('BlueprintFamilySchema', () => {
+  it('accepts interface_solver as a valid blueprint family', () => {
+    expect(BLUEPRINT_FAMILIES).toContain('interface_solver');
+    expect(BlueprintFamilySchema.parse('interface_solver')).toBe('interface_solver');
+  });
+});
+

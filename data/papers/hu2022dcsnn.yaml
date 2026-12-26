@@ -1,0 +1,120 @@
+id: hu2022dcsnn
+shortName: DCSNN
+title: "A discontinuity capturing shallow neural network for elliptic interface problems"
+authors:
+  - Wei-Fan Hu
+  - Te-Sheng Lin
+  - Ming-Chih Lai
+year: 2022
+venue: "Journal of Computational Physics, Vol. 469, 111576 (2022)"
+track: interface-problems
+tags:
+  - elliptic-interface
+  - discontinuity-capturing
+  - coordinate-augmentation
+  - shallow-neural-network
+  - levenberg-marquardt
+  - mesh-free
+  - interface-precursor
+links:
+  arxiv: "https://arxiv.org/abs/2106.05587"
+  doi: "https://doi.org/10.1016/j.jcp.2022.111576"
+  code: "https://github.com/teshenglin/DCSNN"
+  project: null
+bibtex: |
+  @article{hu2022discontinuity,
+    title={A discontinuity capturing shallow neural network for elliptic interface problems},
+    author={Hu, Wei-Fan and Lin, Te-Sheng and Lai, Ming-Chih},
+    journal={Journal of Computational Physics},
+    volume={469},
+    pages={111576},
+    year={2022},
+    doi={10.1016/j.jcp.2022.111576},
+    eprint={2106.05587},
+    archivePrefix={arXiv}
+  }
+summary: |
+  不連續捕捉淺層神經網路（Discontinuity Capturing Shallow Neural Network, DCSNN）提出將 $d$ 維分段連續解延拓為 $(d+1)$ 維空間上的單一光滑函數 $\phi_{\text{aug}}(\mathbf{x}, z)$，藉由標記子域的擴增座標 $z \in \{-1, +1\}$ 僅以單隱層（Shallow）網路即可精準捕捉橢圓介面問題之解值跳躍 $[\phi]_\Gamma$ 與通量跳躍 $[\beta \partial_n \phi]_\Gamma$。搭配 Levenberg–Marquardt（LM）二階最佳化器，DCSNN 僅需數十至數百個參數（$N_p = (d+3)N+1$），在 2D、3D 高對比（$\beta^-/\beta^+ = 10^3$）及 6D 橢圓介面問題上均達成優於傳統浸入介面法（IIM）與多域深層網路之精度，並成為後續介面算子學習（如 XI-DeepONet 與 ELM-IONet 延拓投影）的關鍵座標擴增前驅。
+problemBackground: |
+  橢圓介面偏微分方程 $\nabla \cdot (\beta \nabla \phi) = f$ 由於介質係數 $\beta$ 在內部介面 $\Gamma$ 上發生劇烈跳躍且附帶非齊次解值與通量跳躍條件，其解於跨介面處並不連續或導數不連續。標準 PINN 採用全域光滑激活函數（如 $\tanh$、sigmoid），先天偏向平滑逼近而無法銳利解析跳躍；而將域拆分為多個子網路的作法（如分段 DNN）又會導致參數量膨脹與跨介面訓練困難。傳統網格浸入介面法（IIM）雖可達二階收斂，卻須針對不規則介面與高維度進行繁瑣的局部截斷誤差修正。DCSNN 透過將不連續特徵提升至額外一維座標，免去子域拆分與貼合網格，同時大幅縮減網路規模。
+mathFormulation:
+  equation: |
+    \phi(\mathbf{x}) = \phi_{\text{aug}}(\mathbf{x}, z(\mathbf{x})), \quad
+    \phi_{\text{aug}}(\mathbf{x}, z) = W^{[2]} \sigma\!\Big(W^{[1]} (\mathbf{x}, z)^\top + b^{[1]}\Big) + b^{[2]}, \quad
+    z(\mathbf{x}) = \begin{cases} -1, & \mathbf{x} \in \Omega^-, \\ +1, & \mathbf{x} \in \Omega^+ \end{cases}
+  explanation: |
+    對於 $\Omega = \Omega^- \cup \Omega^+ \cup \Gamma \subset \mathbb{R}^d$ 上之橢圓介面方程 $\nabla\cdot(\beta\nabla\phi) = f$ 與介面條件 $[\phi] = v$、$[\beta \partial_n \phi] = w$，DCSNN 引入子域標籤座標 $z(\mathbf{x}) \in \{-1, +1\}$（可由介面水平集函數正負號判定），將原本在 $\mathbb{R}^d$ 不連續的解轉化為 $\mathbb{R}^{d+1}$ 中兩個超平面 $z = \pm 1$ 上之光滑函數切片。此時介面跳躍可直接以單一網路於同一座標 $\mathbf{x}_\Gamma \in \Gamma$ 處求差表示：$[\phi_{\text{aug}}(\mathbf{x}_\Gamma)] = \phi_{\text{aug}}(\mathbf{x}_\Gamma, 1) - \phi_{\text{aug}}(\mathbf{x}_\Gamma, -1)$，通量跳躍亦同理透過對空間座標 $\mathbf{x}$ 之自動微分求得。單隱層具 $N$ 個神經元之總參數量僅為 $N_p = (d+3)N + 1$，因此能直接以約化奇異值分解（Reduced SVD）加速之 Levenberg–Marquardt（LM）全批次二階更新極小化包含 PDE 殘差、邊界條件與介面跳躍項之均方誤差損失。
+architectureDiff:
+  family: interface_solver
+  baseDiagram: interface_solver
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    \phi_{\text{aug}}(\mathbf{x}, z; \mathbf{p}) = W^{[2]} \sigma\!\big(W^{[1]}(\mathbf{x}, z)^\top + b^{[1]}\big) + b^{[2]}, \quad [\phi_{\text{aug}}](\mathbf{x}_\Gamma) = \phi_{\text{aug}}(\mathbf{x}_\Gamma, 1) - \phi_{\text{aug}}(\mathbf{x}_\Gamma, -1)
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      DCSNN 屬於「單實例座標擴增物理資訊求解器（Single-Instance Coordinate-Augmented Interface Solver）」前驅，針對單一給定的介面幾何 $\Gamma$、源項 $f$ 與跳躍條件 $(v, w)$ 直接最佳化一個淺層神經網路；DeepONet 則是學習從輸入函數空間至解函數空間的參數化算子映射 $\mathcal{G}: u \mapsto s$。
+    inputHandling: |
+      DCSNN 僅接收單點空間座標與子域指示變數 $(\mathbf{x}, z) \in \mathbb{R}^{d+1}$，無 Branch 網路編碼外部參數或介面幾何族；然而其「以 $(d+1)$ 維擴增特徵在單一網路內表達跳躍」的設計，直接啟發了後續介面算子將指示函數或水平集特徵注入 DeepONet 的 Trunk 輸入（如 XI-DeepONet）或用於 ELM 延拓投影（如 ELM-IONet）。
+    discretization: |
+      兩者在查詢側皆具備無網格（Query-only）連續求值特性，可於任意不規則域與高維空間（高達 6D）配置訓練點；差異在於 DCSNN 缺乏跨實例推論能力，每當係數 $\beta$、源項或介面形狀改變時須重新以 LM 訓練，而介面神經算子則可一次訓練後對新實例毫秒級推論。
+    strengthsVsDeepONet:
+      - 僅需單一隱藏層與數十至數百個參數（$N_p = (d+3)N+1$），搭配 LM 二階求解即可於單實例高對比介面問題達 $10^{-6}$–$10^{-7}$ 級精度，免去深層網路梯度病態與大量離線標註資料。
+      - 以 $(d+1)$ 維光滑延拓精準銳利地捕捉強跳躍 $[\phi]_\Gamma$ 與通量跳躍 $[\beta\partial_n \phi]_\Gamma$，直接克服 Vanilla DeepONet 單純平滑 MLP Trunk 在介面處的過度平滑與吉布斯振盪。
+      - 參數量僅隨空間維度 $d$ 線性成長，可直接拓展至不規則 2D 域、3D 橢球與 6D 超球介面問題。
+    tradeoffsVsDeepONet:
+      - 屬單實例 PDE 求解器而非參數化神經算子：一旦介面形狀、源項 $f$ 或跳躍函數 $(v, w)$ 變動，皆須重新執行 LM 最佳化，無法零樣本推論新實例。
+      - 全批次 Levenberg–Marquardt 的 Jacobian 矩陣規模為 $M \times N_p$，隨點數與參數量增長呈多項式上升，較難直接擴展至具數十萬參數之大型算子架構。
+theoryGuarantees: |
+  本文（Section 2.1–2.2）基於經典單隱層前饋網路通用逼近定理（Cybenko / Hornik 類結果），論證任意 $d$ 維分段連續函數皆存在（非唯一的）$(d+1)$ 維連續光滑延拓 $\phi_{\text{aug}}(\mathbf{x}, z)$（例如透過線性內插 $\frac{1-z}{2}\phi^- + \frac{1+z}{2}\phi^+$ 構造），故單隱層網路對分段連續解具備任意精度逼近能力，且參數量嚴格為 $N_p = (d+3)N + 1$。收斂性則透過 1D–6D 實驗與 IIM 網格加密對照進行數值驗證，尚未給出離散配點誤差界或泛化誤差理論分析。
+benchmarks:
+  - pde: "2D Elliptic Interface (Ellipse in [-1,1]², β⁻/β⁺ = 10³)"
+    metric: "L∞ / L2 test error"
+    result: "L∞ = 4.386e-6, L2 = 7.285e-7 (N=20, Np=101, Chebyshev nodes)"
+    source: "Tables 1–2, arXiv:2106.05587v3"
+    notes: "僅用 101 個參數與 128 個訓練點即優於傳統 2D IIM 於 256×256 網格（Ndeg=65,792，L∞=8.347e-6）；Table 3 亦顯示 LM 比 L-BFGS（6.086e-4）與 Adam（1.508e-3）精確約兩個數量級。"
+  - pde: "2D Flower-Shaped Interface (r(θ)=1/2+sin(5θ)/7, β⁻=10, β⁺=1)"
+    metric: "Relative L2 error"
+    result: "8.362e-4 (N=50, Np=251) / 2.634e-4 (N=100, Np=501)"
+    source: "Table 4, arXiv:2106.05587v3"
+    notes: "以單隱層 251–501 個參數超越 4 層與 6 層分段 DNN（Np=25,474 時 4.960e-3；Np=42,114 時 3.727e-4）。"
+  - pde: "2D Irregular Flower Domain & Flower Interface (N=20, Np=101)"
+    metric: "L∞ / L2 test error"
+    result: "L∞ = 5.309e-6, L2 = 5.856e-7"
+    source: "Example 3 & Fig. 7, arXiv:2106.05587v3"
+    notes: "展示完全無網格優勢，無需任何貼合網格修正即可同時處理不規則外邊界與花瓣狀內介面。"
+  - pde: "3D Ellipsoidal Interface in [-1,1]³ (β⁻/β⁺ = 10³)"
+    metric: "L∞ / L2 test error"
+    result: "L∞ = 5.605e-6, L2 = 5.809e-7 (N=30, Np=181, Chebyshev nodes)"
+    source: "Tables 5–6, arXiv:2106.05587v3"
+    notes: "以 181 個參數顯著優於 3D IIM（m=256、Ndeg=17,194,216 時 L∞=2.890e-4），誤差低逾 50 倍。"
+  - pde: "6D Hyperspherical Interface (R=0.6, r=0.5, β⁻/β⁺ = 10³)"
+    metric: "L∞ test error"
+    result: "1.689e-4 (N=10, Np=91)"
+    source: "Example 5 & Fig. 8, arXiv:2106.05587v3"
+    notes: "驗證高維介面問題之可行性，惟高維度下損失於約 100 步後趨緩，顯示最佳化收斂瓶頸。"
+limitations:
+  - 屬於單實例 PDE 求解器而非神經算子，每次介面幾何、介質係數或源項改變皆須重新求解，無法跨實例泛化。
+  - 在高維問題（如 6D）中，LM 最佳化於早期即出現誤差高原（plateau），且單純增加配點數難以進一步降低誤差。
+  - 單隱層淺層架構面對高度震盪或多尺度複雜解時表達能力有限，且多子域（超過兩相）需妥善設計標籤編碼以避免任意標號造成的延拓扭曲。
+extensions:
+  - Cusp-Capturing PINN (Tseng et al., JCP 2023) 與 Stokes DCC-PINN (Tseng & Lai, Ann. Appl. Math. 2023)：將指示變數擴增延伸至以 $|\varphi(\mathbf{x})|$ 捕捉連續解之導數尖點，進而求解兩相 Stokes 介面問題。
+  - Hybrid NN-FD / NN-MAC (Hu et al., CiCP 2023; Chang et al., EAJAM 2024)：將淺層網路專用於學習介面奇異部分並與快速正則有限差分求解器結合，恢復嚴格二階網格收斂率。
+  - XI-DeepONet (Bi et al., 2024) 與 ELM-IONet (Li et al., 2026)：將 $(d+1)$ 維擴增與延拓投影思想算子化，推展至參數化可變介面與高速正交極限學習算子。
+matrixAttributes:
+  inputRepresentation: "空間座標與子域標籤擴增向量 (x, z) ∈ R^(d+1)（單實例）"
+  discretizationInvariant: "Query-only"
+  complexGeometry: "Native"
+  physicsInformed: true
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "Low / Zero interior"
+  complexity: "O(M · Np^2)（LM 約化 SVD）"
+  primaryPdes:
+    - "2D/3D/6D Elliptic Interface"
+    - "High-Contrast Poisson Interface"
+pdeDemoIds:
+  - elliptic_interface_2d

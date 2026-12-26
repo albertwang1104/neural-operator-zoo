@@ -479,7 +479,7 @@ export function MatrixPage() {
               橫向比較矩陣
             </h1>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-secondary tabular-nums">
-              跨六大研究主線對照 {corpus.papers.length}{' '}
+              跨 {corpus.tracks.length} 大研究主線對照 {corpus.papers.length}{' '}
               篇算子學習文獻的輸入表示、離散無關性、複雜幾何能力、物理約束與計算複雜度；支援多維排序、選型決策精靈、釘選最多{' '}
               {MAX_PINNED_PAPERS} 篇並排比較，以及一鍵匯出 CSV / Markdown /
               BibTeX。

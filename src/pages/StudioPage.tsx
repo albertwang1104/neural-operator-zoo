@@ -71,8 +71,8 @@ export function StudioPage() {
             </h1>
             <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-secondary">
               {activeTab === 'diff'
-                ? '以 Vanilla DeepONet 六大語意模組為基準高亮變體改動，並提供 FNO、GNO、CNO、Transformer 與基礎模型互動藍圖與雙篇並排對比。'
-                : '即時 60fps 秩數滑桿拆解 Branch–Trunk 基底合成與 Kolmogorov n-width 瓶頸，並檢視 4 大 PyTorch / SciPy 數值基準與本地 JSON 預覽。'}
+                ? '以 Vanilla DeepONet 六大語意模組為基準高亮變體改動，並提供 FNO、GNO、CNO、Transformer、基礎模型與介面求解器前驅互動藍圖與雙篇並排對比。'
+                : '即時 60fps 秩數滑桿拆解 Branch–Trunk 基底合成與 Kolmogorov n-width 瓶頸，並檢視 5 大 PyTorch / SciPy 數值基準與本地 JSON 預覽。'}
             </p>
           </div>
 

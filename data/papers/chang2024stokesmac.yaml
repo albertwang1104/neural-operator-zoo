@@ -1,0 +1,119 @@
+id: chang2024stokesmac
+shortName: Hybrid NN-MAC (Stokes)
+title: "A hybrid neural-network and MAC scheme for Stokes interface problems"
+authors:
+  - Che-Chia Chang
+  - Chen-Yang Dai
+  - Wei-Fan Hu
+  - Te-Sheng Lin
+  - Ming-Chih Lai
+year: 2024
+venue: "East Asian Journal on Applied Mathematics, Vol. 14, No. 3, pp. 490–511 (2024)"
+track: interface-problems
+tags:
+  - stokes-interface
+  - hybrid-solver
+  - singular-regular-decomposition
+  - mac-scheme
+  - uzawa-algorithm
+  - divergence-free
+  - interface-precursor
+links:
+  arxiv: "https://arxiv.org/abs/2306.06333"
+  doi: "https://doi.org/10.4208/eajam.2024-006.060424"
+  code: null
+  project: null
+bibtex: |
+  @article{chang2024hybrid,
+    title={A hybrid neural-network and MAC scheme for Stokes interface problems},
+    author={Chang, Che-Chia and Dai, Chen-Yang and Hu, Wei-Fan and Lin, Te-Sheng and Lai, Ming-Chih},
+    journal={East Asian Journal on Applied Mathematics},
+    volume={14},
+    number={3},
+    pages={490--511},
+    year={2024},
+    doi={10.4208/eajam.2024-006.060424},
+    eprint={2306.06333},
+    archivePrefix={arXiv}
+  }
+summary: |
+  混合神經網路與 MAC 差分格式（Hybrid NN-MAC）針對含介面奇異力的 2D/3D 不可壓縮 Stokes 介面問題，將解顯式分解為奇異部分 $(p_s, \mathbf{u}_s)$ 與正則光滑部分 $(p_r, \mathbf{u}_r)$：先僅沿介面 $\Gamma$ 以淺層神經網路監督學習滿足所有法向與切向跳躍條件的奇異部分（僅需數秒即可降至 $10^{-10}$ 損失，且各速度分量完全解耦可平行訓練），再將平滑化後的正則 Stokes-like 系統交由經典交錯網格 MAC 差分格式與 Uzawa／快速 Poisson（FFT）求解器求得正則解。此混合框架兼得神經網路「免手工修正介面差分模板」的實作簡潔性與有限差分「穩定二階速度收斂與 $10^{-7}$ 級離散無散度」的數值可靠度，為未來建構「以神經算子學習奇異部分＋快速正則投影」的混合 Stokes 算子奠定關鍵橋樑。
+problemBackground: |
+  在常黏滯係數 $\mu$ 伴隨浸入介面奇異力 $\mathbf{F}$ 之 Stokes 介面問題中，壓力跨介面跳躍 $[p]_\Gamma = F_n$ 且速度法向導數跳躍 $\mu[\partial_n \mathbf{u}]_\Gamma = -\mathbf{F}_\tau$。純有限差分浸入介面法（IIM）雖可達二階收斂，但在 3D 複雜曲面上針對每個不規則網格點構造局部截斷誤差修正項極為繁瑣；另一方面，純神經網路求解器（如 PINN 與 Stokes DCC-PINN）雖完全無網格，卻普遍缺乏傳統數值方法隨網格加密呈現的清晰收斂階，且不可壓縮條件 $\nabla\cdot\mathbf{u}=0$ 僅靠軟損失約束。Hybrid NN-MAC 承襲該團隊先前於 Poisson 介面之混合思想（Hu et al., 2023），透過奇異–正則分解將非光滑性完全隔離於介面網路學習中，使主體求解器回歸標準快速 MAC 格式。
+mathFormulation:
+  equation: |
+    p = p_r + p_s, \quad \mathbf{u} = \mathbf{u}_r + \mathbf{u}_s, \quad
+    \begin{bmatrix} L & G \\ G^\top & 0 \end{bmatrix}
+    \begin{bmatrix} \mathbf{u}_r \\ p_r \end{bmatrix}
+    = \begin{bmatrix} \nabla p_s - \mu\Delta \mathbf{u}_s - \mathbf{g} + \mathbf{f}(\mathbf{u}_b) \\ -\nabla\cdot\mathbf{u}_s + \mathbf{h}(\mathbf{u}_b) \end{bmatrix}
+  explanation: |
+    令奇異部分於內域 $\Omega^-$ 定義為平滑神經網路 $(P(\mathbf{x}), \mathbf{U}(\mathbf{x}))$、於外域 $\Omega^+$ 恆為零，使其完全承載所有介面跳躍條件。步驟一僅於介面 $\Gamma$ 上取樣 $M$ 個訓練點，先以 Levenberg–Marquardt（LM）訓練單隱層網路 $P(\mathbf{X}; \theta)$ 滿足 $P(\mathbf{X}) = -F_n(\mathbf{X})$；接著固定 $P$，平行訓練各速度分量獨立網路 $U_j(\mathbf{X}; \theta_j)$ 滿足 $U_j = 0$、$\mu\partial_n U_j = F_{\tau j}$ 以及確保正則系統右端無跳躍之相容性條件 $-\partial_{x_j} P + \mu\Delta U_j - [g_j]_\Gamma = 0$（並自然推得 $\nabla\cdot\mathbf{U}|_\Gamma = 0$）。步驟二以自動微分於內域 MAC 網格點計算源項 $\nabla p_s - \mu\Delta\mathbf{u}_s$ 與 $-\nabla\cdot\mathbf{u}_s$，對正則部分 $(p_r, \mathbf{u}_r)$ 離散為交錯網格鞍點系統，透過區塊 LU 分解與共軛梯度（CG）Schur 補 $(-G^\top L^{-1}G) p_r = \tilde{\mathbf{b}}_2 - G^\top \mathbf{u}^*$ 配合 FFT/Fishpack 快速 Poisson 求解器求解，最後疊加 $(p_r + p_s, \mathbf{u}_r + \mathbf{u}_s)$ 得完整解。
+architectureDiff:
+  family: interface_solver
+  baseDiagram: interface_solver
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    \mathcal{G}_\theta(u)(y) = \sum_{k=1}^{p} b_k\!\big(u(x_1),\dots,u(x_m)\big)\, t_k(y) + b_0
+  variantFormula: |
+    (p_s, \mathbf{u}_s)\big|_{\Omega^-} = \big(P(\mathbf{x};\theta),\, \mathbf{U}(\mathbf{x};\theta_u)\big), \quad
+    (p_s, \mathbf{u}_s)\big|_{\Omega^+} = (0, \mathbf{0}), \quad
+    (-G^\top L^{-1} G)\, p_r = \tilde{\mathbf{b}}_2 - G^\top \mathbf{u}^*
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      Hybrid NN-MAC 屬於「奇異–正則分解之神經網路與有限差分混合求解器（Singular–Regular Hybrid NN-MAC Solver）」前驅：神經網路僅負責在介面 $\Gamma$ 上擬合非光滑奇異部，全域耦合與不可壓縮投影則交由傳統交錯網格 MAC／Uzawa 求解器完成；DeepONet 則是以端到端純神經網路直接近似完整解算子。
+    inputHandling: |
+      奇異部網路 $(P, U_1, \dots, U_d)$ 僅以介面座標 $\mathbf{X} \in \Gamma$ 作為監督輸入來滿足跳躍條件，無需域內配點；值得注意的是，奇異部網路一經訓練即可直接重複套用於任意加密層級之 MAC 網格（如 $N = 32 \to 1024$）而無須重訓。未來若以神經算子（如以介面形狀與奇異力 $\mathbf{F}$ 為 Branch 輸入之介面算子）取代單實例奇異部網路，即可打造兼具嚴格無散度與跨幾何即時推論能力的「混合 Stokes 介面神經算子」。
+    discretization: |
+      奇異部為連續無網格神經網路，正則部則依賴規則矩形／立方體域上的交錯笛卡爾 MAC 網格（Mesh-dependent），因此具備清晰的有限差分網格收斂階（速度二階、壓力一階至二階），但也受限於規則外域幾何，不像 DeepONet 可直接於任意非結構外域逐點查詢。
+    strengthsVsDeepONet:
+      - 透過 MAC 交錯網格與 Uzawa／Schur 補投影嚴格控制不可壓縮性，離散散度誤差達 $e_\infty(\nabla\cdot\mathbf{u}) \sim 10^{-7}$，解決純神經求解器與純神經算子難以保持質量守恆的痛點。
+      - 清晰重現傳統數值方法之網格加密收斂階（2D/3D 速度皆穩定二階收斂），且奇異部訓練僅需在介面採點、於 CPU 數秒內收斂至 $10^{-10}$ 損失。
+      - 解耦壓力與各速度分量之奇異部學習，避免多目標 PINN 損失權重調校與全域大型非凸最佳化。
+    tradeoffsVsDeepONet:
+      - 目前僅限於常黏滯係數（$\mu^- = \mu^+$）與規則矩形／立方體計算域 $\Omega$（因正則部依賴標準 MAC 網格與快速 Poisson 求解器），無法如 Stokes DCC-PINN 原生處理高黏度對比 $\mu^- \neq \mu^+$ 或不規則外邊界。
+      - 屬單實例求解流程，介面形狀或奇異力 $\mathbf{F}$ 改變時須重新訓練奇異部網路並執行一次 Uzawa 迭代求解，尚未實現跨實例毫秒級推論。
+theoryGuarantees: |
+  本文（Section 2.2）嚴格證明在奇異部網路滿足介面條件 $\mathbf{U}|_\Gamma = \mathbf{0}$ 與 $\mu\partial_n \mathbf{U}|_\Gamma = \mathbf{F}_\tau$（切向分量）時，介面處之散度 $\nabla\cdot\mathbf{U} = \nabla_s\cdot\mathbf{U} + (\partial_n \mathbf{U})\cdot\mathbf{n} = 0$ 自動成立，配合第三條動量相容條件 $-\nabla P + \mu\Delta\mathbf{U} - [\mathbf{g}]_\Gamma = \mathbf{0}$，可保證正則 Stokes 系統右端源項跨介面零跳躍，從而確保正則解 $(p_r, \mathbf{u}_r)$ 具備足夠光滑性供標準 MAC 格式發揮高階收斂。同時透過將右端 $\mathbf{b}_2$ 投影至常數核空間之正交補空間 $\tilde{\mathbf{b}}_2$，保證 Schur 補系統 $(-G^\top L^{-1} G)p_r = \tilde{\mathbf{b}}_2 - G^\top \mathbf{u}^*$ 存在解。
+benchmarks:
+  - pde: "2D Stokes Interface (Unit Circle in [-2,2]², Exact Solution, μ=1)"
+    metric: "L∞ error & Convergence Rate (N=32 to 1024)"
+    result: "N=1024: e∞(u1)=2.116e-5 (rate 2.08), e∞(u2)=2.140e-5 (rate 1.82), e∞(p)=1.547e-4 (rate 1.96), e∞(∇·u)=5.899e-7"
+    source: "Tables 1–2, arXiv:2306.06333v3"
+    notes: "奇異部三組 50 神經元單隱層網路（M=400 介面點）在 CPU 訓練僅需 0.13 s（P）、2.63 s（U1）、2.94 s（U2）即達 <1e-10 損失，且於 N=128 起散度誤差即降至 3.580e-7。"
+  - pde: "2D Elliptical Interface with Curvature Surface Tension & Tangential Force (vs. Spectral BIM)"
+    metric: "Successive Mesh L∞ error & Interfacial Velocity L∞ error (N=256)"
+    result: "Domain: e∞(u1)=2.698e-5 (rate 1.99), e∞(u2)=1.604e-5 (rate 1.99), e∞(p)=5.843e-4 (rate 1.48); Interface vs. BIM: e∞(u1Γ)=6.565e-6 (rate 2.02), e∞(u2Γ)=4.518e-6 (rate 2.23)"
+    source: "Tables 3–5, arXiv:2306.06333v3"
+    notes: "無解析解案例中，所有奇異部網路於 <8 秒內收斂至 <1e-10，相較譜精度邊界積分法（BIM）在介面上精準呈現二階收斂與銳利速度尖點／壓力跳躍。"
+  - pde: "3D Stokes Interface (Unit Sphere in [-2,2]³, Exact Solution, μ=1)"
+    metric: "L∞ error & Convergence Rate (N=16 to 128)"
+    result: "N=128: e∞(u1)=e∞(u2)=7.123e-4 (rate 1.96), e∞(u3)=4.653e-4 (rate 1.93), e∞(p)=2.177e-1 (rate 0.93)"
+    source: "Tables 6–7, arXiv:2306.06333v3"
+    notes: "1,000 個球面訓練點下，P 訓練僅 0.43 s、各速度分量 12–19 s；速度呈現穩定二階收斂，壓力受限於立方體角點鬼點線性插值降為一階。"
+  - pde: "3D Oblate Spheroid with Mean-Curvature Surface Tension F = -2Hn (No-Slip BC)"
+    metric: "Successive Mesh L∞ error & Rate (N=128)"
+    result: "e∞(u1)=5.429e-4 (rate 1.95), e∞(u2)=4.326e-4 (rate 1.71), e∞(u3)=8.681e-4 (rate 1.87), e∞(p)=2.945e-1 (rate 0.96)"
+    source: "Tables 8–9 & Fig. 2, arXiv:2306.06333v3"
+    notes: "準確捕捉扁球液滴向球形弛豫之三維流場與兩組渦偶極（四個反向旋轉渦旋），維持速度約二階與壓力約一階收斂。"
+limitations:
+  - 現有形式假設內外域黏滯係數相同（$\mu^- = \mu^+ = \mu$），若推廣至高黏度對比之兩相流，正則系統將成為變係數 Stokes 方程而無法直接套用常係數快速 Poisson（FFT）求解器。
+  - 正則求解器仰賴規則矩形／立方體域上的交錯 MAC 網格，且 3D 立方體邊界鬼點採線性插值導致壓力在角點僅達一階收斂（作者指出改用二次插值可改善）。
+  - 總體仍屬單實例混合求解器，介面動態演化時每個時間步皆須重新擬合奇異部網路並執行 Schur 補求解。
+extensions:
+  - 動態兩相介面流應用（作者於 Section 4 展望）：推廣至囊泡流體力學（vesicle hydrodynamics）、電流體力學（electro-hydrodynamics）與泳動系統（phoretic systems）之時間演化模擬。
+  - Operatorized Singular-Part Learning（邁向混合 Stokes 介面神經算子）：以介面神經算子（如以水平集與表面張力為輸入的 XI-DeepONet／ELM-IONet）即時預測奇異部 $(p_s, \mathbf{u}_s)$，再銜接快速 MAC 投影確保全域嚴格無散度。
+matrixAttributes:
+  inputRepresentation: "介面採樣座標 X ∈ Γ（神經奇異部）＋ 規則交錯 MAC 網格（正則部）"
+  discretizationInvariant: "Mesh-dependent"
+  complexGeometry: "Moderate"
+  physicsInformed: true
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "Low / Zero interior"
+  complexity: "O(N_CG · N^d log N)（快速 Poisson／Uzawa）＋ 介面淺層 LM"
+  primaryPdes:
+    - "2D/3D Stokes Interface"
+    - "Surface Tension Driven Flow"
+pdeDemoIds: []

@@ -28,6 +28,180 @@ export interface ScientificCanvas2DProps {
   compact?: boolean;
   /** Enforce 1:1 square canvas geometry (default true for 2D spatial domains [0,1]^2; set false for space-time 4:3 panels). */
   aspectSquare?: boolean;
+  /** Optional 2D signed level-set field phi(x, y) whose zero contour (phi = 0) is drawn over the heatmap. */
+  contourField?: number[][];
+}
+
+function formatContourCoord(value: number): string {
+  const rounded = Math.round(value * 1000) / 1000;
+  return Object.is(rounded, -0) ? '0' : String(rounded);
+}
+
+/**
+ * Pure marching-squares zero-contour extractor aligned with ScientificCanvas2D's
+ * bottom-up mathematical orientation (iy = 0 at bottom -> canvas row ny - 1).
+ *
+ * Grid point (ix, iy) maps to cell center (ix + 0.5, (ny - 1 - iy) + 0.5) inside
+ * viewBox="0 0 nx ny". Returns an empty string when no valid zero-crossings exist.
+ */
+export function extractZeroContourPath(field: number[][]): string {
+  const ny = field.length;
+  if (ny < 2) {
+    return '';
+  }
+  const nx = field[0]?.length ?? 0;
+  if (nx < 2) {
+    return '';
+  }
+
+  const segments: string[] = [];
+
+  const interpEdge = (
+    ax: number,
+    ay: number,
+    va: number,
+    bx: number,
+    by: number,
+    vb: number,
+  ): [number, number] => {
+    const denom = vb - va;
+    const rawT = Math.abs(denom) < 1e-12 ? 0.5 : -va / denom;
+    const t = Math.max(0, Math.min(1, rawT));
+    return [ax + t * (bx - ax), ay + t * (by - ay)];
+  };
+
+  for (let iy = 0; iy < ny - 1; iy++) {
+    const rowBottom = field[iy];
+    const rowTop = field[iy + 1];
+    if (!rowBottom || !rowTop) {
+      continue;
+    }
+
+    const yBottom = ny - 1 - iy + 0.5;
+    const yTop = ny - 2 - iy + 0.5;
+
+    for (let ix = 0; ix < nx - 1; ix++) {
+      const v0 = rowBottom[ix]; // BL: (ix, iy)
+      const v1 = rowBottom[ix + 1]; // BR: (ix + 1, iy)
+      const v2 = rowTop[ix + 1]; // TR: (ix + 1, iy + 1)
+      const v3 = rowTop[ix]; // TL: (ix, iy + 1)
+
+      if (
+        !Number.isFinite(v0) ||
+        !Number.isFinite(v1) ||
+        !Number.isFinite(v2) ||
+        !Number.isFinite(v3)
+      ) {
+        continue;
+      }
+
+      const mask =
+        (v0 >= 0 ? 1 : 0) |
+        (v1 >= 0 ? 2 : 0) |
+        (v2 >= 0 ? 4 : 0) |
+        (v3 >= 0 ? 8 : 0);
+
+      if (mask === 0 || mask === 15) {
+        continue;
+      }
+
+      const xLeft = ix + 0.5;
+      const xRight = ix + 1.5;
+
+      const edgePoint = (edge: number): [number, number] => {
+        switch (edge) {
+          case 0: // Bottom: BL -> BR
+            return interpEdge(xLeft, yBottom, v0, xRight, yBottom, v1);
+          case 1: // Right: BR -> TR
+            return interpEdge(xRight, yBottom, v1, xRight, yTop, v2);
+          case 2: // Top: TL -> TR
+            return interpEdge(xLeft, yTop, v3, xRight, yTop, v2);
+          case 3: // Left: BL -> TL
+          default:
+            return interpEdge(xLeft, yBottom, v0, xLeft, yTop, v3);
+        }
+      };
+
+      let pairs: Array<[number, number]>;
+      switch (mask) {
+        case 1:
+        case 14:
+          pairs = [[3, 0]];
+          break;
+        case 2:
+        case 13:
+          pairs = [[0, 1]];
+          break;
+        case 3:
+        case 12:
+          pairs = [[3, 1]];
+          break;
+        case 4:
+        case 11:
+          pairs = [[1, 2]];
+          break;
+        case 5: {
+          const center = 0.25 * (v0 + v1 + v2 + v3);
+          pairs =
+            center >= 0
+              ? [
+                  [0, 1],
+                  [2, 3],
+                ]
+              : [
+                  [3, 0],
+                  [1, 2],
+                ];
+          break;
+        }
+        case 6:
+        case 9:
+          pairs = [[0, 2]];
+          break;
+        case 7:
+        case 8:
+          pairs = [[2, 3]];
+          break;
+        case 10: {
+          const center = 0.25 * (v0 + v1 + v2 + v3);
+          pairs =
+            center >= 0
+              ? [
+                  [3, 0],
+                  [1, 2],
+                ]
+              : [
+                  [0, 1],
+                  [2, 3],
+                ];
+          break;
+        }
+        default:
+          pairs = [];
+      }
+
+      for (const [eA, eB] of pairs) {
+        const [ax, ay] = edgePoint(eA);
+        const [bx, by] = edgePoint(eB);
+        if (
+          !Number.isFinite(ax) ||
+          !Number.isFinite(ay) ||
+          !Number.isFinite(bx) ||
+          !Number.isFinite(by)
+        ) {
+          continue;
+        }
+        if (Math.hypot(bx - ax, by - ay) < 1e-9) {
+          continue;
+        }
+        segments.push(
+          `M ${formatContourCoord(ax)} ${formatContourCoord(ay)} L ${formatContourCoord(bx)} ${formatContourCoord(by)}`,
+        );
+      }
+    }
+  }
+
+  return segments.join(' ');
 }
 
 function slugifyFilename(title: string): string {
@@ -110,6 +284,7 @@ export function ScientificCanvas2D({
   className = '',
   compact = false,
   aspectSquare = true,
+  contourField,
 }: ScientificCanvas2DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [internalHover, setInternalHover] = useState<{
@@ -119,6 +294,22 @@ export function ScientificCanvas2D({
 
   const ny = data.length;
   const nx = ny > 0 ? (data[0]?.length ?? 0) : 0;
+
+  const contour = useMemo(() => {
+    if (!contourField || contourField.length < 2) {
+      return null;
+    }
+    const cny = contourField.length;
+    const cnx = contourField[0]?.length ?? 0;
+    if (cnx < 2) {
+      return null;
+    }
+    const path = extractZeroContourPath(contourField);
+    if (!path) {
+      return null;
+    }
+    return { path, nx: cnx, ny: cny };
+  }, [contourField]);
 
   const { domainMin, domainMax, domainMid } = useMemo(() => {
     const autoRange = computeFieldRange(data);
@@ -556,6 +747,37 @@ export function ScientificCanvas2D({
             className="block h-full w-full"
             style={{ imageRendering: 'pixelated' }}
           />
+
+          {/* Zero-level-set interface contour overlay (phi = 0) */}
+          {contour && (
+            <svg
+              data-testid="interface-contour-overlay"
+              aria-hidden="true"
+              viewBox={`0 0 ${contour.nx} ${contour.ny}`}
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+            >
+              <path
+                d={contour.path}
+                fill="none"
+                stroke="rgba(15, 23, 42, 0.85)"
+                strokeWidth={2.75}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+              <path
+                d={contour.path}
+                fill="none"
+                stroke="rgba(255, 255, 255, 0.96)"
+                strokeWidth={1.35}
+                strokeDasharray="5 3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          )}
 
           {/* Synchronized crosshair overlay */}
           {crosshairLeftPct !== null && crosshairTopPct !== null && (

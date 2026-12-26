@@ -60,6 +60,7 @@ const FAMILY_LABELS: Record<BlueprintFamily, string> = {
   cno: 'CNO 卷積算子',
   transformer: 'Transformer 算子',
   foundation: '基礎算子模型',
+  interface_solver: '單實例介面求解器（前驅）',
 };
 
 export interface PaperPreviewDrawerProps {
@@ -153,6 +154,15 @@ export function PaperPreviewDrawer({
               <span className="text-ink-muted tabular-nums">
                 · {paper.year} · {paper.venue}
               </span>
+              {paper.architectureDiff.family === 'interface_solver' && (
+                <span
+                  data-testid="precursor-callout-chip"
+                  title="單實例介面求解器前驅（非參數化算子）"
+                  className="inline-flex items-center rounded-full border border-rose-600/35 bg-rose-500/10 px-2 py-0.5 text-[12px] font-medium text-rose-700 dark:border-rose-400/35 dark:bg-rose-400/15 dark:text-rose-300"
+                >
+                  單實例介面求解器前驅
+                </span>
+              )}
             </div>
 
             <h2
