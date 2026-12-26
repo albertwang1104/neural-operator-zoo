@@ -713,6 +713,82 @@ describe('MatrixPage & exportUtils', () => {
     const rec1DetailLink = within(rec1).getByRole('link', { name: /詳閱解析/ });
     expect(rec1DetailLink.getAttribute('href')).toMatch(/^\/paper\/[a-z0-9]+$/);
   });
+
+  it('renders precursor chip and hides empty pde-demo-slot on /paper/tseng2023stokesdccpinn', () => {
+    renderPaperDetail('/paper/tseng2023stokesdccpinn');
+
+    const precursorChip = screen.getByTestId('precursor-callout-chip');
+    expect(precursorChip).toHaveTextContent('單實例介面求解器前驅');
+    expect(screen.queryByTestId('pde-demo-slot')).not.toBeInTheDocument();
+  });
+
+  it('ranks trainable interface neural operators in Top 3 for extraNeed=interface (never displaced by interface_solver precursors) and exposes the choice in Matrix UI', () => {
+    // Pure recommender with physics + interface: Top 3 must all be trainable interface-problems operators
+    const interfacePhysicsRecs = recommendOperators(corpus.papers, {
+      geometry: 'any',
+      dataRegime: 'physics',
+      extraNeed: 'interface',
+      inferenceScale: 'any',
+    });
+    expect(interfacePhysicsRecs).toHaveLength(3);
+    for (const rec of interfacePhysicsRecs) {
+      expect(rec.paper.track).toBe('interface-problems');
+      expect(rec.paper.architectureDiff.family).not.toBe('interface_solver');
+      expect(rec.matchReasons).toContain(
+        '專為介面跳躍、高對比係數與不連續解設計之算子架構',
+      );
+    }
+
+    // Also verify with dataRegime: 'any'
+    const interfaceAnyRecs = recommendOperators(corpus.papers, {
+      geometry: 'any',
+      dataRegime: 'any',
+      extraNeed: 'interface',
+      inferenceScale: 'any',
+    });
+    expect(interfaceAnyRecs).toHaveLength(3);
+    expect(
+      interfaceAnyRecs.every(
+        (r) =>
+          r.paper.track === 'interface-problems' &&
+          r.paper.architectureDiff.family !== 'interface_solver',
+      ),
+    ).toBe(true);
+
+    // Matrix UI exposes the '含介面跳躍、高對比係數或不連續解' option and recommends trainable operators
+    renderMatrix();
+    const wizard = screen.getByTestId('decision-wizard-section');
+    fireEvent.click(
+      within(wizard).getByRole('button', { name: /選型決策精靈/ }),
+    );
+
+    const interfaceOption = within(wizard).getByLabelText(
+      /含介面跳躍、高對比係數或不連續解/,
+    );
+    expect(interfaceOption).toBeInTheDocument();
+    fireEvent.click(interfaceOption);
+    fireEvent.click(
+      within(wizard).getByLabelText(/資料稀缺但已知 PDE（物理約束）/),
+    );
+
+    const precursorIds = new Set(
+      corpus.papers
+        .filter((p) => p.architectureDiff.family === 'interface_solver')
+        .map((p) => p.id),
+    );
+    for (const rank of [1, 2, 3]) {
+      const recCard = within(wizard).getByTestId(`wizard-rec-${rank}`);
+      const detailLink = within(recCard).getByRole('link', {
+        name: /詳閱解析/,
+      });
+      const href = detailLink.getAttribute('href') ?? '';
+      const paperId = href.replace('/paper/', '');
+      const recPaper = corpus.papers.find((p) => p.id === paperId);
+      expect(recPaper).toBeDefined();
+      expect(recPaper!.track).toBe('interface-problems');
+      expect(precursorIds.has(paperId)).toBe(false);
+    }
+  });
 });
 
 describe('Wave 2 UI copy hygiene & structural regression checks', () => {

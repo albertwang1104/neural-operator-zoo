@@ -2,7 +2,12 @@ import type { Paper } from '../../types/corpus';
 
 export type GeometryChoice = 'regular' | 'irregular' | 'any';
 export type DataRegimeChoice = 'physics' | 'paired' | 'pretrain' | 'any';
-export type ExtraNeedChoice = 'uq' | 'multi' | 'nwidth' | 'standard';
+export type ExtraNeedChoice =
+  | 'uq'
+  | 'multi'
+  | 'nwidth'
+  | 'interface'
+  | 'standard';
 export type InferenceScaleChoice = 'invariant' | 'fixed_fast' | 'any';
 
 export interface WizardAnswers {
@@ -57,6 +62,7 @@ export const WIZARD_QUESTIONS = [
       { value: 'uq', label: '需要不確定度量化（UQ）' },
       { value: 'multi', label: '需要多輸入函數' },
       { value: 'nwidth', label: '需突破遷移波 $n$-width 或長時域外推' },
+      { value: 'interface', label: '含介面跳躍、高對比係數或不連續解' },
       { value: 'standard', label: '一般單輸入預測' },
     ],
   } satisfies WizardQuestionSpec<'extraNeed'>,
@@ -126,6 +132,12 @@ export function recommendOperators(
       hasTagMatching(paper, /^(survey|error-bounds|universal-approximation)$/i)
     ) {
       score -= 4.5;
+    }
+
+    // Penalize single-instance interface solver precursors so trainable neural
+    // operators remain prioritized in Top 3 recommendations
+    if (paper.architectureDiff.family === 'interface_solver') {
+      score -= 3.5;
     }
 
     // Q1: Geometry
@@ -256,6 +268,20 @@ export function recommendOperators(
         matchReasons.push('強化基底表達力並緩解線性截斷與外推誤差');
       } else {
         score -= 1;
+      }
+    } else if (answers.extraNeed === 'interface') {
+      if (
+        paper.track === 'interface-problems' &&
+        paper.architectureDiff.family !== 'interface_solver'
+      ) {
+        score += 6.5;
+        matchReasons.push('專為介面跳躍、高對比係數與不連續解設計之算子架構');
+      } else if (
+        hasTagMatching(paper, /interface|discontinu|jump|level-set/i)
+      ) {
+        score += 2.0;
+      } else {
+        score -= 1.5;
       }
     } else if (answers.extraNeed === 'standard') {
       if (!attrs.uqSupport && !attrs.multiInput) {

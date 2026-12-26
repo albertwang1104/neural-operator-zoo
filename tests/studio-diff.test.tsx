@@ -709,5 +709,53 @@ describe('ArchitectureDiffStudio', () => {
     );
     expect(screen.queryByTestId('precursor-callout-chip')).toBeNull();
   });
-});
 
+  it('activates interface quick presets: 對比：IONet vs XI-DeepONet, XI-DeepONet, and Stokes DCC-PINN', () => {
+    const { container } = renderDiffStudio('/studio?tab=diff');
+
+    // 1. Click '對比：IONet vs XI-DeepONet' -> opens Compare Mode (wu2024ionet vs bi2024xideeponet)
+    fireEvent.click(
+      screen.getByRole('button', { name: '對比：IONet vs XI-DeepONet' }),
+    );
+
+    const panelA = screen.getByTestId('studio-panel-a');
+    const panelB = screen.getByTestId('studio-panel-b');
+    expect(panelA).toHaveTextContent('IONet');
+    expect(panelB).toHaveTextContent('XI-DeepONet');
+    expect(panelA.querySelector('svg[data-blueprint="deeponet"]')).not.toBeNull();
+    expect(panelB.querySelector('svg[data-blueprint="deeponet"]')).not.toBeNull();
+
+    const compareLoc = screen.getByTestId('location-probe').textContent ?? '';
+    expect(compareLoc).toContain('paper=wu2024ionet');
+    expect(compareLoc).toContain('compare=bi2024xideeponet');
+
+    // 2. Click 'XI-DeepONet' -> switches to single-paper mode on bi2024xideeponet
+    fireEvent.click(screen.getByRole('button', { name: 'XI-DeepONet' }));
+    expect(screen.queryByTestId('studio-panel-b')).toBeNull();
+    expect(screen.getByTestId('studio-panel-a')).toHaveTextContent('XI-DeepONet');
+    expect(
+      screen
+        .getByTestId('studio-panel-a')
+        .querySelector('svg[data-blueprint="deeponet"]'),
+    ).not.toBeNull();
+    const xiLoc = screen.getByTestId('location-probe').textContent ?? '';
+    expect(xiLoc).toContain('paper=bi2024xideeponet');
+    expect(xiLoc).not.toContain('compare=');
+
+    // 3. Click 'Stokes DCC-PINN' -> renders interface_solver blueprint + DeeponetContrastPanel
+    fireEvent.click(screen.getByRole('button', { name: 'Stokes DCC-PINN' }));
+    expect(screen.queryByTestId('studio-panel-b')).toBeNull();
+    const stokesPanel = screen.getByTestId('studio-panel-a');
+    expect(stokesPanel).toHaveTextContent('Stokes DCC-PINN');
+    expect(
+      stokesPanel.querySelector('svg[data-blueprint="interface_solver"]'),
+    ).not.toBeNull();
+    expect(
+      within(stokesPanel).getByTestId('deeponet-contrast-panel'),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('location-probe').textContent).toContain(
+      'paper=tseng2023stokesdccpinn',
+    );
+    expect(container.querySelector('[data-katex-error="true"]')).toBeNull();
+  });
+});

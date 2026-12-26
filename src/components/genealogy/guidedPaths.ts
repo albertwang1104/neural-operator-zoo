@@ -51,4 +51,20 @@ export const GUIDED_READING_PATHS: readonly GuidedReadingPath[] = [
       'mccabe2026walrus',
     ],
   },
+  {
+    id: 'interface-stokes',
+    labelZh: '介面與 Stokes 算子專題（7 篇）',
+    ariaLabel: '介面與 Stokes 算子專題（7 篇）',
+    descriptionZh:
+      '從 (d+1) 維擴增前驅（DCSNN、Stokes DCC-PINN）出發，貫穿子域分解（IONet）、可變介面（XI-DeepONet）、正交 ELM（ELM-IONet）、非平滑譜基底（WHNO）與潛在介面嵌入（φ-DeepONet）。',
+    paperIds: [
+      'hu2022dcsnn',
+      'tseng2023stokesdccpinn',
+      'wu2024ionet',
+      'bi2024xideeponet',
+      'cavallazzi2025whno',
+      'li2026elmionet',
+      'roy2026phideeponet',
+    ],
+  },
 ] as const;

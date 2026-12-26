@@ -13,6 +13,7 @@ import corpusData from '../src/generated/corpus.json';
 import type { Corpus } from '../src/types/corpus';
 import { ThemeProvider } from '../src/context/ThemeContext';
 import { CorpusProvider } from '../src/context/CorpusContext';
+import { ReactFlowProvider } from '@xyflow/react';
 import {
   NODE_HEIGHT,
   NODE_WIDTH,
@@ -21,6 +22,7 @@ import {
   getLineageChain,
   getNeutralEdgeColor,
 } from '../src/components/genealogy/layoutDagre';
+import { PaperNode } from '../src/components/genealogy/PaperNode';
 import { OverviewPage } from '../src/pages/OverviewPage';
 
 const corpus = corpusData as unknown as Corpus;
@@ -545,5 +547,127 @@ describe('OverviewPage filters, views, URL sync & drawer', () => {
       clickSpy.mockRestore();
     }
   });
-});
 
+  it('activates Guided Reading Path #4 (interface-stokes, 7 papers), keeps tooltip free of raw $, and restores 57 cards on clear', () => {
+    renderOverview('/?view=directory');
+    const total = corpus.papers.length;
+    expect(total).toBe(57);
+
+    const pathGroup = screen.getByRole('group', { name: '導覽閱讀路徑' });
+    const interfacePathBtn = within(pathGroup).getByRole('button', {
+      name: /介面與 Stokes 算子專題（7 篇）/,
+    });
+    expect(interfacePathBtn).toBeInTheDocument();
+    // title attribute is plain text tooltip (not MathText) — must not contain raw $
+    expect(interfacePathBtn.getAttribute('title') ?? '').not.toContain('$');
+
+    fireEvent.click(interfacePathBtn);
+    expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+      `7 / ${total}`,
+    );
+    expect(screen.getAllByTestId('directory-paper-card')).toHaveLength(7);
+
+    const trail = screen.getByTestId('guided-reading-trail');
+    expect(within(trail).getByRole('button', { name: /DCSNN/ })).toBeInTheDocument();
+    expect(
+      within(trail).getByRole('button', { name: /Stokes DCC-PINN/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(trail).getByRole('button', { name: /XI-DeepONet/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(trail).getByRole('button', { name: /φ-DeepONet/ }),
+    ).toBeInTheDocument();
+
+    // Clear restores all 57 papers
+    fireEvent.click(within(trail).getByRole('button', { name: /清除路徑/ }));
+    expect(screen.queryByTestId('guided-reading-trail')).not.toBeInTheDocument();
+    expect(screen.getByTestId('filtered-paper-count')).toHaveTextContent(
+      `${total} / ${total}`,
+    );
+    expect(screen.getAllByTestId('directory-paper-card')).toHaveLength(57);
+  });
+
+  it('renders precursor-badge on PaperNode for tseng2023stokesdccpinn and omits it on bi2024xideeponet', () => {
+    const stokesPaper = corpus.papers.find(
+      (p) => p.id === 'tseng2023stokesdccpinn',
+    )!;
+    const xiPaper = corpus.papers.find((p) => p.id === 'bi2024xideeponet')!;
+    expect(stokesPaper).toBeDefined();
+    expect(xiPaper).toBeDefined();
+
+    render(
+      <ThemeProvider>
+        <ReactFlowProvider>
+          <PaperNode
+            id={stokesPaper.id}
+            type="paper"
+            data={{
+              paper: stokesPaper,
+              trackTitleZh: '介面問題與不連續場算子',
+              trackColor: '#A22C58',
+              trackDarkColor: '#F08AB0',
+              incomingCount: 1,
+              outgoingCount: 1,
+              isSelected: false,
+              isHovered: false,
+              isInChain: false,
+              isDimmed: false,
+              chainRole: null,
+            }}
+            selected={false}
+            dragging={false}
+            zIndex={0}
+            isConnectable={false}
+            positionAbsoluteX={0}
+            positionAbsoluteY={0}
+            draggable={false}
+            selectable={true}
+            deletable={false}
+          />
+        </ReactFlowProvider>
+      </ThemeProvider>,
+    );
+    const badge = screen.getByTestId('precursor-badge');
+    expect(badge).toHaveTextContent('前驅');
+    expect(badge).toHaveAttribute(
+      'title',
+      '單實例介面求解器前驅（非參數化算子）',
+    );
+    cleanup();
+
+    render(
+      <ThemeProvider>
+        <ReactFlowProvider>
+          <PaperNode
+            id={xiPaper.id}
+            type="paper"
+            data={{
+              paper: xiPaper,
+              trackTitleZh: '介面問題與不連續場算子',
+              trackColor: '#A22C58',
+              trackDarkColor: '#F08AB0',
+              incomingCount: 3,
+              outgoingCount: 1,
+              isSelected: false,
+              isHovered: false,
+              isInChain: false,
+              isDimmed: false,
+              chainRole: null,
+            }}
+            selected={false}
+            dragging={false}
+            zIndex={0}
+            isConnectable={false}
+            positionAbsoluteX={0}
+            positionAbsoluteY={0}
+            draggable={false}
+            selectable={true}
+            deletable={false}
+          />
+        </ReactFlowProvider>
+      </ThemeProvider>,
+    );
+    expect(screen.queryByTestId('precursor-badge')).not.toBeInTheDocument();
+  });
+});

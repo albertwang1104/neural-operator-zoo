@@ -68,6 +68,8 @@ const QUICK_PRESETS: Array<{
   { label: 'FNO', paperA: 'li2021fno' },
   { label: 'Transolver', paperA: 'wu2024transolver' },
   { label: 'ICON', paperA: 'yang2023icon' },
+  { label: 'XI-DeepONet', paperA: 'bi2024xideeponet' },
+  { label: 'Stokes DCC-PINN', paperA: 'tseng2023stokesdccpinn' },
   {
     label: '對比：PI vs POD',
     paperA: 'wang2021pideeponet',
@@ -77,6 +79,11 @@ const QUICK_PRESETS: Array<{
     label: '對比：DeepONet vs FNO',
     paperA: 'lu2021deeponet',
     paperB: 'li2021fno',
+  },
+  {
+    label: '對比：IONet vs XI-DeepONet',
+    paperA: 'wu2024ionet',
+    paperB: 'bi2024xideeponet',
   },
 ];
 
