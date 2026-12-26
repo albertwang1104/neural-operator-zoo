@@ -110,6 +110,11 @@ const PDE_DEMO_META: Record<
     subtitle: '−∇·(a∇u) = 1 · 2D 空間場重建與 POD / Trunk 模態視覺化',
     badge: '2D 橢圓 PDE',
   },
+  elliptic_interface_2d: {
+    title: '2D Elliptic Interface',
+    subtitle: '−∇·(β∇u) = f · 跨介面係數跳變與 φ=0 弱奇異誤差診斷',
+    badge: '2D 介面 PDE',
+  },
 };
 
 async function copyTextWithFallback(text: string): Promise<boolean> {

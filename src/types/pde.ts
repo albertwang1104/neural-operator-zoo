@@ -141,6 +141,7 @@ export const PdeDataset2DSchema = z.object({
         ...SampleBaseFields,
         input: Array2D,
         groundTruth: Array2D,
+        interfaceLevelSet: Array2D.optional(),
         predictions: z.record(z.string(), Prediction2DSchema),
       }),
     )
@@ -403,6 +404,16 @@ export const PdeDatasetSchema = z
         ctx,
         'groundTruth',
       );
+      if (sample.interfaceLevelSet !== undefined) {
+        validate2DShape(
+          sample.interfaceLevelSet,
+          ny,
+          nx,
+          ['samples', si, 'interfaceLevelSet'],
+          ctx,
+          'interfaceLevelSet',
+        );
+      }
       validateSamplePredictions(
         sample.predictions,
         modelIds,

@@ -769,6 +769,7 @@ function PdeView2D({
             xLabel={dataset.grid.xLabel}
             yLabel={dataset.grid.yLabel}
             unitLabel="Permeability Field"
+            contourField={sample.interfaceLevelSet}
             crosshair={crosshair}
             onHover={setCrosshair}
             showExport={!compact}
@@ -785,6 +786,7 @@ function PdeView2D({
             xLabel={dataset.grid.xLabel}
             yLabel={dataset.grid.yLabel}
             unitLabel="Shared Viridis Scale"
+            contourField={sample.interfaceLevelSet}
             crosshair={crosshair}
             onHover={setCrosshair}
             showExport={!compact}
@@ -801,6 +803,7 @@ function PdeView2D({
             xLabel={dataset.grid.xLabel}
             yLabel={dataset.grid.yLabel}
             unitLabel={`Rel L² = ${(activePred.relL2 * 100).toFixed(2)}%`}
+            contourField={sample.interfaceLevelSet}
             crosshair={crosshair}
             onHover={setCrosshair}
             showExport={!compact}
@@ -817,6 +820,7 @@ function PdeView2D({
             xLabel={dataset.grid.xLabel}
             yLabel={dataset.grid.yLabel}
             unitLabel="Inferno Error Scale"
+            contourField={sample.interfaceLevelSet}
             crosshair={crosshair}
             onHover={setCrosshair}
             showExport={!compact}
@@ -1354,6 +1358,7 @@ export function PdeBenchmarkExplorer({
     advection_1d: '1D Linear Advection',
     burgers_1d: '1D Viscous Burgers',
     darcy_2d: '2D Darcy Flow',
+    elliptic_interface_2d: '2D Elliptic Interface',
   };
 
   const PARETO_SHORT_TAG: Record<string, string> = {
@@ -1361,6 +1366,7 @@ export function PdeBenchmarkExplorer({
     advection_1d: 'Advection',
     burgers_1d: 'Burgers',
     darcy_2d: 'Darcy',
+    elliptic_interface_2d: 'Interface 2D',
   };
 
   const summaryGroups = useMemo(() => {

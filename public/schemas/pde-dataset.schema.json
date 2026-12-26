@@ -500,6 +500,18 @@
                 },
                 "description": "2D ground truth field of shape [grid.y.length][grid.x.length]"
               },
+              "interfaceLevelSet": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "description": "Optional 2D signed level-set field phi(x, y) of shape [grid.y.length][grid.x.length] whose zero contour phi = 0 marks an embedded interface"
+              },
               "predictions": {
                 "type": "object",
                 "additionalProperties": {
