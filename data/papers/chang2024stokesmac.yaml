@@ -72,7 +72,7 @@ architectureDiff:
       - 清晰重現傳統數值方法之網格加密收斂階（2D/3D 速度皆穩定二階收斂），且奇異部訓練僅需在介面採點、於 CPU 數秒內收斂至 $10^{-10}$ 損失。
       - 解耦壓力與各速度分量之奇異部學習，避免多目標 PINN 損失權重調校與全域大型非凸最佳化。
     tradeoffsVsDeepONet:
-      - 目前僅限於**常黏滯係數**（$\mu^- = \mu^+$）與規則矩形／立方體計算域 $\Omega$（因正則部依賴標準 MAC 網格與快速 Poisson 求解器），無法如 Stokes DCC-PINN 原生處理高黏度對比 $\mu^- \neq \mu^+$ 或不規則外邊界。
+      - 目前僅限於常黏滯係數（$\mu^- = \mu^+$）與規則矩形／立方體計算域 $\Omega$（因正則部依賴標準 MAC 網格與快速 Poisson 求解器），無法如 Stokes DCC-PINN 原生處理高黏度對比 $\mu^- \neq \mu^+$ 或不規則外邊界。
       - 屬單實例求解流程，介面形狀或奇異力 $\mathbf{F}$ 改變時須重新訓練奇異部網路並執行一次 Uzawa 迭代求解，尚未實現跨實例毫秒級推論。
 theoryGuarantees: |
   本文（Section 2.2）嚴格證明在奇異部網路滿足介面條件 $\mathbf{U}|_\Gamma = \mathbf{0}$ 與 $\mu\partial_n \mathbf{U}|_\Gamma = \mathbf{F}_\tau$（切向分量）時，介面處之散度 $\nabla\cdot\mathbf{U} = \nabla_s\cdot\mathbf{U} + (\partial_n \mathbf{U})\cdot\mathbf{n} = 0$ 自動成立，配合第三條動量相容條件 $-\nabla P + \mu\Delta\mathbf{U} - [\mathbf{g}]_\Gamma = \mathbf{0}$，可保證正則 Stokes 系統右端源項跨介面零跳躍，從而確保正則解 $(p_r, \mathbf{u}_r)$ 具備足夠光滑性供標準 MAC 格式發揮高階收斂。同時透過將右端 $\mathbf{b}_2$ 投影至常數核空間之正交補空間 $\tilde{\mathbf{b}}_2$，保證 Schur 補系統 $(-G^\top L^{-1} G)p_r = \tilde{\mathbf{b}}_2 - G^\top \mathbf{u}^*$ 存在解。

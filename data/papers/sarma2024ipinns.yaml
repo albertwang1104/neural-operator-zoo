@@ -33,7 +33,7 @@ bibtex: |
     doi={10.1016/j.cma.2024.117135}
   }
 summary: |
-  介面物理資訊神經網路（Interface PINNs, I-PINNs）提出一種極簡而高效率的域分解介面求解範式：對由銳利介面 $\Gamma_{\text{int}}$ 分隔的各個均質子域 $\Omega_m$，採用**完全共享權重與偏置參數 $\boldsymbol{\theta}$、但賦予不同非線性激活函數 $\sigma_m$** 的神經網路表徵，並於損失函數中疊加子域 PDE 殘差與介面解值／通量跳躍條件。相較為每個子域配置獨立網路的 XPINNs 與 M-PINN，I-PINNs 在不增加權重參數量的前提下即能銳利捕捉強／弱介面不連續性，於 1D、2D 與 3D 橢圓介面基準上達成較傳統 PINNs 與 XPINNs 低至少兩個數量級之 RMSE，同時大幅節省計算成本，並直接孕育後續以單一 Trunk 潛在介面嵌入克服多 Trunk 參數膨脹的 $\phi$-DeepONet。
+  介面物理資訊神經網路（Interface PINNs, I-PINNs）提出一種極簡而高效率的域分解介面求解範式：對由銳利介面 $\Gamma_{\text{int}}$ 分隔的各個均質子域 $\Omega_m$，採用「完全共享權重與偏置參數 $\boldsymbol{\theta}$、但賦予不同非線性激活函數 $\sigma_m$」的神經網路表徵，並於損失函數中疊加子域 PDE 殘差與介面解值／通量跳躍條件。相較為每個子域配置獨立網路的 XPINNs 與 M-PINN，I-PINNs 在不增加權重參數量的前提下即能銳利捕捉強／弱介面不連續性，於 1D、2D 與 3D 橢圓介面基準上達成較傳統 PINNs 與 XPINNs 低至少兩個數量級之 RMSE，同時大幅節省計算成本，並直接孕育後續以單一 Trunk 潛在介面嵌入克服多 Trunk 參數膨脹的 $\phi$-DeepONet。
 problemBackground: |
   異質介質中的熱傳導、多孔介質滲流與彈性力學常衍生具分段不連續係數 $\kappa_m$ 與介面跳躍的橢圓介面問題。單一全域 PINN 因共用相同平滑激活函數，難以在不連續介面處表現出銳利的導數折點（kink）或解值跳躍；而既有的域分解物理資訊方法（如 XPINNs、cPINNs、M-PINN）雖在各子域分別建立獨立神經網路以容許不連續解，卻使可訓練參數量隨子域數量線性倍增，不僅提高記憶體與訓練開銷，各獨立子網路間也僅靠介面殘差弱耦合、容易出現收斂緩慢或局部極小值陷阱。I-PINNs 透過「共享權重＋子域專屬激活函數」的輕量解耦設計，在表達不連續性與控制模型規模之間取得巧妙平衡。
 mathFormulation:
@@ -97,7 +97,7 @@ limitations:
 extensions:
   - Adaptive Interface-PINNs (AdaI-PINNs, Roy et al., arXiv:2406.04626, 2024)：將固定預設激活函數改為各子域可訓練斜率之自適應激活函數 $\sigma(n a_m (\mathbf{w}_s^\top \mathbf{x} + \mathbf{b}_s))$，免去人工挑選並將訓練成本再降 2–6 倍。
   - I-PINNs for Inverse Interface Identification & Heterogeneous Poroelasticity (Roy et al., 2024–2025)：拓展至未知介面形狀反演與位移–壓力耦合孔隙彈性系統。
-  - φ-DeepONet (Roy et al., arXiv:2604.08076, 2026)：由同研究群將 I-PINNs 的共享參數介面表徵昇華為神經算子，以多 Branch 搭配單一共享 Trunk 潛在介面嵌入 $\phi$ 求解參數化多介面 PDE。
+  - $\phi$-DeepONet (Roy et al., arXiv:2604.08076, 2026)：由同研究群將 I-PINNs 的共享參數介面表徵昇華為神經算子，以多 Branch 搭配單一共享 Trunk 潛在介面嵌入 $\phi$ 求解參數化多介面 PDE。
 matrixAttributes:
   inputRepresentation: "子域分區空間座標與子域專屬激活函數索引 (x_m, σ_m)（單實例）"
   discretizationInvariant: "Query-only"
