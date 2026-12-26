@@ -1,4 +1,4 @@
-"""Validation and scientific sanity tests for the 4 CPU PDE benchmark datasets."""
+"""Validation and scientific sanity tests for the 5 CPU PDE benchmark datasets."""
 
 from __future__ import annotations
 
@@ -14,7 +14,13 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PDE_DIR = REPO_ROOT / "public" / "data" / "pde"
 PAPERS_DIR = REPO_ROOT / "data" / "papers"
-EXPECTED_IDS = ["antiderivative_1d", "advection_1d", "burgers_1d", "darcy_2d"]
+EXPECTED_IDS = [
+    "antiderivative_1d",
+    "advection_1d",
+    "burgers_1d",
+    "darcy_2d",
+    "elliptic_interface_2d",
+]
 
 
 def _load_json(filename: str) -> dict[str, Any]:
@@ -43,7 +49,7 @@ def _model_map(dataset: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def test_all_pde_jsons_exist_and_are_finite() -> None:
-    """Loads manifest.json + all 4 JSONs; asserts zero NaN/Inf, paper ID integrity,
+    """Loads manifest.json + all 5 JSONs; asserts zero NaN/Inf, paper ID integrity,
     and exact grid shape alignment.
     """
     manifest = _load_json("manifest.json")
@@ -120,6 +126,12 @@ def test_all_pde_jsons_exist_and_are_finite() -> None:
                 assert np.asarray(sample["input"]).shape == (ny, nx)
                 gt = np.asarray(sample["groundTruth"], dtype=np.float64)
                 assert gt.shape == (ny, nx)
+                if "interfaceLevelSet" in sample:
+                    phi = np.asarray(sample["interfaceLevelSet"], dtype=np.float64)
+                    assert phi.shape == (ny, nx)
+                    assert float(np.min(phi)) < 0.0 < float(np.max(phi)), (
+                        f"interfaceLevelSet in {ds['id']} {sample['id']} must cross 0"
+                    )
                 assert set(sample["predictions"].keys()) == model_ids
                 for mid, pred_obj in sample["predictions"].items():
                     pred = np.asarray(pred_obj["pred"], dtype=np.float64)
@@ -133,7 +145,7 @@ def test_all_pde_jsons_exist_and_are_finite() -> None:
 
 
 def test_scientific_contrasts_hold() -> None:
-    """Verifies genuine scientific contrasts across all 4 PDE benchmarks."""
+    """Verifies genuine scientific contrasts across all 5 PDE benchmarks."""
     # 1. Antiderivative: POD & Two-Step QR meanRelL2 < Vanilla
     anti = _load_json("antiderivative_1d.json")
     anti_m = _model_map(anti)
@@ -174,6 +186,18 @@ def test_scientific_contrasts_hold() -> None:
             assert len(decomp[mid]["branchCoeffs"]) == 24
             assert len(decomp[mid]["relL2ByRank"]) == 24
             assert abs(decomp[mid]["relL2ByRank"][-1] - sample["predictions"][mid]["relL2"]) < 1e-3
+
+    # 5. Elliptic Interface 2D: XI-DeepONet & ELM-IONet outperform Vanilla;
+    #    XI-DeepONet also outperforms fixed-interface IONet on variable radii
+    eint = _load_json("elliptic_interface_2d.json")
+    eint_m = _model_map(eint)
+    assert eint_m["xi_deeponet"]["meanRelL2"] < eint_m["vanilla_deeponet"]["meanRelL2"]
+    assert eint_m["xi_deeponet"]["meanRelL2"] < eint_m["ionet_fixed"]["meanRelL2"]
+    assert eint_m["elm_ionet"]["meanRelL2"] < eint_m["vanilla_deeponet"]["meanRelL2"]
+    assert "sharedBasisModes" not in eint
+    for sample in eint["samples"]:
+        assert "interfaceLevelSet" in sample
+        assert "basisDecomposition" not in sample
 
 
 def test_rank_p_basis_reconstruction_matches_prediction() -> None:
@@ -242,4 +266,4 @@ def test_pde_jsons_validate_against_ts_zod_schemas_and_katex() -> None:
     assert proc.returncode == 0, (
         f"TypeScript Zod/KaTeX validation failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
     )
-    assert "ZOD_AND_KATEX_OK:4" in proc.stdout
+    assert "ZOD_AND_KATEX_OK:5" in proc.stdout
