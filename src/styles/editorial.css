@@ -44,13 +44,14 @@
   --shadow-card: 0 1px 2px rgba(17, 17, 17, 0.04), 0 4px 12px rgba(17, 17, 17, 0.03);
   --shadow-modal: 0 24px 60px rgba(17, 17, 17, 0.16), 0 4px 14px rgba(17, 17, 17, 0.08);
 
-  /* Six academic track colors (Light Mode) */
+  /* Seven academic track colors (Light Mode) */
   --track-foundation-theory: #2B5B84;
   --track-physics-weak: #2E6F5E;
   --track-basis-nwidth: #9C4A2D;
   --track-multi-uq: #6D4C91;
   --track-geometry-hybrid: #9E6B1E;
   --track-operator-baselines: #4A5568;
+  --track-interface-problems: #A22C58;
 }
 
 [data-theme="dark"],
@@ -76,13 +77,14 @@
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 6px 16px rgba(0, 0, 0, 0.22);
   --shadow-modal: 0 28px 70px rgba(0, 0, 0, 0.58), 0 6px 20px rgba(0, 0, 0, 0.36);
 
-  /* Six academic track colors (Dark Mode) */
+  /* Seven academic track colors (Dark Mode) */
   --track-foundation-theory: #7CB4E8;
   --track-physics-weak: #6AD0B4;
   --track-basis-nwidth: #F09673;
   --track-multi-uq: #B99CE0;
   --track-geometry-hybrid: #EAB866;
   --track-operator-baselines: #A0AEC0;
+  --track-interface-problems: #F08AB0;
 }
 
 @layer base {

@@ -52,6 +52,10 @@ const FAMILY_LABELS: Record<BlueprintFamily, { label: string; short: string }> =
   cno: { label: 'Convolutional Neural Operator', short: 'CNO' },
   transformer: { label: 'Transformer Operator', short: 'Transformer' },
   foundation: { label: 'Foundation Operator', short: 'Foundation' },
+  interface_solver: {
+    label: 'Interface Neural Solver (Precursor)',
+    short: 'Interface Solver',
+  },
 };
 
 const QUICK_PRESETS: Array<{
@@ -180,6 +184,38 @@ export const EQUATION_TERM_STRIPS: Record<
       targetId: 'readout',
       latex: '$\\hat{v}_q(y)$',
       roleZh: '目標推論',
+    },
+  ],
+  interface_solver: [
+    {
+      targetId: 'coord_interface',
+      latex: '$\\mathbf{x} \\in \\Omega^\\pm, \\Gamma$',
+      roleZh: '座標與介面',
+    },
+    {
+      targetId: 'augmentation',
+      latex: '$z(\\mathbf{x}) \\in \\{I_\\Omega, |\\phi|, \\sigma_m\\}$',
+      roleZh: '特徵擴增',
+    },
+    {
+      targetId: 'subnetworks',
+      latex: '$\\mathcal{N}_u, \\mathcal{N}_p$',
+      roleZh: '擴增子網路',
+    },
+    {
+      targetId: 'jump_coupling',
+      latex: '$[u]_\\Gamma, [\\alpha\\partial_n u]_\\Gamma, [\\boldsymbol{\\sigma}\\cdot\\mathbf{n}]_\\Gamma$',
+      roleZh: '跳躍與應力',
+    },
+    {
+      targetId: 'pde_solver',
+      latex: '$\\mathcal{L}_{\\text{PDE}} / \\text{MAC}$',
+      roleZh: '子域／混合求解',
+    },
+    {
+      targetId: 'operator_bridge',
+      latex: '$\\mathcal{G}: (\\phi, f) \\mapsto (u, p)$',
+      roleZh: '算子化延伸',
     },
   ],
 };

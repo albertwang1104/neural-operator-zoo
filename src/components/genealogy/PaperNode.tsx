@@ -94,6 +94,15 @@ export const PaperNode = memo(function PaperNode({
           </div>
 
           <div className="flex items-center gap-1 text-ink-muted">
+            {paper.architectureDiff.family === 'interface_solver' && (
+              <span
+                data-testid="precursor-badge"
+                title="單實例介面求解器前驅（非參數化算子）"
+                className="inline-flex items-center rounded border border-rose-600/35 bg-rose-500/10 px-1 py-0.5 text-[10.5px] font-semibold text-rose-700 dark:border-rose-400/35 dark:bg-rose-400/15 dark:text-rose-300"
+              >
+                前驅
+              </span>
+            )}
             {paper.matrixAttributes.physicsInformed && (
               <span
                 title="Physics-Informed"

@@ -41,6 +41,7 @@ KNOWN_TRACKS = (
     "multi-uq",
     "geometry-hybrid",
     "operator-baselines",
+    "interface-problems",
 )
 
 # Combining Unicode diacritical marks for LaTeX accent commands.
@@ -794,6 +795,7 @@ def _default_architecture_diff(track: str) -> dict[str, Any]:
         "multi-uq": "branch",
         "geometry-hybrid": "geometry",
         "foundation-theory": "fusion",
+        "interface-problems": "geometry",
     }.get(track, "branch")
 
     return {

@@ -355,6 +355,86 @@ export const NON_DEEPONET_SCHEMATICS: Record<
       },
     ],
   },
+  interface_solver: {
+    family: 'interface_solver',
+    title: 'Interface Neural Solvers (DCSNN / Stokes DCC-PINN / I-PINNs / Hybrid NN-MAC)',
+    subtitle: '單實例介面不連續與尖點求解前驅 · Single-Instance Interface Solver Precursor',
+    viewBox: '0 0 820 310',
+    modules: [
+      {
+        id: 'coord_interface',
+        enTitle: 'Coords & Interface',
+        zhTitle: '空間座標與介面幾何',
+        subLabel: 'x ∈ Ω±, ϕ(x) = 0',
+        roleBadge: 'Domain & Interface',
+        explanation:
+          '給定單一偏微分方程實例之空間配點 $\\mathbf{x} \\in \\Omega^+ \\cup \\Omega^-$ 與內部介面 $\\Gamma = \\{\\phi(\\mathbf{x})=0\\}$，係數 $\\alpha(\\mathbf{x})$ 或黏度 $\\mu(\\mathbf{x})$ 在跨過 $\\Gamma$ 時出現強間斷。',
+        equation:
+          '\\Omega = \\Omega^+ \\cup \\Omega^- \\cup \\Gamma, \\quad \\Gamma = \\{\\mathbf{x} \\in \\Omega : \\phi(\\mathbf{x}) = 0\\}',
+        box: { x: 16, y: 108, w: 146, h: 88 },
+      },
+      {
+        id: 'augmentation',
+        enTitle: 'Discontinuity Lift z',
+        zhTitle: '不連續與尖點特徵擴增',
+        subLabel: 'z(x) ∈ {I_{Ω}, |ϕ|, σ_{m}}',
+        roleBadge: 'Feature Augmentation',
+        explanation:
+          '將座標升維至 $(d+1)$ 維擴增空間：以指示函數 $I_{\\Omega^+}(\\mathbf{x})$ 捕捉強跳躍（如 $[u]_\\Gamma$ 或壓強 $[p]_\\Gamma$），以尖點特徵 $|\\phi(\\mathbf{x})|$ 捕捉連續但導數間斷之速度尖點，或於 I-PINNs 依子域切換激活函數 $\\sigma_m$。',
+        equation:
+          'z(\\mathbf{x}) \\in \\big\\{ I_{\\Omega^+}(\\mathbf{x}),\\; |\\phi(\\mathbf{x})|,\\; \\sigma_m(\\mathbf{x}) \\big\\}, \\quad \\tilde{\\mathbf{x}} = \\big(\\mathbf{x},\\, z(\\mathbf{x})\\big) \\in \\mathbb{R}^{d+1}',
+        box: { x: 198, y: 58, w: 192, h: 82 },
+      },
+      {
+        id: 'subnetworks',
+        enTitle: 'Augmented Sub-Nets',
+        zhTitle: '單域擴增或雙場子網路',
+        subLabel: '𝒩_{u}(x,|ϕ|), 𝒩_{p}(x,I_{Ω})',
+        roleBadge: 'Instance Network',
+        explanation:
+          '透過單一擴增網路（DCSNN）或針對速度與壓強分離擴增之雙場子網路（Stokes DCC-PINN），在單一架構中同時表徵跨介面解值跳躍與導數尖點，克服平滑 MLP 之 Gibbs 震盪。',
+        equation:
+          'u_\\theta(\\mathbf{x}) = \\mathcal{N}_u\\big(\\mathbf{x}, |\\phi(\\mathbf{x})|\\big), \\quad p_\\theta(\\mathbf{x}) = \\mathcal{N}_p\\big(\\mathbf{x}, I_{\\Omega^+}(\\mathbf{x})\\big)',
+        box: { x: 422, y: 58, w: 188, h: 82 },
+      },
+      {
+        id: 'jump_coupling',
+        enTitle: 'Jump & Traction',
+        zhTitle: '介面跳躍與應力平衡',
+        subLabel: '[u]_{Γ}, [α∂ₙu]_{Γ}, [σ·n]_{Γ}',
+        roleBadge: 'Interface Conditions',
+        explanation:
+          '於介面配點 $\\Gamma$ 上以殘差懲罰或奇異分解精確耦合解值跳躍 $[u]_\\Gamma$、通量跳躍 $[\\alpha\\partial_n u]_\\Gamma$，以及 Stokes 介面之表面張力應力跳躍 $[\\boldsymbol{\\sigma}\\cdot\\mathbf{n}]_\\Gamma = -\\mathbf{f}_\\Gamma$。',
+        equation:
+          '\\mathcal{L}_{\\Gamma} = \\big\\|[u]_\\Gamma - w\\big\\|_{L^2(\\Gamma)}^2 + \\big\\|[\\alpha \\partial_n u]_\\Gamma - q\\big\\|_{L^2(\\Gamma)}^2 + \\big\\|[\\boldsymbol{\\sigma}\\cdot\\mathbf{n}]_\\Gamma + \\mathbf{f}_\\Gamma\\big\\|_{L^2(\\Gamma)}^2',
+        box: { x: 198, y: 176, w: 192, h: 82 },
+      },
+      {
+        id: 'pde_solver',
+        enTitle: 'PDE Loss / MAC',
+        zhTitle: '子域殘差或混合正則求解',
+        subLabel: 'ℒ_{PDE}(Ω±) / Hybrid MAC',
+        roleBadge: 'Physics / Hybrid Solve',
+        explanation:
+          '在子域 $\\Omega^\\pm$ 內極小化強形式 PDE 殘差與邊界損失，或如 Hybrid NN-MAC 將奇異跳躍交由神經網路學習，再以交錯網格 MAC／Uzawa 求解正則 Stokes 系統以嚴格滿足 $\\nabla\\cdot\\mathbf{u}=0$。',
+        equation:
+          '\\mathcal{L}_{\\text{total}}(\\theta) = \\mathcal{L}_{\\text{PDE}}(\\Omega^\\pm) + \\lambda_\\Gamma \\mathcal{L}_\\Gamma + \\lambda_{\\text{BC}} \\mathcal{L}_{\\text{BC}}, \\quad \\mathbf{u} = \\mathbf{u}_{\\text{NN}}^{\\text{sing}} + \\mathbf{u}_{\\text{MAC}}^{\\text{reg}}',
+        box: { x: 422, y: 176, w: 188, h: 82 },
+      },
+      {
+        id: 'operator_bridge',
+        enTitle: 'Operator Bridge 𝒢',
+        zhTitle: '算子化延伸介面',
+        subLabel: '𝒢:(ϕ,f) ↦ (u,p)',
+        roleBadge: 'Path to Operators',
+        explanation:
+          '單實例前驅每次更換源項 $f$、係數 $\\alpha$ 或介面 $\\phi$ 皆須重新訓練權重 $\\theta$；將擴增特徵 $z(\\mathbf{x})$ 接入 Trunk 並引入 Branch 函數編碼器，即演化為 IONet、XI-DeepONet 與 ELM-IONet 等介面神經算子。',
+        equation:
+          '\\mathcal{G}_\\theta\\big(\\phi, f, \\alpha\\big)(\\mathbf{x}) = \\sum_{k=1}^{p} b_k\\big(\\phi, f, \\alpha\\big)\\, \\tau_k\\big(\\mathbf{x}, z(\\mathbf{x})\\big)',
+        box: { x: 654, y: 108, w: 150, h: 88 },
+      },
+    ],
+  },
 };
 
 export function DeeponetContrastPanel({
@@ -950,6 +1030,137 @@ function renderFamilyDecorations(
             {...SVG_TEXT_HALO_PROPS}
           >
             Autoregressive Rollout / Time-Conditioned Semigroup Composition
+          </text>
+        </>
+      );
+
+    case 'interface_solver':
+      return (
+        <>
+          {/* Single-instance solver loop frame */}
+          <rect
+            x="182"
+            y="24"
+            width="444"
+            height="252"
+            rx="12"
+            fill="none"
+            stroke={trackColor}
+            strokeOpacity="0.45"
+            strokeWidth="1.5"
+            strokeDasharray="6 4"
+          />
+          <text
+            x="196"
+            y="42"
+            fill={trackColor}
+            fontSize="10"
+            fontWeight="600"
+            fontFamily="var(--font-mono)"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
+          >
+            SINGLE-INSTANCE INTERFACE SOLVER (FIXED Γ, f → OPTIMIZE θ)
+          </text>
+
+          {/* coord_interface -> augmentation (top) & jump_coupling (bottom Γ collocation) */}
+          <path
+            d="M 162 152 L 176 152 L 176 99 L 192 99"
+            fill="none"
+            stroke={trackColor}
+            strokeWidth="1.8"
+            markerEnd={`url(#${arrowAccentId})`}
+          />
+          <path
+            d="M 176 152 L 176 217 L 192 217"
+            fill="none"
+            stroke="var(--border-strong)"
+            strokeWidth="1.6"
+            strokeDasharray="4 3"
+            markerEnd={`url(#${arrowNeutralId})`}
+          />
+
+          {/* augmentation -> subnetworks */}
+          <path
+            d="M 390 99 L 416 99"
+            fill="none"
+            stroke={trackColor}
+            strokeWidth="2"
+            markerEnd={`url(#${arrowAccentId})`}
+          />
+          <path
+            d="M 390 99 L 416 99"
+            fill="none"
+            stroke={trackColor}
+            strokeWidth="2.2"
+            className="studio-signal-flow"
+          />
+
+          {/* subnetworks -> pde_solver (subdomain residual / singular field) */}
+          <path
+            d="M 516 140 L 516 170"
+            fill="none"
+            stroke={trackColor}
+            strokeWidth="1.8"
+            markerEnd={`url(#${arrowAccentId})`}
+          />
+
+          {/* subnetworks -> jump_coupling (interface jump & traction evaluation on Γ) */}
+          <path
+            d="M 476 140 L 476 158 L 294 158 L 294 170"
+            fill="none"
+            stroke="var(--border-strong)"
+            strokeWidth="1.5"
+            markerEnd={`url(#${arrowNeutralId})`}
+          />
+
+          {/* jump_coupling -> pde_solver (coupled interface loss / MAC correction) */}
+          <path
+            d="M 390 217 L 416 217"
+            fill="none"
+            stroke={trackColor}
+            strokeWidth="2"
+            markerEnd={`url(#${arrowAccentId})`}
+          />
+          <path
+            d="M 390 217 L 416 217"
+            fill="none"
+            stroke={trackColor}
+            strokeWidth="2.2"
+            className="studio-signal-flow"
+          />
+
+          {/* Solver frame -> operator_bridge (dashed upgrade path to neural operators) */}
+          <path
+            d="M 610 99 L 634 99 L 634 152 L 648 152"
+            fill="none"
+            stroke={trackColor}
+            strokeOpacity="0.85"
+            strokeWidth="1.8"
+            strokeDasharray="5 3"
+            markerEnd={`url(#${arrowAccentId})`}
+          />
+          <path
+            d="M 610 217 L 634 217 L 634 152"
+            fill="none"
+            stroke={trackColor}
+            strokeOpacity="0.85"
+            strokeWidth="1.6"
+            strokeDasharray="5 3"
+          />
+
+          {/* Bottom operatorization bridge caption */}
+          <text
+            x="410"
+            y="295"
+            textAnchor="middle"
+            fill="var(--ink-muted)"
+            fontSize="10"
+            fontFamily="var(--font-mono)"
+            data-svg-halo="true"
+            {...SVG_TEXT_HALO_PROPS}
+          >
+            PRECURSOR BRIDGE: + Branch(ϕ, f) + Augmented Trunk(x, z) → IONet / XI-DeepONet / ELM-IONet
           </text>
         </>
       );

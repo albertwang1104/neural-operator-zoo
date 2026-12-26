@@ -19,6 +19,7 @@ export const BLUEPRINT_FAMILIES = [
   'cno',
   'transformer',
   'foundation',
+  'interface_solver',
 ] as const;
 
 export const BlueprintFamilySchema = z.enum(BLUEPRINT_FAMILIES);

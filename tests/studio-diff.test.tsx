@@ -10,13 +10,23 @@ import {
 } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import corpusData from '../src/generated/corpus.json';
-import type { Corpus } from '../src/types/corpus';
+import type { Corpus, Paper } from '../src/types/corpus';
 import { ThemeProvider } from '../src/context/ThemeContext';
 import { CorpusProvider } from '../src/context/CorpusContext';
 import katex from 'katex';
-import { ArchitectureDiffStudio } from '../src/components/studio/ArchitectureDiffStudio';
+import { ReactFlowProvider } from '@xyflow/react';
+import {
+  ArchitectureDiffStudio,
+  EQUATION_TERM_STRIPS,
+} from '../src/components/studio/ArchitectureDiffStudio';
 import { DEEPONET_BASELINE_BLOCKS } from '../src/components/studio/VanillaDeepONetBlueprint';
-import { NON_DEEPONET_SCHEMATICS } from '../src/components/studio/NonDeepONetBlueprints';
+import {
+  NON_DEEPONET_SCHEMATICS,
+  NonDeepONetBlueprint,
+} from '../src/components/studio/NonDeepONetBlueprints';
+import { PaperNode } from '../src/components/genealogy/PaperNode';
+import { PaperPreviewDrawer } from '../src/components/genealogy/PaperPreviewDrawer';
+import { PaperDetailPage } from '../src/pages/PaperDetailPage';
 import { parseMathText } from '../src/components/math/KaTeXMath';
 import { StudioPage } from '../src/pages/StudioPage';
 
@@ -434,4 +444,270 @@ describe('ArchitectureDiffStudio', () => {
       within(fnoPanel).getByTestId('non-deeponet-module-inspector'),
     ).toHaveTextContent(/Spectral Conv|譜卷積/);
   });
+
+  it('defines NON_DEEPONET_SCHEMATICS.interface_solver and EQUATION_TERM_STRIPS.interface_solver with 6 valid modules and non-overlapping boxes inside 820x310', () => {
+    const expectedIds = [
+      'coord_interface',
+      'augmentation',
+      'subnetworks',
+      'jump_coupling',
+      'pde_solver',
+      'operator_bridge',
+    ];
+
+    const spec = NON_DEEPONET_SCHEMATICS.interface_solver;
+    expect(spec).toBeDefined();
+    expect(spec.viewBox).toBe('0 0 820 310');
+    expect(spec.modules.map((m) => m.id)).toEqual(expectedIds);
+
+    // Every module has raw display LaTeX equation, balanced inline math explanation, and box inside 820x310
+    for (const mod of spec.modules) {
+      expect(mod.equation).not.toMatch(/\$/);
+      expect(() =>
+        katex.renderToString(mod.equation, {
+          displayMode: true,
+          throwOnError: true,
+          strict: 'ignore',
+        }),
+      ).not.toThrow();
+
+      // Balanced $ delimiters in explanation
+      const unescapedDollars = mod.explanation.match(/(?<!\\)\$/g) ?? [];
+      expect(unescapedDollars.length % 2).toBe(0);
+      for (const token of parseMathText(mod.explanation)) {
+        if (token.type === 'math') {
+          expect(() =>
+            katex.renderToString(token.value, {
+              displayMode: false,
+              throwOnError: true,
+              strict: 'ignore',
+            }),
+          ).not.toThrow();
+        }
+      }
+
+      const { x, y, w, h } = mod.box;
+      expect(x).toBeGreaterThanOrEqual(8);
+      expect(y).toBeGreaterThanOrEqual(8);
+      expect(x + w).toBeLessThanOrEqual(812);
+      expect(y + h).toBeLessThanOrEqual(302);
+    }
+
+    // Zero pairwise bounding-box overlap between the 6 modules
+    for (let i = 0; i < spec.modules.length; i++) {
+      for (let j = i + 1; j < spec.modules.length; j++) {
+        const a = spec.modules[i].box;
+        const b = spec.modules[j].box;
+        const separated =
+          a.x + a.w <= b.x ||
+          b.x + b.w <= a.x ||
+          a.y + a.h <= b.y ||
+          b.y + b.h <= a.y;
+        expect(
+          separated,
+          `Modules ${spec.modules[i].id} and ${spec.modules[j].id} overlap`,
+        ).toBe(true);
+      }
+    }
+
+    const strip = EQUATION_TERM_STRIPS.interface_solver;
+    expect(strip).toBeDefined();
+    expect(strip.map((t) => t.targetId)).toEqual(expectedIds);
+    for (const item of strip) {
+      for (const token of parseMathText(item.latex)) {
+        if (token.type === 'math') {
+          expect(() =>
+            katex.renderToString(token.value, {
+              displayMode: false,
+              throwOnError: true,
+              strict: 'ignore',
+            }),
+          ).not.toThrow();
+        }
+      }
+    }
+  });
+
+  it('renders NonDeepONetBlueprint for interface_solver with 6 interactive modules and SVG path connectors', () => {
+    const mockPaper: Paper = {
+      ...corpus.papers[0],
+      id: 'mock2022dcsnn',
+      shortName: 'DCSNN (Mock)',
+      architectureDiff: {
+        ...corpus.papers[0].architectureDiff,
+        family: 'interface_solver',
+        baseDiagram: 'interface_solver',
+        modifiedBlocks: [],
+        blockAnnotations: {},
+        deeponetContrast: {
+          paradigm: '單實例座標擴增神經求解器 vs 參數化 Branch–Trunk 算子',
+          inputHandling: '僅輸入空間座標 $(x, y)$ 與介面指示函數，無 Branch 函數輸入。',
+          discretization: '無網格連續配點求解，但更換源項或介面需重新訓練。',
+          strengthsVsDeepONet: ['無需配對訓練資料即可精準捕捉強跳躍 $[u]_\\Gamma$'],
+          tradeoffsVsDeepONet: ['屬單實例求解器，無法單次前向推論跨參數家族泛化'],
+        },
+      },
+    };
+
+    let selected = 'coord_interface';
+    const { container, rerender } = render(
+      <NonDeepONetBlueprint
+        family="interface_solver"
+        paper={mockPaper}
+        trackColor="#A22C58"
+        selectedModule={selected}
+        onSelectModule={(id) => {
+          selected = id;
+        }}
+      />,
+    );
+
+    const svg = container.querySelector('svg[data-blueprint="interface_solver"]');
+    expect(svg).not.toBeNull();
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 820 310');
+
+    const moduleButtons = svg?.querySelectorAll('g[role="button"]') ?? [];
+    expect(moduleButtons).toHaveLength(6);
+
+    const connectorPaths = svg?.querySelectorAll(':scope > path') ?? [];
+    expect(connectorPaths.length).toBeGreaterThanOrEqual(5);
+
+    const jumpMod = screen.getByTestId('blueprint-module-jump_coupling');
+    fireEvent.click(jumpMod);
+    expect(selected).toBe('jump_coupling');
+
+    rerender(
+      <NonDeepONetBlueprint
+        family="interface_solver"
+        paper={mockPaper}
+        trackColor="#A22C58"
+        selectedModule={selected}
+        onSelectModule={(id) => {
+          selected = id;
+        }}
+      />,
+    );
+    expect(screen.getByTestId('non-deeponet-module-inspector')).toHaveTextContent(
+      /跳躍|Jump/,
+    );
+    expect(container.querySelector('[data-katex-error="true"]')).toBeNull();
+  });
+
+  it('renders precursor badges for interface_solver papers on PaperNode, PaperPreviewDrawer, and PaperDetailPage', () => {
+    const precursorPaper: Paper = {
+      ...corpus.papers[0],
+      id: 'mock2022dcsnn',
+      shortName: 'DCSNN (Mock)',
+      architectureDiff: {
+        ...corpus.papers[0].architectureDiff,
+        family: 'interface_solver',
+        baseDiagram: 'interface_solver',
+        modifiedBlocks: [],
+        blockAnnotations: {},
+        deeponetContrast: {
+          paradigm: '單實例座標擴增神經求解器 vs Branch–Trunk 算子',
+          inputHandling: '僅輸入空間座標 $(x, y)$。',
+          discretization: '無網格連續配點求解。',
+          strengthsVsDeepONet: ['精準捕捉強跳躍'],
+          tradeoffsVsDeepONet: ['單實例求解需重新訓練'],
+        },
+      },
+    };
+
+    const extendedCorpus: Corpus = {
+      ...corpus,
+      papers: [...corpus.papers, precursorPaper],
+    };
+
+    // 1. PaperNode shows data-testid="precursor-badge" with 前驅
+    render(
+      <ThemeProvider>
+        <ReactFlowProvider>
+          <PaperNode
+            id={precursorPaper.id}
+            type="paper"
+            data={{
+              paper: precursorPaper,
+              trackTitleZh: '介面問題與不連續場算子',
+              trackColor: '#A22C58',
+              trackDarkColor: '#F08AB0',
+              incomingCount: 1,
+              outgoingCount: 2,
+              isSelected: false,
+              isHovered: false,
+              isInChain: false,
+              isDimmed: false,
+              chainRole: null,
+            }}
+            selected={false}
+            dragging={false}
+            zIndex={0}
+            isConnectable={false}
+            positionAbsoluteX={0}
+            positionAbsoluteY={0}
+            draggable={false}
+            selectable={true}
+            deletable={false}
+          />
+        </ReactFlowProvider>
+      </ThemeProvider>,
+    );
+    const nodeBadge = screen.getByTestId('precursor-badge');
+    expect(nodeBadge).toHaveTextContent('前驅');
+    cleanup();
+
+    // 2. PaperPreviewDrawer shows 單實例介面求解器前驅 chip
+    render(
+      <ThemeProvider>
+        <CorpusProvider initialCorpus={extendedCorpus}>
+          <MemoryRouter>
+            <PaperPreviewDrawer
+              paper={precursorPaper}
+              onClose={() => {}}
+              onSelectPaper={() => {}}
+            />
+          </MemoryRouter>
+        </CorpusProvider>
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId('precursor-callout-chip')).toHaveTextContent(
+      '單實例介面求解器前驅',
+    );
+    cleanup();
+
+    // 3. PaperDetailPage shows 單實例介面求解器前驅 chip in header
+    render(
+      <ThemeProvider>
+        <CorpusProvider initialCorpus={extendedCorpus}>
+          <MemoryRouter initialEntries={[`/paper/${precursorPaper.id}`]}>
+            <Routes>
+              <Route path="/paper/:id" element={<PaperDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </CorpusProvider>
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId('precursor-callout-chip')).toHaveTextContent(
+      '單實例介面求解器前驅',
+    );
+    cleanup();
+
+    // 4. Non-precursor paper does NOT render precursor callout chip
+    const regularPaper = corpus.papers[0];
+    render(
+      <ThemeProvider>
+        <CorpusProvider initialCorpus={extendedCorpus}>
+          <MemoryRouter>
+            <PaperPreviewDrawer
+              paper={regularPaper}
+              onClose={() => {}}
+              onSelectPaper={() => {}}
+            />
+          </MemoryRouter>
+        </CorpusProvider>
+      </ThemeProvider>,
+    );
+    expect(screen.queryByTestId('precursor-callout-chip')).toBeNull();
+  });
 });
+

@@ -450,6 +450,15 @@ export function PaperDetailPage({
               ·
             </span>
             <span className="font-medium text-ink">{paper.shortName}</span>
+            {paper.architectureDiff.family === 'interface_solver' && (
+              <span
+                data-testid="precursor-callout-chip"
+                title="單實例介面求解器前驅（非參數化算子）"
+                className="inline-flex items-center rounded-full border border-rose-600/35 bg-rose-500/10 px-2.5 py-0.5 text-[12px] font-medium text-rose-700 dark:border-rose-400/35 dark:bg-rose-400/15 dark:text-rose-300"
+              >
+                單實例介面求解器前驅
+              </span>
+            )}
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-ink-muted tabular-nums">
