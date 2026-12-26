@@ -11,9 +11,13 @@
 
 | 層級 | 頁面路由 | 核心能力 |
 | --- | --- | --- |
-| **Macro（宏觀譜系）** | `#/` Overview & `#/paper/:id` | **47 篇已查證論文**（涵蓋 1995–2026 前沿基礎模型與 KAN／共形 UQ／RK4 時間積分變體）、**70 條演化有向邊**、**6 大主題軌道（Tracks）**。支援 Dagre 有向無環圖（DAG）演化圖譜、時間軸（Timeline）與卡片目錄（Directory）切換；提供 **3 條導覽閱讀路徑（Guided Reading Paths）** 與篩選集合一鍵 **批次匯出 `.bib`**；點擊節點可開啟側欄快速預覽（Slide-Over Drawer）或進入完整論文精讀頁（含 KaTeX 公式推導、上下游脈絡、一鍵 BibTeX 複製與內嵌 PDE 預覽）。支援 `Cmd/Ctrl + K` 全域檢索。 |
-| **Meso（中觀架構）** | `#/studio` Studio A | **6 區塊 Vanilla DeepONet 差異引擎（Diff Engine）**：針對 `input`、`branch`、`trunk`、`fusion`、`loss`、`geometry` 六大模組以視覺化高亮與公式對照呈現每篇變體論文的具體改動；支援 **雙論文並排比較（Compare Mode）**。非 DeepONet 論文自動切換至 **5 套專屬互動架構藍圖**（`fno`、`gno`、`cno`、`transformer`、`foundation`）並提供對照 DeepONet 的結構權衡表。內建 **Branch–Trunk 基底合成互動實驗室**（即時調整基底秩 $p$ 與係數 $b_k(u)$ 觀察 $\sum_{k=1}^{p} b_k(u)\tau_k(y)$ 的函數重建）。 |
-| **Micro（微觀數值）** | `#/studio` Studio B & `#/matrix` Matrix | **4 組可重現 CPU PDE 基準實驗**：涵蓋 1D 反導數（正交基底與兩階段 QR）、1D 線性遷移波（Kolmogorov $n$-width 瓶頸與 Shift-DeepONet）、1D 黏性 Burgers 方程（少資料下 `torch.autograd` 物理殘差 vs. 1D FNO 時空切片）與 2D Darcy 流（4 面板熱圖、同步十字準線與 **2D Rank-$p$ 空間模態即時截斷重建**）；並提供 **相對 $L^2$ 誤差衰減曲線** 與 **參數量–精度 Pareto 前緣散點圖**。**Matrix 比較矩陣**內建 **4 題選型決策精靈（Decision Wizard）**（輸出 Top 3 推薦與一鍵雙論文 Diff Studio 對比）、多維度篩選排序、釘選最多 4 篇並排比較，以及一鍵 **CSV / Markdown / 批次 `.bib`（含釘選 `.bib`）** 匯出。 |
+| **Macro（宏觀譜系）** | `#/` Overview & `#/paper/:id` | **57 篇已查證論文**（涵蓋 1995–2026 前沿基礎模型、KAN／共形 UQ／RK4 時間積分變體與 **Elliptic → Stokes 介面問題專題**）、**89 條演化有向邊**、**7 大主題軌道（Tracks）**。支援 Dagre 有向無環圖（DAG）演化圖譜、時間軸（Timeline）與卡片目錄（Directory）切換；提供 **4 條導覽閱讀路徑（Guided Reading Paths，含介面與 Stokes 算子專題）**、單實例介面求解器 `前驅` 徽章標示與篩選集合一鍵 **批次匯出 `.bib`**；點擊節點可開啟側欄快速預覽（Slide-Over Drawer）或進入完整論文精讀頁（含 KaTeX 公式推導、上下游脈絡、一鍵 BibTeX 複製與內嵌 PDE 預覽）。支援 `Cmd/Ctrl + K` 全域檢索。 |
+| **Meso（中觀架構）** | `#/studio` Studio A | **6 區塊 Vanilla DeepONet 差異引擎（Diff Engine）**：針對 `input`、`branch`、`trunk`、`fusion`、`loss`、`geometry` 六大模組以視覺化高亮與公式對照呈現每篇變體論文的具體改動；支援 **雙論文並排比較（Compare Mode，含 `IONet vs XI-DeepONet` 快速對比）**。非 DeepONet 論文自動切換至 **6 套專屬互動架構藍圖**（`fno`、`gno`、`cno`、`transformer`、`foundation`、`interface_solver`，合計 **7 大架構藍圖家族**）並提供對照 DeepONet 的結構權衡表。內建 **Branch–Trunk 基底合成互動實驗室**（即時調整基底秩 $p$ 與係數 $b_k(u)$ 觀察 $\sum_{k=1}^{p} b_k(u)\tau_k(y)$ 的函數重建）。 |
+| **Micro（微觀數值）** | `#/studio` Studio B & `#/matrix` Matrix | **4 組可重現 CPU PDE 基準實驗**：涵蓋 1D 反導數（正交基底與兩階段 QR）、1D 線性遷移波（Kolmogorov $n$-width 瓶頸與 Shift-DeepONet）、1D 黏性 Burgers 方程（少資料下 `torch.autograd` 物理殘差 vs. 1D FNO 時空切片）與 2D Darcy 流（4 面板熱圖、同步十字準線與 **2D Rank-$p$ 空間模態即時截斷重建**）；並提供 **相對 $L^2$ 誤差衰減曲線** 與 **參數量–精度 Pareto 前緣散點圖**。**Matrix 比較矩陣**內建 **4 題選型決策精靈（Decision Wizard，含介面跳躍／高對比不連續場維度）**（輸出 Top 3 推薦與一鍵雙論文 Diff Studio 對比）、多維度篩選排序、釘選最多 4 篇並排比較，以及一鍵 **CSV / Markdown / 批次 `.bib`（含釘選 `.bib`）** 匯出。 |
+
+### 專題深度調研（Deep Research Surveys）
+
+- [**介面問題神經算子學習深度調研：從橢圓介面算子邁向 Stokes 介面算子**](docs/research/interface-operator-learning-survey.md)：完整推導參數化橢圓介面與兩相不可壓縮 Stokes 介面方程之跳躍／應力平衡結構，剖析標準 DeepONet／FNO 的五重失效機制，系統對照 Track 7 全部 10 篇論文（四大設計範式），精讀深析 **IONet vs. XI-DeepONet vs. ELM-IONet**，並提出具體的 **Stokes 介面神經算子設計藍圖**（雙擴增 Trunk、三條無散度約束路線權衡、高黏度比條件數平衡與 `Stokes-ELM-IONet` 加速構想）。
 
 ---
 
@@ -25,7 +29,7 @@
 # 1. 安裝前端相依套件
 npm ci
 
-# 2. 編譯並驗證 47 篇論文與 70 條譜系邊（輸出 src/generated/corpus.json）
+# 2. 編譯並驗證 57 篇論文與 89 條譜系邊（輸出 src/generated/corpus.json）
 npm run build:corpus
 
 # 3. 啟動本地開發伺服器（Vite）
@@ -56,7 +60,7 @@ VITE_BASE_PATH=/neural-operator-zoo/ npm run preview   # dist/ 預設以 /neural
   --enrich
 ```
 
-- `--track` 可選標準軌道：`foundation-theory`、`physics-weak`、`basis-nwidth`、`multi-uq`、`geometry-hybrid`、`operator-baselines`。
+- `--track` 可選標準軌道：`foundation-theory`、`physics-weak`、`basis-nwidth`、`multi-uq`、`geometry-hybrid`、`operator-baselines`、`interface-problems`。
 - `--enrich` 會自動查詢 **arXiv Atom API** 與 **OpenAlex Works API**，填補標題、作者、年份、DOI、arXiv URL 與摘要骨架；已存在的論文檔預設會安全跳過（加 `--force` 覆寫）。
 
 ### Step 2：補齊深度閱讀筆記與架構 Diff 標註
@@ -68,7 +72,7 @@ VITE_BASE_PATH=/neural-operator-zoo/ npm run preview   # dist/ 預設以 /neural
   - `mathFormulation.explanation`（及其他敘述文字欄位）：支援以行內 `$...$` 嵌入數學符號與公式。
 - `architectureDiff`：
   - 若為 DeepONet 變體（`baseDiagram: deeponet`）：標記 `modifiedBlocks`（從 `input` / `branch` / `trunk` / `fusion` / `loss` / `geometry` 挑選），並填寫對應的 `blockAnnotations`、`vanillaFormula` 與 `variantFormula`（同樣為原始 LaTeX，不加 `$` / `$$`）。
-  - 若為非 DeepONet 算子（`fno` / `gno` / `cno` / `transformer` / `foundation`）：設定 `family` 與 `baseDiagram`，並補齊 `deeponetContrast`。
+  - 若為非 DeepONet 算子或單實例介面求解器前驅（`fno` / `gno` / `cno` / `transformer` / `foundation` / `interface_solver`）：設定 `family` 與 `baseDiagram`，並補齊 `deeponetContrast`。
 
 ### Step 3：於譜系邊表新增演化關聯
 
@@ -169,9 +173,12 @@ python3 -m venv .venv
 neural-operator-zoo/
 ├── .github/workflows/deploy.yml   # GitHub Actions CI 驗證與 Pages 自動部署
 ├── data/
-│   ├── tracks.yaml                # 6 大研究軌道定義與色票
-│   ├── edges.yaml                 # 70 條文獻演化有向邊
-│   └── papers/*.yaml              # 47 篇已查證論文深度分析檔
+│   ├── tracks.yaml                # 7 大研究軌道定義與色票（含 interface-problems）
+│   ├── edges.yaml                 # 89 條文獻演化有向邊
+│   └── papers/*.yaml              # 57 篇已查證論文深度分析檔
+├── docs/
+│   └── research/
+│       └── interface-operator-learning-survey.md  # Elliptic → Stokes 介面算子學習深度調研
 ├── scripts/
 │   ├── build-corpus.ts            # YAML -> src/generated/corpus.json 編譯與驗證器
 │   └── import_bibtex.py           # Zotero BibTeX 匯入與 arXiv/OpenAlex 補全 CLI
