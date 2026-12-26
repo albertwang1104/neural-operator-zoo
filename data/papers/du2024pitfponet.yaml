@@ -1,0 +1,113 @@
+id: du2024pitfponet
+shortName: PI-TFPONet
+title: "Physics-Informed Tailored Finite Point Operator Network for Parametric Interface Problems"
+authors:
+  - Ting Du
+  - Xianliang Xu
+  - Wang Kong
+  - Ye Li
+  - Zhongyi Huang
+year: 2024
+venue: "arXiv preprint (arXiv:2409.10284)"
+track: interface-problems
+tags:
+  - elliptic-interface
+  - tailored-finite-point
+  - local-analytic-basis
+  - singular-perturbation
+  - uniform-convergence
+  - residual-free-loss
+  - coarse-to-fine
+links:
+  arxiv: "https://arxiv.org/abs/2409.10284"
+  doi: null
+  code: null
+  project: null
+bibtex: |
+  @misc{du2024pitfponet,
+    title = {Physics-Informed Tailored Finite Point Operator Network for Parametric Interface Problems},
+    author = {Du, Ting and Xu, Xianliang and Kong, Wang and Li, Ye and Huang, Zhongyi},
+    year = {2024},
+    eprint = {2409.10284},
+    archivePrefix = {arXiv},
+    primaryClass = {math.NA}
+  }
+summary: |
+  物理資訊客製化有限點算子網路（Physics-Informed Tailored Finite Point Operator Network, PI-TFPONet）針對標準物理資訊算子（PI-DeepONet、PI-IONet）在奇異攝動與高對比介面問題中因 PDE 殘差梯度病態而訓練失敗的難題，徹底以局部解析基底取代神經 Trunk 網路。該方法借鏡經典 Tailored Finite Point Method（TFPM），將計算域劃分為局部網格單元並於各單元內採用精確滿足局部化簡方程的解析基函數（1D 為多項式、指數函數或 Airy 函數 $\operatorname{Ai}, \operatorname{Bi}$；2D 為指數基底與常數特解），令神經網路僅學習從離散源項 $f$ 到局部基底係數之映射。由於重建解在單元內部天生滿足微分方程，訓練損失得以完全移除 PDE 殘差項，僅需施加相鄰單元連續性、外邊界與介面跳躍條件，不僅實現零內部標註資料訓練與粗網格訓推細網格（8 倍超解析度），更嚴格證明對奇異攝動介面問題具備關於小參數 $\varepsilon$ 之一致收斂性。
+problemBackground: |
+  當橢圓介面方程 $-\nabla\cdot(a\nabla u)+bu = f$ 具極小擴散係數（$0 < a = \varepsilon \ll 1$，奇異攝動）或跨介面高對比係數（如 $a^- = 10^{-3}, a^+ = 1$）時，解會在邊界與介面附近形成極薄的邊界層與內層（boundary / interior layers）。資料驅動 DeepONet 與 IONet 需要極高解析度的昂貴數值標註資料才能解析薄層；而直接將二階微分 PDE 殘差加入損失函數的 PI-DeepONet 與 PI-IONet 則深受神經切核（NTK）頻譜不平衡與多目標權重衝突困擾，在奇異攝動測試中誤差高達 0.15–1.01。PI-TFPONet 藉由將局部分析解結構硬編碼進基底空間，根本性地消除 PDE 殘差最佳化難題。
+mathFormulation:
+  equation: |
+    u_h(y) = \alpha_j(\theta; f)\, A_1^j(y) + \beta_j(\theta; f)\, A_2^j(y) + \int_{y_{j-1}}^{y_j} F(s)\, G_j(y, s)\, ds, \quad \mathcal{L}(\theta) = \gamma_C L_C(\theta) + \gamma_B L_B(\theta) + \gamma_J L_J(\theta)
+  explanation: |
+    透過座標變換 $y(x) = \int \frac{1}{a(\xi)}\,d\xi$ 將介面方程化為 $-\Delta u(y) + c(y) u(y) = F(y)$ 後，PI-TFPONet 將計算域劃分為 $M$ 個局部單元 $\{\Delta_j\}_{j=1}^M$。在 1D 區間 $(y_{j-1}, y_j)$ 內對 $c(y)$ 作分段線性逼近 $c_h(y) = p_j y + q_j$，局部齊次解析基函數 $(A_1^j, A_2^j)$ 依係數型態分別取 $(1, y)$、$(\exp(y\sqrt{q_j}), \exp(-y\sqrt{q_j}))$ 或 Airy 函數 $(\operatorname{Ai}(c_h p_j^{-2/3}), \operatorname{Bi}(c_h p_j^{-2/3}))$，並結合局部格林函數積分構成特解；在 2D 四邊形單元 $\Delta_j$ 內對 $c, F$ 取常數逼近 $c_0^j, F_0^j$（$\mu_j = \sqrt{c_0^j}$），重建式為 $u_h(x,y) = F_0^j / c_0^j + c_{j1} e^{\mu_j x} + c_{j2} e^{-\mu_j x} + c_{j3} e^{\mu_j y} + c_{j4} e^{-\mu_j y}$。神經網路（1D 採 4 層 64 單元 ReLU FNN，2D 採 4 層卷積編解碼 CNN）將離散源項 $f$ 映射為各單元基底係數 $\{\alpha_j,\beta_j\}$ 或 $\{c_{j1},\dots,c_{j4}\}$。因重建解 $u_\theta$ 於各單元內已解析滿足局部方程，無監督損失完全免除 PDE 殘差項，僅包含相鄰非介面單元邊界連續性 $L_C$（值與法向導數跳躍為零）、外邊界條件 $L_B$ 與介面跳躍條件 $L_J$（$[u_\theta]_\Gamma = g_D$、$[\nabla u_\theta\cdot\mathbf{n}]_\Gamma = g_N$）。
+architectureDiff:
+  family: deeponet
+  baseDiagram: deeponet
+  isBaselineOrTheory: false
+  modifiedBlocks:
+    - trunk
+    - fusion
+    - loss
+  vanillaFormula: |
+    \mathcal{G}_\theta(f)(x) = \sum_{k=1}^{p} b_k(f)\, t_k(x) + b_0
+  variantFormula: |
+    u_\theta|_{\Delta_j}(x,y) = \frac{F_0^j}{c_0^j} + c_{j1}(\theta;f)e^{\mu_j x} + c_{j2}(\theta;f)e^{-\mu_j x} + c_{j3}(\theta;f)e^{\mu_j y} + c_{j4}(\theta;f)e^{-\mu_j y}
+  blockAnnotations:
+    trunk:
+      changeType: replaced
+      title: "局部解析 Tailored Finite Point 基底取代神經 Trunk"
+      delta: '完全移除可訓練的神經 Trunk 網路，改以各網格單元 $\Delta_j$ 上精確滿足局部簡化 PDE 的解析基函數（Airy／指數函數與局部格林特解）直接張成逼近空間，天生解析薄邊界層與內層。'
+    fusion:
+      changeType: modified
+      title: "單元級局部係數重建與粗至細解析評估"
+      delta: '由 Branch（1D FNN／2D Encoder-Decoder CNN）直接預測各單元之離散基底係數，與對應局部解析基底線性組合後即可在單元內任意連續座標或 8 倍更細網格上精確重建解場。'
+    loss:
+      changeType: replaced
+      title: "免 PDE 殘差之純單元銜接與介面跳躍無監督損失"
+      delta: '因局部基底已內嵌微分算子結構，訓練損失 $\mathcal{L} = \gamma_C L_C + \gamma_B L_B + \gamma_J L_J$ 完全刪除二階 PDE 殘差項，僅懲罰相鄰單元連續性、外邊界與介面跳躍，徹底規避 PINN 殘差訓練失敗。'
+  deeponetContrast: null
+theoryGuarantees: |
+  論文於 Theoretical Results 與 Appendix 給出嚴謹的數值分析收斂定理（基於分段穩定性估計 Lemma 1 與 Lemma 2）。針對標準橢圓介面問題，Theorem 1 證明在分段 $H^2$ 範數 $\|\cdot\|_{2,\Omega}^*$ 下，重建誤差 $e = u_\theta - u$ 滿足 $\|e\|_{2,\Omega}^* \le C h^2(\|f\|_{0,\Omega} + \|g_D\|_{\infty,\Gamma} + \|g_N\|_{\infty,\Gamma}) + C\sqrt{L_C(\theta) + L_B(\theta) + L_J(\theta)}$，其中常數 $C$ 與網格尺寸 $h$、源項及跳躍項無關。更重要的是，針對奇異攝動介面問題 $-\varepsilon\Delta u + cu = f$（$0 < \varepsilon \ll 1$），Theorem 2 於能量範數 $\|u\|_{\varepsilon,\Omega}^* = (\varepsilon(\|u\|_{1,\Omega}^*)^2 + (\|u\|_{0,\Omega}^*)^2)^{1/2}$ 下證明相同形式之上界且常數 $C$ 同時獨立於 $\varepsilon$ 與 $h$，給出極少見於神經算子的 $\varepsilon$-一致收斂保證（uniform convergence）。
+benchmarks:
+  - pde: "1D Elliptic Interface — Smooth (a=1, [u]=1, [u']=1, trained on 32 grid, tested on 256)"
+    metric: "Relative L2 Error (200 unseen test functions, unsupervised)"
+    result: "PI-TFPONet: 2.93e-3 (unsupervised)"
+    source: "Table 1, arXiv:2409.10284v1"
+    notes: "優於無監督 PI-IONet（4.49e-3）與 PI-DeepONet（9.64e-1）及監督 DeepONet（2.94e-1），接近監督 IONet（1.77e-3）。"
+  - pde: "1D Singularly Perturbed Interface (a=0.001, boundary & interior layers, 32 → 256)"
+    metric: "Relative L2 Error (200 unseen test functions)"
+    result: "PI-TFPONet: 9.61e-3 (best among all supervised & unsupervised baselines)"
+    source: "Table 1, arXiv:2409.10284v1"
+    notes: "在薄邊界層與內層下顯著擊敗所有基準：監督 IONet 4.71e-2、監督 DeepONet 2.85e-1、無監督 PI-IONet 7.99e-1、PI-DeepONet 1.01e+0。"
+  - pde: "1D High-Contrast Interface (a⁻=0.001, a⁺=1, 1000:1 contrast, 32 → 257)"
+    metric: "Relative L2 Error (200 unseen test functions)"
+    result: "PI-TFPONet: 4.88e-3 (best among all models)"
+    source: "Table 1, arXiv:2409.10284v1"
+    notes: "大幅領先監督 IONet（2.00e-2）、監督 DeepONet（1.15e-1）、無監督 PI-IONet（4.88e-1）與 PI-DeepONet（5.87e-1）。"
+  - pde: "2D Elliptic Interface & 2D Singular Perturbation (a=1 & a=0.001, trained on 16×16, tested on 128×128)"
+    metric: "Relative L2 Error (8× super-resolution evaluation)"
+    result: "2D interface: 7.64e-3; 2D singular (a=0.001): 1.07e-2 (best)"
+    source: "Table 1, arXiv:2409.10284v1"
+    notes: "2D 奇異攝動誤差 1.07e-2 顯著優於監督 IONet（4.97e-2）、監督 DeepONet（9.14e-2）、PI-IONet（1.46e-1）與 PI-DeepONet（2.19e-1）；2D 一般介面優於 PI-IONet（3.89e-2）且接近監督 IONet（5.50e-3）。"
+limitations:
+  - 依賴將計算域劃分為局部單元並構造對應的局部解析基底（如 1D Airy 函數與 2D 四邊形指數基），屬於網格相依架構；面對高度彎曲或不規則介面幾何時需重新設計貼合單元與局部解析基。
+  - 目前實驗固定擴散係數 $a$ 與反應係數 $b$、僅將源項 $f$ 作為變動輸入；若 $a$ 或 $b$ 同步隨樣本變化，則局部解析基底本身變為樣本相依而需額外動態計算。
+  - 推導仰賴二階線性橢圓方程之局部解析結構，較難直接推廣至強非線性 PDE 或耦合向量場（如不可壓縮 Stokes／Navier–Stokes 介面問題）。
+extensions:
+  - 作者於 Conclusion 指出可引入元學習（meta-learning）或超網路機制自適應生成局部基底，以處理變係數 $(a, b)$ 與更複雜幾何之介面算子學習。
+  - 由於損失採無監督銜接條件，如正文 Data Assimilation 所述，可無縫加入稀疏觀測資料項 $L_D(\theta)$ 進行混合資料同化。
+  - 與非連續 Galerkin 有限元素算子網路（如 DG-FEONet）相呼應，展現「以數值分析局部試探空間取代黑盒 Trunk」作為高穩定性介面算子設計範式的潛力。
+matrixAttributes:
+  inputRepresentation: "粗網格離散源項向量／矩陣 f（1D FNN / 2D CNN 預測單元解析基底係數）"
+  discretizationInvariant: "Mesh-dependent"
+  complexGeometry: "Limited"
+  physicsInformed: true
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "Low / Zero interior"
+  complexity: "O(M · K_cell) 局部重建；粗網格訓練（32 或 16×16）可 8× 細網格解析評估"
+  primaryPdes:
+    - "1D/2D Singularly Perturbed Elliptic Interface"
+    - "High-Contrast Reaction-Diffusion Interface"
+pdeDemoIds: []

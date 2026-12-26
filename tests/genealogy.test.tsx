@@ -468,7 +468,7 @@ describe('OverviewPage filters, views, URL sync & drawer', () => {
     try {
       renderOverview('/?view=directory');
       const total = corpus.papers.length;
-      expect(total).toBe(51);
+      expect(total).toBe(57);
 
       const pathGroup = screen.getByRole('group', { name: '導覽閱讀路徑' });
 
@@ -528,7 +528,7 @@ describe('OverviewPage filters, views, URL sync & drawer', () => {
         }),
       ).toBeInTheDocument();
 
-      // Clear path restores full 51-paper corpus
+      // Clear path restores full 57-paper corpus
       fireEvent.click(
         within(screen.getByTestId('guided-reading-trail')).getByRole('button', {
           name: /清除路徑/,

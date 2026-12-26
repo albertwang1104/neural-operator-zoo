@@ -1,0 +1,113 @@
+id: cavallazzi2025whno
+shortName: WHNO
+title: "Walsh-Hadamard Neural Operators for Solving PDEs with Discontinuous Coefficients"
+authors:
+  - Giorgio Maria Cavallazzi
+  - Miguel Pérez-Cuadrado
+  - Alfredo Pinelli
+year: 2025
+venue: "arXiv:2511.07347 / Journal of Computational Physics, 563:115124 (2026)"
+track: interface-problems
+tags:
+  - walsh-hadamard
+  - spectral-operator
+  - discontinuous-coefficients
+  - gibbs-phenomenon
+  - fno-ensemble
+  - heterogeneous-media
+links:
+  arxiv: "https://arxiv.org/abs/2511.07347"
+  doi: null
+  code: "https://github.com/gmcavallazzi/WHNO"
+  project: null
+bibtex: |
+  @article{cavallazzi2025whno,
+    title = {Walsh-Hadamard Neural Operators for Solving PDEs with Discontinuous Coefficients},
+    author = {Cavallazzi, Giorgio Maria and P{\'e}rez-Cuadrado, Miguel and Pinelli, Alfredo},
+    journal = {Journal of Computational Physics},
+    volume = {563},
+    pages = {115124},
+    year = {2026},
+    note = {arXiv preprint arXiv:2511.07347 (2025)},
+    eprint = {2511.07347},
+    archivePrefix = {arXiv}
+  }
+summary: |
+  沃爾什–阿達馬神經算子（Walsh-Hadamard Neural Operator, WHNO）從「譜基底選擇」的根本視角出發，將傅立葉神經算子（FNO）中基於平滑三角函數的快速傅立葉轉換（FFT）替換為由分段常數矩形波組成的快速沃爾什–阿達馬轉換（FWHT）。該基底維持與 FFT 相同的 $O(N\log N)$ 複雜度且具備自逆正交性（$\mathrm{WHT}_2^{-1} = \mathrm{WHT}_2$），卻能以有限低列率（low-sequency）係數精確表達階躍不連續場，從源頭消除 FNO 在材料介面處的吉布斯振盪（Gibbs ringing）。於同參數量（1.55M）嚴格控制對照下，WHNO 在不連續導熱係數熱傳導與不連續初值 2D Burgers 方程上皆取得低於 FNO 的 MAE 與梯度 $H^1$ 誤差；作者更發現將 WHNO 與 FNO 透過五折交叉驗證單一純量權重 $w^*$ 集成，可在全部 7 種幾何與初值組態下嚴格同時超越單獨 WHNO 與單獨 FNO，實證兩類譜基底在銳利介面與平滑區域間具高度互補性。
+problemBackground: |
+  傅立葉神經算子（FNO）在光滑係數與週期紊流問題上表現卓越，然而當偏微分方程涉及分段常數介質係數（如多相多孔介質滲透率、複合材料逾百倍熱導率跳躍）或含階躍激波之不連續初值時，全域平滑正弦與餘弦基底無法緊緻逼近跳躍邊界，截斷高頻模態必然誘發吉布斯過衝與振盪，使預測誤差集中於材料介面並劣化熱通量 $\mathbf{q} = -k\nabla T$ 等梯度物理量。多數介面神經方法聚焦於改動網格採樣或子域拆分，鮮少系統性檢視「譜算子基底本身是否匹配分段常數物理結構」。WHNO 藉由引入純實數矩形波 Walsh–Hadamard 基底，在保持全域譜計算效率的同時直擊不連續介面表徵痛點。
+mathFormulation:
+  equation: |
+    \mathcal{L}_{\mathrm{WHT}}(u; W, k) = \mathrm{WHT}_2^{-1}\!\Big(\mathcal{P}_k\big(W \odot \mathcal{P}_k(\mathrm{WHT}_2(u))\big)\Big), \quad
+    \mathrm{WHT}_2(u) = \tilde{H}_h\, u\, \tilde{H}_w^\top
+  explanation: |
+    對於解析度為 2 的冪次之 2D 場 $u \in \mathbb{R}^{h\times w\times c_{\text{in}}}$，歸一化阿達馬矩陣 $\tilde{H}_n = H_n / \sqrt{n}$ 由遞迴式 $H_1 = [1]$、$H_{2n} = \begin{bmatrix} H_n & H_n \\ H_n & -H_n \end{bmatrix}$ 定義，其 2D 轉換 $\mathrm{WHT}_2$ 為實數正交且自逆（$\mathrm{WHT}_2^{-1} = \mathrm{WHT}_2$），可透過快速演算法以 $O(hw\log(hw))$ 計算。WHNO 譜層先經 $\mathrm{WHT}_2$ 轉至列率域（sequency domain），以截斷與補零算子 $\mathcal{P}_k$ 提取前 $k \times k$ 個低列率分量（基準取 $h=w=64, k=32$），在每個列率 $(i,j)$ 乘上可學習實數通道混合權重 $W \in \mathbb{R}^{k\times k\times c_{\text{in}}\times c_{\text{out}}}$ 後補零並逆轉換回空間域。完整前向流程串聯兩層 WHT 譜層（含輸入場 $a$ 之 $1\times 1$ 卷積條件注入與殘差跳連，通道數 $c=24$，配 GELU 與 BatchNorm），末段接上 128 隱通道膨脹卷積解碼器（Dilated Convolutional Decoder）作局部銳利邊界精修（總參數 1,555,153）。此外，作者提出跨基底集成預測 $u_{\text{ensemble}}(x; w) = w\, u_{\text{WHNO}}(x) + (1-w)\, u_{\text{FNO}}(x)$，以五折交叉驗證於驗證集上求取最優權重 $w^* \in [0, 1]$。
+architectureDiff:
+  family: fno
+  baseDiagram: fno
+  isBaselineOrTheory: false
+  modifiedBlocks: []
+  vanillaFormula: |
+    v_{t+1}(x) = \sigma\!\Big(W v_t(x) + \mathcal{F}^{-1}\!\big(R_\phi \cdot (\mathcal{F} v_t)\big)(x)\Big)
+  variantFormula: |
+    x_3 = \mathcal{L}_{\mathrm{WHT}}\!\Big(\mathrm{Conv}_{1\times 1}\big([\mathcal{L}_{\mathrm{WHT}}([a,\mathbf{1}]; W_1, k),\, a]\big); W_2, k\Big) + x_1, \quad u = \mathrm{DilatedDecoder}([x_3, a])
+  blockAnnotations: {}
+  deeponetContrast:
+    paradigm: |
+      WHNO 屬於「非平滑矩形波譜核積分算子（Piecewise-Constant Spectral Operator）」範式，延續 FNO 透過全域正交轉換加低階截斷權重學習算子之路線，但將傅立葉正弦基底替換為沃爾什–阿達馬矩形波基底並結合膨脹卷積解碼器；DeepONet 系列介面算子（如 IONet、XI-DeepONet）則於物理座標空間以 Branch–Trunk 內積搭配子域拆分或水平集擴增捕捉介面不連續。
+    inputHandling: |
+      WHNO 直接將 2D 不連續介質係數場 $a(\mathbf{x})$（如熱導率 $k$、滲透率 $\kappa$ 或不連續初值 $\mathbf{u}_0$）與常數通道拼接為均勻 $2^m \times 2^m$ 網格張量送入 FWHT，無需預先提供解析介面公式或水平集函數；相對地，IONet 與 XI-DeepONet 須明確知曉介面位置、子域劃分或水平集函數 $\phi(\mathbf{x})$。
+    discretization: |
+      WHNO 依賴均勻規則網格且受限於阿達馬矩陣之 $2^m$ 邊長要求（非 $2^m$ 網格需補零），同時以資料驅動 MSE 訓練整張輸出網格場；DeepONet 介面算子則具備輸出端連續無網格查詢（Query-only）特性，且能透過自動微分直接施加精確的強形式介面跳躍條件 $[u]_\Gamma, [a\partial_n u]_\Gamma$。
+    strengthsVsDeepONet:
+      - 無需介面追蹤、解析水平集或子域重新劃分即可原生處理任意複雜多夾雜（如隨機矩形、圓盤、Voronoi 鑲嵌）之不連續係數場。
+      - 純實數 FWHT 具 $O(N\log N)$ 複雜度且天然消除傅立葉截斷造成的介面吉布斯振盪，在同參數量下同時改善全域 MAE 與介面熱通量／速度梯度之 $H^1$ 誤差。
+      - 與 FNO 組成單一純量權重集成（WHNO+FNO）即可兼得矩形波於銳利介面與正弦波於平滑區域之優勢，系統性降低誤差與樣本變異度。
+    tradeoffsVsDeepONet:
+      - 屬純資料驅動規則網格算子，需要大量預先或即時生成之高解析度配對數值解（如 6,400–18,000 筆），且無法像 PI-IONet／XI-DeepONet 般逐點無網格評估或硬性檢驗精確跳躍條件。
+      - Walsh–Hadamard 基底格點天然對齊座標軸且要求網格維度為 2 的冪次，面對高度彎曲非結構邊界或任意點雲幾何仍受規則網格階梯化（staircasing）限制。
+theoryGuarantees: |
+  論文 Section 2 與 Section 4 從正交基底逼近與計算複雜度角度闡明 WHNO 之數學動機：沃爾什–阿達馬矩陣具嚴格實數正交自逆性與 $O(hw\log(hw))$ 快速轉換演算法，分段常數階躍函數於 Walsh 基底下具有限項精確展開與快速衰減列率譜，從原理上避免傅立葉級數之吉布斯振盪。論文目前以受控等參數量實證與五折交叉驗證集成分析為主，作者於 Discussion 明確將 Walsh 算子逼近速率定理與集成泛化誤差界列為未來理論研究方向。
+benchmarks:
+  - pde: "2D Heat Conduction with Discontinuous Thermal Conductivity (k ∈ {0.2, 1.0, 5.0}, 64×64, 1.555M params)"
+    metric: "MAE / Max Error / H1 Gradient-MSE (100 test samples, seed 999)"
+    result: "WHNO: MAE 0.01531 ± 0.00097, Max 0.111 ± 0.015, H1 (2.53 ± 0.24)e-4; CV Ensemble (w*=0.572): MSE (3.65 ± 0.07)e-4, H1 (1.75 ± 0.01)e-4"
+    source: "Tables 1–2, arXiv:2511.07347v2"
+    notes: "等參數量對照組 FNO 為 MAE 0.01663 ± 0.00183、Max 0.123 ± 0.022、H1 (2.63 ± 0.28)e-4；五折 CV 測試 MSE 由 FNO 5.66e-4 與 WHNO 4.71e-4 降至集成 3.65e-4。"
+  - pde: "2D Viscous Burgers Equation with Discontinuous Block ICs (ν=1e-3, T=0.25, 64×64, 1.555M params)"
+    metric: "MAE / Max Error / H1 Gradient-MSE & 5-Fold CV Test MSE"
+    result: "WHNO: MAE 0.00642 ± 0.00171, H1 (8.07 ± 3.86)e-5, MSE 9.4e-5; CV Ensemble (w*=0.648): MSE (6.6 ± 0.5)e-5, H1 (4.79 ± 0.32)e-5"
+    source: "Tables 3–4, arXiv:2511.07347v2"
+    notes: "對照組 FNO 為 MAE 0.00843 ± 0.00277、H1 (1.01 ± 0.59)e-4、CV MSE 1.59e-4；18,000 訓練樣本、2,000 驗證樣本、100 獨立測試樣本。"
+  - pde: "Off-Axis & Non-Rectangular Robustness (Rotated Rectangles, Disks, Voronoi Heat; Smooth & Oblique Burgers)"
+    metric: "MAE & H1 Gradient-MSE (100 test samples, m=32 parity)"
+    result: "Voronoi Heat MAE: WHNO 0.02620 vs FNO 0.02844; Smooth Sinusoidal Burgers MAE: WHNO 0.01891 vs FNO 0.02607"
+    source: "Table 5 & Section 5.2, arXiv:2511.07347v2"
+    notes: "WHNO 於全部 5 項非軸對齊幾何／初值上 MAE 皆低於 FNO，且五折 CV WHNO+FNO 集成於全部 7 種組態下 Test MSE 與 H1 皆嚴格低於單一模型。"
+  - pde: "2D Steady-State Darcy Flow with Binary Permeability (κ ∈ {0,1}, 4 rectangular obstacles, 64×64)"
+    metric: "Relative Error (percentage of pressure range, 340,249 params)"
+    result: "0.88% relative error (16 sequencies, U-Net decoder, 400 epochs)"
+    source: "Section 4.1, arXiv:2511.07347v2"
+    notes: "早期輕量驗證組態，展示 Walsh–Hadamard 基底對二值滲透率障礙物邊界之高效率表徵。"
+limitations:
+  - 沃爾什–阿達馬矩陣要求空間網格邊長為 2 的冪次（$2^m$），對任意非結構網格或複雜外邊界需進行補零或規則網格採樣，且未納入物理資訊殘差或顯式介面跳躍約束。
+  - Walsh 矩形波本質為軸對齊基底，在圓盤、Voronoi 與斜向激波（oblique fronts）上單獨 WHNO 的梯度 $H^1$ 指標未必全面勝過 FNO，需依賴 WHNO+FNO 集成才可穩定占優。
+  - WHNO+FNO 集成須同時訓練並推論兩個等規模模型，使訓練與推論計算成本加倍（2×）。
+extensions:
+  - 擴展至三維不均勻微結構與複合材料（3D FWHT），並探索空間自適應集成權重 $w(\mathbf{x})$（於介面附近提高 WHNO 權重、於平滑區域偏向 FNO）。
+  - 結合平行或層內混合傅立葉–沃爾什（Hybrid FFT+WHT）單一骨幹網路，在避免雙模型 2× 推論開銷的前提下保留雙基底互補性。
+  - 導入物理資訊弱形式或能量損失（類似 PINO），降低對大規模數值配對訓練集之依賴。
+matrixAttributes:
+  inputRepresentation: "2 的冪次均勻規則網格之不連續係數／初值場張量（含常數通道）"
+  discretizationInvariant: "Yes"
+  complexGeometry: "Limited"
+  physicsInformed: false
+  multiInput: false
+  uqSupport: false
+  dataRequirement: "High"
+  complexity: "O(N log N)（2D FWHT）+ 膨脹卷積解碼器；1.555M 參數（64×64, k=32）"
+  primaryPdes:
+    - "2D Discontinuous-Conductivity Heat Conduction"
+    - "2D Burgers with Discontinuous Initial Conditions"
+    - "2D Binary-Permeability Darcy Flow"
+pdeDemoIds: []

@@ -66,10 +66,10 @@ function collectProseFields(paper: Paper): Array<[string, string]> {
 describe('Verified Neural Operator Zoo Corpus', () => {
   const corpus = compileCorpus(DATA_DIR);
 
-  it('compiles cleanly with >= 51 papers (exact 51) spanning all 7 thematic tracks', () => {
+  it('compiles cleanly with >= 57 papers (exact 57) spanning all 7 thematic tracks', () => {
     expect(corpus.tracks).toHaveLength(7);
-    expect(corpus.papers.length).toBeGreaterThanOrEqual(51);
-    expect(corpus.papers).toHaveLength(51);
+    expect(corpus.papers.length).toBeGreaterThanOrEqual(57);
+    expect(corpus.papers).toHaveLength(57);
 
     const trackById = new Map(corpus.tracks.map((t) => [t.id, t]));
     for (const expected of EXPECTED_TRACKS) {
@@ -83,11 +83,10 @@ describe('Verified Neural Operator Zoo Corpus', () => {
       ).not.toContain('$');
 
       const count = corpus.papers.filter((p) => p.track === expected.id).length;
-      const minPapers = expected.id === 'interface-problems' ? 4 : 5;
       expect(
         count,
-        `Track ${expected.id} should have at least ${minPapers} papers`,
-      ).toBeGreaterThanOrEqual(minPapers);
+        `Track ${expected.id} should have at least 5 papers`,
+      ).toBeGreaterThanOrEqual(5);
     }
   });
 
@@ -265,14 +264,20 @@ describe('Verified Neural Operator Zoo Corpus', () => {
     for (const id of frontierIds) {
       expect(idSet.has(id), `Missing Wave 4 frontier paper: ${id}`).toBe(true);
     }
-    const interfacePrecursorIds = [
+    const interfaceIds = [
       'hu2022dcsnn',
       'tseng2023stokesdccpinn',
       'sarma2024ipinns',
       'chang2024stokesmac',
+      'wu2024ionet',
+      'bi2024xideeponet',
+      'du2024pitfponet',
+      'cavallazzi2025whno',
+      'li2026elmionet',
+      'roy2026phideeponet',
     ];
-    for (const id of interfacePrecursorIds) {
-      expect(idSet.has(id), `Missing interface/Stokes precursor paper: ${id}`).toBe(
+    for (const id of interfaceIds) {
+      expect(idSet.has(id), `Missing interface-problems paper: ${id}`).toBe(
         true,
       );
     }

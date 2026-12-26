@@ -314,3 +314,61 @@ edges:
     target: sarma2024ipinns
     relation: extends
     label: 於物理資訊網路中引入跨子域權重共享與子域專屬激活函數（I-PINNs），精簡捕捉銳利介面不連續性
+
+  # ── 9. Interface Problems & Discontinuous Operators (Neural Operators) ─────
+  - source: lu2021deeponet
+    target: wu2024ionet
+    relation: extends
+    label: 依固定介面將計算域拆分為子域專屬 Branch 與 Trunk 網路，使 DeepONet 原生表達跨介面不連續輸入與分段解（IONet）
+  - source: jin2022mionet
+    target: wu2024ionet
+    relation: extends
+    label: 沿用多輸入算子網路之 Hadamard 積融合機制，跨子域耦合多路不連續係數與源項 Branch 表徵
+  - source: wang2021pideeponet
+    target: wu2024ionet
+    relation: adds_physics
+    label: 引入子域 PDE 殘差與雙邊顯式介面跳躍損失，實現零內部標註資料之 PI-IONet 訓練
+  - source: wu2024ionet
+    target: bi2024xideeponet
+    relation: generalizes
+    label: 以連續水平集 Branch 輸入與擴增單一 Trunk 取代固定介面子域拆分，實現可變與演化介面之單次訓練泛化（XI-DeepONet）
+  - source: hu2022dcsnn
+    target: bi2024xideeponet
+    relation: extends
+    label: 將單實例求解器之 (d+1) 維介面特徵擴增思想算子化，推展至參數化可變介面神經算子
+  - source: he2024geomdeeponet
+    target: bi2024xideeponet
+    relation: contrasts_with
+    label: 同為以隱式距離／水平集增強 Trunk 之幾何算子；XI-DeepONet 專注內部跳躍介面並支援無配對內部資料之物理資訊訓練
+  - source: wu2024ionet
+    target: du2024pitfponet
+    relation: replaces_trunk
+    label: 以局部解析 Tailored Finite Point 基底取代神經 Trunk 並徹底移除 PDE 殘差損失，於奇異攝動介面達成一致收斂（PI-TFPONet）
+  - source: li2021fno
+    target: cavallazzi2025whno
+    relation: contrasts_with
+    label: 以分段常數矩形波 Walsh–Hadamard 轉換取代平滑傅立葉基底以消除介面吉布斯振盪，並證實 WHNO+FNO 互補集成增益
+  - source: wu2024ionet
+    target: li2026elmionet
+    relation: extends
+    label: 結合極限學習機、延拓投影與 Gram–Schmidt 正交預條件大幅加速 IONet 並提升精度數個數量級（ELM-IONet）
+  - source: lee2024twostep
+    target: li2026elmionet
+    relation: extends
+    label: 將 QR／Gram–Schmidt 基底正交化預條件導入隨機特徵介面算子線性求解，消除雙線性最小二乘病態條件數
+  - source: hu2022dcsnn
+    target: li2026elmionet
+    relation: extends
+    label: 將 DCSNN 之 (d+1) 維延拓投影不連續升維表徵融入 ELM-IONet 單一隨機特徵 Trunk 架構
+  - source: wu2024ionet
+    target: roy2026phideeponet
+    relation: generalizes
+    label: 以單一 Trunk 搭配獨熱非線性潛在介面嵌入 φ 取代多子域獨立 Trunk，避免多介面下參數量與訓練成本膨脹（φ-DeepONet）
+  - source: sarma2024ipinns
+    target: roy2026phideeponet
+    relation: extends
+    label: 將 I-PINNs 跨子域介面表徵思維推進至多分支物理資訊不連續捕捉神經算子（φ-DeepONet）
+  - source: bi2024xideeponet
+    target: roy2026phideeponet
+    relation: contrasts_with
+    label: 對比顯式連續水平集擴增（可變介面）與可學習獨熱類別潛在嵌入（多子域固定介面免人工水平集構造）
