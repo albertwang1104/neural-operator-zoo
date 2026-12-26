@@ -47,6 +47,9 @@ const burgersFixture = JSON.parse(
 const darcyFixture = JSON.parse(
   fs.readFileSync(path.join(PDE_DIR, 'darcy_2d.json'), 'utf-8'),
 ) as PdeDataset2D;
+const ellipticInterfaceFixture = JSON.parse(
+  fs.readFileSync(path.join(PDE_DIR, 'elliptic_interface_2d.json'), 'utf-8'),
+) as PdeDataset2D;
 
 const allPreloadedDatasets: Record<string, PdeDataset> = {
   antiderivative_1d: antiderivFixture,
@@ -888,5 +891,103 @@ describe('Wave 3 Subtractive Scientific Visuals & Relative L2 Showcase', () => {
     );
     fireEvent.click(burgersFnoPoint);
     expect(screen.getByTestId('pde-view-1d-spacetime')).toBeInTheDocument();
+  });
+
+  it('derives 2D input unitLabel and crosshair readout per dataset (elliptic_interface_2d vs darcy_2d)', () => {
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <CorpusProvider initialCorpus={corpus}>
+            <MemoryRouter initialEntries={['/studio?tab=lab']}>
+              <PdeBenchmarkExplorer
+                preloadedManifest={manifestFixture}
+                preloadedDatasets={{
+                  ...allPreloadedDatasets,
+                  elliptic_interface_2d: ellipticInterfaceFixture,
+                }}
+                initialProblemId="elliptic_interface_2d"
+              />
+            </MemoryRouter>
+          </CorpusProvider>
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    const interfaceView = screen.getByTestId('pde-view-2d');
+    expect(interfaceView).toHaveTextContent('Discontinuous Coefficient Field');
+    expect(interfaceView).not.toHaveTextContent('Permeability Field');
+
+    const interfaceGrid = within(interfaceView).getByTestId('darcy-main-grid');
+    const interfacePlotAreas =
+      within(interfaceGrid).getAllByTestId('canvas2d-plot-area');
+    vi.spyOn(interfacePlotAreas[0], 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 160,
+      height: 160,
+      right: 160,
+      bottom: 160,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+    fireEvent.mouseMove(interfacePlotAreas[0], { clientX: 80, clientY: 80 });
+
+    const interfaceReadout =
+      within(interfaceView).getByTestId('darcy-sync-readout');
+    expect(interfaceReadout).toHaveTextContent('Input α:');
+    expect(interfaceReadout).not.toHaveTextContent('Input a:');
+
+    // Switch to Darcy 2D -> Permeability Field and Input a: remain intact
+    fireEvent.click(screen.getByRole('tab', { name: /Darcy/i }));
+    const darcyView = screen.getByTestId('pde-view-2d');
+    expect(darcyView).toHaveTextContent('Permeability Field');
+    expect(darcyView).not.toHaveTextContent('Discontinuous Coefficient Field');
+
+    const darcyGrid = within(darcyView).getByTestId('darcy-main-grid');
+    const darcyPlotAreas =
+      within(darcyGrid).getAllByTestId('canvas2d-plot-area');
+    vi.spyOn(darcyPlotAreas[0], 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 160,
+      height: 160,
+      right: 160,
+      bottom: 160,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+    fireEvent.mouseMove(darcyPlotAreas[0], { clientX: 80, clientY: 80 });
+
+    const darcyReadout = within(darcyView).getByTestId('darcy-sync-readout');
+    expect(darcyReadout).toHaveTextContent('Input a:');
+    expect(darcyReadout).not.toHaveTextContent('Input α:');
+  });
+
+  it('renders updated StudioPage header counts for Studio B (5 benchmarks) and Studio A (interface solver precursors)', () => {
+    mockPdeFetch();
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <CorpusProvider initialCorpus={corpus}>
+            <MemoryRouter initialEntries={['/studio?tab=lab']}>
+              <Routes>
+                <Route path="/studio" element={<StudioPage />} />
+              </Routes>
+            </MemoryRouter>
+          </CorpusProvider>
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    expect(
+      screen.getByText(/5 大 PyTorch \/ SciPy 數值基準/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('tab', { name: /架構差異拆解 Studio A/ }),
+    );
+    expect(screen.getByText(/介面求解器前驅/)).toBeInTheDocument();
   });
 });

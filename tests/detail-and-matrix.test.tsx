@@ -828,4 +828,24 @@ describe('Wave 2 UI copy hygiene & structural regression checks', () => {
       expect(title).not.toMatch(/\bu_t\b|\bu_xx\b|\bRdBu_r\b/);
     }
   });
+
+  it('shows aligned −∇·(α∇u) = f strong-jump subtitle in pde-demo-slot for /paper/bi2024xideeponet', () => {
+    renderPaperDetail('/paper/bi2024xideeponet');
+
+    const pdeSlot = screen.getByTestId('pde-demo-slot');
+    const demoLink = within(pdeSlot).getByRole('link', {
+      name: /2D Elliptic Interface/,
+    });
+    expect(demoLink).toHaveAttribute(
+      'title',
+      '−∇·(α∇u) = f · 可變半徑跨介面強跳躍與 φ=0 誤差診斷',
+    );
+    expect(demoLink.getAttribute('title')).not.toContain('β∇u');
+  });
+
+  it('renders dynamic 7-track count in MatrixPage header copy', () => {
+    renderMatrix();
+
+    expect(screen.getByText(/跨 7 大研究主線/)).toBeInTheDocument();
+  });
 });

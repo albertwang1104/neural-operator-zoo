@@ -128,6 +128,7 @@ export function DirectoryGrid({
             <article
               key={paper.id}
               data-testid="directory-paper-card"
+              data-paper-id={paper.id}
               onClick={() => onSelectPaper(paper.id)}
               style={{
                 borderColor: isSelected
@@ -160,9 +161,20 @@ export function DirectoryGrid({
                     />
                     {track?.titleZh ?? paper.track}
                   </span>
-                  <span className="font-semibold text-ink-secondary tabular-nums">
-                    {paper.year}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {paper.architectureDiff.family === 'interface_solver' && (
+                      <span
+                        data-testid="precursor-badge"
+                        title="單實例介面求解器前驅（非參數化算子）"
+                        className="inline-flex items-center rounded border border-rose-600/35 bg-rose-500/10 px-1 py-0.5 text-[10.5px] font-semibold text-rose-700 dark:border-rose-400/35 dark:bg-rose-400/15 dark:text-rose-300"
+                      >
+                        前驅
+                      </span>
+                    )}
+                    <span className="font-semibold text-ink-secondary tabular-nums">
+                      {paper.year}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Title */}

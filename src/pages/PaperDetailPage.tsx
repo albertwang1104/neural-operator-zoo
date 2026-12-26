@@ -112,7 +112,7 @@ const PDE_DEMO_META: Record<
   },
   elliptic_interface_2d: {
     title: '2D Elliptic Interface',
-    subtitle: '−∇·(β∇u) = f · 跨介面係數跳變與 φ=0 弱奇異誤差診斷',
+    subtitle: '−∇·(α∇u) = f · 可變半徑跨介面強跳躍與 φ=0 誤差診斷',
     badge: '2D 介面 PDE',
   },
 };

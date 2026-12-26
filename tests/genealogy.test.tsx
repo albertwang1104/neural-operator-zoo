@@ -22,6 +22,7 @@ import {
   getLineageChain,
   getNeutralEdgeColor,
 } from '../src/components/genealogy/layoutDagre';
+import { DirectoryGrid } from '../src/components/genealogy/DirectoryGrid';
 import { PaperNode } from '../src/components/genealogy/PaperNode';
 import { OverviewPage } from '../src/pages/OverviewPage';
 
@@ -669,5 +670,52 @@ describe('OverviewPage filters, views, URL sync & drawer', () => {
       </ThemeProvider>,
     );
     expect(screen.queryByTestId('precursor-badge')).not.toBeInTheDocument();
+  });
+
+  it('renders precursor badge in DirectoryGrid for tseng2023stokesdccpinn and omits it for bi2024xideeponet', () => {
+    const stokesPaper = corpus.papers.find(
+      (p) => p.id === 'tseng2023stokesdccpinn',
+    )!;
+    const xiPaper = corpus.papers.find((p) => p.id === 'bi2024xideeponet')!;
+    expect(stokesPaper).toBeDefined();
+    expect(xiPaper).toBeDefined();
+
+    render(
+      <StrictMode>
+        <ThemeProvider>
+          <CorpusProvider initialCorpus={corpus}>
+            <MemoryRouter initialEntries={['/']}>
+              <DirectoryGrid
+                papers={[stokesPaper, xiPaper]}
+                selectedPaperId={null}
+                onSelectPaper={vi.fn()}
+              />
+            </MemoryRouter>
+          </CorpusProvider>
+        </ThemeProvider>
+      </StrictMode>,
+    );
+
+    const cards = screen.getAllByTestId('directory-paper-card');
+    expect(cards).toHaveLength(2);
+
+    const stokesCard = cards.find(
+      (c) => c.getAttribute('data-paper-id') === 'tseng2023stokesdccpinn',
+    )!;
+    const xiCard = cards.find(
+      (c) => c.getAttribute('data-paper-id') === 'bi2024xideeponet',
+    )!;
+    expect(stokesCard).toBeDefined();
+    expect(xiCard).toBeDefined();
+
+    const badge = within(stokesCard).getByTestId('precursor-badge');
+    expect(badge).toHaveTextContent('前驅');
+    expect(badge).toHaveAttribute(
+      'title',
+      '單實例介面求解器前驅（非參數化算子）',
+    );
+    expect(
+      within(xiCard).queryByTestId('precursor-badge'),
+    ).not.toBeInTheDocument();
   });
 });
